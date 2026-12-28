@@ -22,8 +22,19 @@ from common import ROOT
 SOURCES = tomllib.loads((ROOT / "data/sources.toml").read_text())
 FOLDER = ROOT / "data/raw/sources"
 # How the file with each license starts, to notice when a project isn't under the one we noted.
-STARTS = {"Apache-2.0": r"Apache License,? Version 2\.0", "MIT": "Permission is hereby granted, free of charge", "BSD-3-Clause": "Redistribution and use in source and binary forms",
-          "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3", "AGPL-3.0": "GNU AFFERO GENERAL PUBLIC LICENSE Version 3", "CC-BY-4.0": "Attribution 4.0 International"}
+STARTS = {
+    "Apache-2.0": r"Apache License,? Version 2\.0",
+    "MIT": "Permission is hereby granted, free of charge",
+    # The third clause is the one about names that can't be used to endorse. A fourth is about advertising.
+    "BSD-2-Clause": "Redistribution and use in source and binary forms(?!.*(endorse or promote|advertising materials))",
+    "BSD-3-Clause": "Redistribution and use in source and binary forms(?!.*advertising materials).*endorse or promote",
+    "GPL-2.0-or-later": r"(?i)GNU (GPL|General Public License).{0,90}version 2.{0,40}at your option",
+    "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3",
+    "LGPL-2.1-or-later": "SPDX-License-Identifier: LGPL-2.1-or-later",
+    "LGPL-3.0": "GNU LESSER GENERAL PUBLIC LICENSE Version 3",
+    "AGPL-3.0": "(?i)GNU Affero General Public License (as published by the Free Software Foundation, either )?version 3",
+    "CC-BY-4.0": "Attribution 4.0 International",
+}
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -42,6 +53,9 @@ def place(source: dict) -> Path:
 def repository(source: dict) -> str:
     target = place(source)
     wanted = [source["commit"], source["license"], *source["files"]]
+    named = source.get("license-file")     # where the project says it, if it isn't in LICENSE
+    if named:
+        wanted.append({"license-file": named})
     note = target / ".source"
     if note.exists() and note.read_text() == json.dumps([wanted, contents(target)]):
         return "is there"
@@ -53,14 +67,15 @@ def repository(source: dict) -> str:
     git(part, "config", "remote.origin.promisor", "true")
     git(part, "config", "remote.origin.partialclonefilter", "blob:none")
     git(part, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", source["commit"])
-    git(part, "sparse-checkout", "set", "--no-cone", "/LICENSE", "/LICENSE.txt", "/NOTICE", "/NOTICE.md", *source["files"])
+    git(part, "sparse-checkout", "set", "--no-cone", "/LICENSE", "/LICENSE.txt", "/NOTICE", "/NOTICE.md", *([f"/{named}"] if named else []), *source["files"])
     git(part, "checkout", "-q", "--detach", source["commit"])
     shutil.rmtree(part / ".git")
-    license = next((f for f in sorted(part.glob("LICENSE*")) if f.is_file()), None)
-    text = " ".join(license.read_text(errors="ignore").split()) if license else ""
+    license = next((f for f in ([part / named] if named else [part / "LICENSE", part / "LICENSE.txt"]) if f.is_file()), None)
+    # Without the # of the comments, when it is at the start of a program.
+    text = " ".join(license.read_text(errors="ignore").replace("#", " ").split()) if license else ""
     if not re.search(STARTS[source["license"]], text):
         raise RuntimeError(f"its license isn't {source['license']}")
-    if not texts(part):
+    if not texts(source, part):
         raise RuntimeError("no file has the names in sources.toml")
     (part / ".source").write_text(json.dumps([wanted, contents(part)]))
     # What was there stays until the new one is complete and checked.
@@ -104,8 +119,11 @@ def contents(folder: Path) -> list:
     return sorted([str(f.relative_to(folder)), f.stat().st_size] for f in folder.rglob("*") if f.is_file() and f.name != ".source")
 
 
-def texts(folder: Path) -> list[Path]:
-    return [f for f in folder.rglob("*") if f.is_file() and not re.match(r"(LICENSE|NOTICE|\.source)", f.name)]
+def texts(source: dict, folder: Path) -> list[Path]:
+    """The files to learn from: not the one with the license, unless sources.toml also asks for it."""
+    named = source.get("license-file")
+    only_license = folder / named if named and f"/{named}" not in source["files"] else None
+    return [f for f in folder.rglob("*") if f.is_file() and f != only_license and not re.match(r"(LICENSE|NOTICE|\.source)", f.name)]
 
 
 def size(bytes: int) -> str:
@@ -120,11 +138,20 @@ def page(sources: list[dict]) -> str:
            "uv run python training/raw.py text     # technical English, only to read", "```", "",
            "Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,",
            "so sources that forbid commercial use, or have no license, are left out. What today's model learned",
-           "from is in [SOURCES.md](SOURCES.md)."]
+           "from is in [SOURCES.md](SOURCES.md).", "", "## Natures", "",
+           "What we have to learn each nature from. The sources are estimates until they are labeled.", "",
+           "| Nature | Labels to train with today | Of those, generated | What these sources add | Status |", "|---|---|---|---|---|"]
+    labels = [json.loads(line) for line in (ROOT / "data/train.jsonl").open()]
+    for nature in SOURCES["nature"]:
+        these = [r for r in labels if r["nature"] == nature["name"]]
+        generated = sum(r["source"] == "generated" for r in these) / len(these)
+        out.append(f"| `{nature['name']}` | {len(these)} | {generated:.0%} | {nature['sources']} | {nature['status']} |")
+    out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
+            "`training/releases.py` collects them."]
     for group in dict.fromkeys(s["group"] for s in sources):
         out += ["", f"## {group}", "", "| Source | What | License | Version | Files | Size |", "|---|---|---|---|---|---|"]
         for s in (s for s in sources if s["group"] == group):
-            files = texts(place(s))
+            files = texts(s, place(s))
             link = s.get("page") or f"https://github.com/{s['name']}"
             version = f"[`{s['commit'][:10]}`]({link}/tree/{s['commit']})" if "commit" in s else s["version"]
             out.append(f"| [{s['name']}]({link}) | {s['what']} | {s['license']} | {version} | {len(files):,} | {size(sum(f.stat().st_size for f in files))} |")

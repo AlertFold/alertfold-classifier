@@ -14,6 +14,22 @@ Each keeps its license, and its authors are those of the linked project. The cla
 so sources that forbid commercial use, or have no license, are left out. What today's model learned
 from is in [SOURCES.md](SOURCES.md).
 
+## Natures
+
+What we have to learn each nature from. The sources are estimates until they are labeled.
+
+| Nature | Labels to train with today | Of those, generated | What these sources add | Status |
+|---|---|---|---|---|
+| `outage` | 199 | 47% | About 1,260 alert names and 1,700 incidents | Enough |
+| `degradation` | 782 | 20% | Thousands of alert names and about 6,500 incidents | More than enough: take only a part |
+| `security` | 153 | 80% | About 5,900 detections, and real messages of fail2ban and CrowdSec | Enough |
+| `vulnerability` | 584 | 25% | 280,694 descriptions | More than enough: take only a part |
+| `update` | 400 | 34% | 3,468 releases, but only 189 of their titles say more than a project and a version. The messages of Diun, Watchtower and unattended-upgrades | **Too few messages** |
+| `task` | 242 | 81% | About 290 alert names, 535 repairs of Home Assistant, and the messages of 14 tools for backups, jobs and deployments | **Too few** |
+
+The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
+`training/releases.py` collects them.
+
 ## Prometheus rules
 
 | Source | What | License | Version | Files | Size |
@@ -68,6 +84,41 @@ from is in [SOURCES.md](SOURCES.md).
 | [openshift/runbooks](https://github.com/openshift/runbooks) | The same for OpenShift | Apache-2.0 | [`dbe71e8ede`](https://github.com/openshift/runbooks/tree/dbe71e8ede3341f9db8714a91b4e6a04d587b527) | 344 | 2 MB |
 | [kubevirt/monitoring](https://github.com/kubevirt/monitoring) | The same for virtual machines in Kubernetes | Apache-2.0 | [`9ae5f4cdaf`](https://github.com/kubevirt/monitoring/tree/9ae5f4cdaf777c4436c5ff1ede4c4ee6b1d8741e) | 89 | 255 KB |
 | [kubernetes/website](https://github.com/kubernetes/website) | Documentation of Kubernetes | CC-BY-4.0 | [`9a877df69b`](https://github.com/kubernetes/website/tree/9a877df69b081db8d150fc81ac0a9447620ee7ae) | 1,860 | 18 MB |
+
+## Backups, jobs and deployments
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [borgmatic-collective/borgmatic](https://github.com/borgmatic-collective/borgmatic) | Backups with borgmatic: its messages, in the code | GPL-3.0 | [`a218e95a56`](https://github.com/borgmatic-collective/borgmatic/tree/a218e95a565e16dfb7725020c2698ac1d1b90bbc) | 41 | 113 KB |
+| [borgbackup/borg](https://github.com/borgbackup/borg) | Backups with Borg: its errors, in the code | BSD-3-Clause | [`16a9a2536b`](https://github.com/borgbackup/borg/tree/16a9a2536b797b006bd49a97b34284f58ee7522f) | 54 | 914 KB |
+| [restic/restic](https://github.com/restic/restic) | Backups with restic: its messages, in the code | BSD-2-Clause | [`eba42dac70`](https://github.com/restic/restic/tree/eba42dac704a9731a134ac915a2b21b7bfb8faae) | 124 | 603 KB |
+| [kopia/kopia](https://github.com/kopia/kopia) | Backups with Kopia: what it sends | Apache-2.0 | [`37f2f39f64`](https://github.com/kopia/kopia/tree/37f2f39f64b4bee057ae712874c8102da949ba48) | 20 | 33 KB |
+| [proxmox/proxmox-backup](https://github.com/proxmox/proxmox-backup) | Proxmox Backup: what it sends about backups, copies and updates | AGPL-3.0 | [`4940514b0f`](https://github.com/proxmox/proxmox-backup/tree/4940514b0f05d6cd6a5f711edfdd47c1fa41b537) | 28 | 5 KB |
+| [proxmox/pve-manager](https://github.com/proxmox/pve-manager) | Proxmox VE: what it sends about backups, replication and updates | AGPL-3.0 | [`ca3bcb0f76`](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912) | 11 | 52 KB |
+| [truenas/middleware](https://github.com/truenas/middleware) | TrueNAS: its alerts about disks, copies, jobs and updates | LGPL-3.0 | [`17d3ba00b6`](https://github.com/truenas/middleware/tree/17d3ba00b696900d17f0f18fc765a9843f5e0656) | 72 | 216 KB |
+| [EnterpriseDB/barman](https://github.com/EnterpriseDB/barman) | Backups of PostgreSQL with Barman: its messages, in the code | GPL-3.0 | [`ee8e319f1d`](https://github.com/EnterpriseDB/barman/tree/ee8e319f1d35450e5bcb02de8f230012dd8baadf) | 30 | 2 MB |
+| [jimsalterjrs/sanoid](https://github.com/jimsalterjrs/sanoid) | Snapshots and copies of ZFS: its messages, in the code | GPL-3.0 | [`d39b51a013`](https://github.com/jimsalterjrs/sanoid/tree/d39b51a013081e86bb26a6859866c34d98c39ea3) | 2 | 149 KB |
+| [rsnapshot/rsnapshot](https://github.com/rsnapshot/rsnapshot) | Backups with rsnapshot: its messages, in the code | GPL-2.0-or-later | [`7b6b084a3c`](https://github.com/rsnapshot/rsnapshot/tree/7b6b084a3cb154fb2e454b70fdb66b955ca91308) | 1 | 221 KB |
+| [healthchecks/healthchecks](https://github.com/healthchecks/healthchecks) | Jobs that didn't report: what Healthchecks sends | BSD-3-Clause | [`5be35706cf`](https://github.com/healthchecks/healthchecks/tree/5be35706cf0a054fab1aff4d52ec3aa1e9a97ebc) | 94 | 165 KB |
+| [jhuckaby/Cronicle](https://github.com/jhuckaby/Cronicle) | Scheduled jobs: what Cronicle sends | MIT | [`e47e3dbbce`](https://github.com/jhuckaby/Cronicle/tree/e47e3dbbce82a87b4682e4dd7a81a6409dc3e30c) | 6 | 3 KB |
+| [systemd/systemd](https://github.com/systemd/systemd) | What systemd writes about services and jobs | LGPL-2.1-or-later | [`117027911e`](https://github.com/systemd/systemd/tree/117027911e0723a497885b6709775247357a206c) | 1 | 40 KB |
+| [argoproj/argo-cd](https://github.com/argoproj/argo-cd) | Deployments: what Argo CD sends | Apache-2.0 | [`afca940b99`](https://github.com/argoproj/argo-cd/tree/afca940b99eef84f44618ef3f57b50320ae827da) | 8 | 18 KB |
+
+## Updates
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [crazy-max/diun](https://github.com/crazy-max/diun) | New container images: what Diun sends | MIT | [`585c88dfb7`](https://github.com/crazy-max/diun/tree/585c88dfb72881550669cc9629e66d447d151f42) | 39 | 105 KB |
+| [containrrr/watchtower](https://github.com/containrrr/watchtower) | Updated containers: what Watchtower sends | Apache-2.0 | [`ca0e86e824`](https://github.com/containrrr/watchtower/tree/ca0e86e824ec05389ab972ea97d04d4bf0476e90) | 21 | 79 KB |
+| [mvo5/unattended-upgrades](https://github.com/mvo5/unattended-upgrades) | Updates of Debian and Ubuntu: its messages, in the code | GPL-2.0-or-later | [`7ad40e4d10`](https://github.com/mvo5/unattended-upgrades/tree/7ad40e4d1007aae7b18f2d934886221677415362) | 1 | 137 KB |
+| [home-assistant/core](https://github.com/home-assistant/core) | Home Assistant: what its integrations ask to repair or update, among other texts | Apache-2.0 | [`1fe679f4b5`](https://github.com/home-assistant/core/tree/1fe679f4b5221e52253fedf700e4737c778b0b15) | 1,186 | 6 MB |
+
+## Messages about attacks
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends, and log lines of attacks on 80 services | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 118 | 347 KB |
+| [crowdsecurity/crowdsec](https://github.com/crowdsecurity/crowdsec) | What CrowdSec sends | MIT | [`812f8b1023`](https://github.com/crowdsecurity/crowdsec/tree/812f8b102336812ee8540c1ca3276c6bf40aca00) | 7 | 8 KB |
 
 ## Incidents
 

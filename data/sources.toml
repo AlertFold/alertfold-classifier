@@ -3,6 +3,37 @@
 #
 # use: "alerts" are texts like those of an alert, to label. "text" is only to read.
 
+# What there is for each nature. The page counts the labels itself; the rest is an estimate by typical words.
+[[nature]]
+name = "outage"
+status = "Enough"
+sources = "About 1,260 alert names and 1,700 incidents"
+
+[[nature]]
+name = "degradation"
+status = "More than enough: take only a part"
+sources = "Thousands of alert names and about 6,500 incidents"
+
+[[nature]]
+name = "security"
+status = "Enough"
+sources = "About 5,900 detections, and real messages of fail2ban and CrowdSec"
+
+[[nature]]
+name = "vulnerability"
+status = "More than enough: take only a part"
+sources = "280,694 descriptions"
+
+[[nature]]
+name = "update"
+status = "**Too few messages**"
+sources = "3,468 releases, but only 189 of their titles say more than a project and a version. The messages of Diun, Watchtower and unattended-upgrades"
+
+[[nature]]
+name = "task"
+status = "**Too few**"
+sources = "About 290 alert names, 535 repairs of Home Assistant, and the messages of 14 tools for backups, jobs and deployments"
+
 [[repository]]
 name = "kubernetes-sigs/kubernetes-mixin"
 group = "Prometheus rules"
@@ -317,6 +348,195 @@ what = "Documentation of Kubernetes"
 license = "CC-BY-4.0"
 commit = "9a877df69b081db8d150fc81ac0a9447620ee7ae"
 files = ["/content/en/docs/"]
+
+[[repository]]
+name = "borgmatic-collective/borgmatic"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups with borgmatic: its messages, in the code"
+license = "GPL-3.0"
+commit = "a218e95a565e16dfb7725020c2698ac1d1b90bbc"
+files = ["/borgmatic/hooks/monitoring/", "/borgmatic/actions/*.py"]
+
+[[repository]]
+name = "borgbackup/borg"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups with Borg: its errors, in the code"
+license = "BSD-3-Clause"
+commit = "16a9a2536b797b006bd49a97b34284f58ee7522f"
+files = ["/src/borg/archiver/", "/src/borg/helpers/"]
+
+[[repository]]
+name = "restic/restic"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups with restic: its messages, in the code"
+license = "BSD-2-Clause"
+commit = "eba42dac704a9731a134ac915a2b21b7bfb8faae"
+files = ["/cmd/restic/*.go", "/internal/ui/"]
+
+[[repository]]
+name = "kopia/kopia"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups with Kopia: what it sends"
+license = "Apache-2.0"
+commit = "37f2f39f64b4bee057ae712874c8102da949ba48"
+files = ["/notification/notifytemplate/"]
+
+[[repository]]
+name = "proxmox/proxmox-backup"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Proxmox Backup: what it sends about backups, copies and updates"
+license = "AGPL-3.0"
+license-file = "debian/copyright"
+commit = "4940514b0f05d6cd6a5f711edfdd47c1fa41b537"
+files = ["/templates/default/*.txt.hbs"]
+
+[[repository]]
+name = "proxmox/pve-manager"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Proxmox VE: what it sends about backups, replication and updates"
+license = "AGPL-3.0"
+license-file = "debian/copyright"
+commit = "ca3bcb0f76d464d365294baa4e571388a6f21912"
+files = ["/templates/default/*.txt.hbs", "/PVE/VZDump.pm"]
+
+[[repository]]
+name = "truenas/middleware"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "TrueNAS: its alerts about disks, copies, jobs and updates"
+license = "LGPL-3.0"
+commit = "17d3ba00b696900d17f0f18fc765a9843f5e0656"
+files = ["/src/middlewared/middlewared/alert/source/"]
+
+[[repository]]
+name = "EnterpriseDB/barman"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups of PostgreSQL with Barman: its messages, in the code"
+license = "GPL-3.0"
+commit = "ee8e319f1d35450e5bcb02de8f230012dd8baadf"
+files = ["/src/barman/*.py"]
+
+[[repository]]
+name = "jimsalterjrs/sanoid"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Snapshots and copies of ZFS: its messages, in the code"
+license = "GPL-3.0"
+commit = "d39b51a013081e86bb26a6859866c34d98c39ea3"
+files = ["/sanoid", "/syncoid"]
+
+[[repository]]
+name = "rsnapshot/rsnapshot"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups with rsnapshot: its messages, in the code"
+license = "GPL-2.0-or-later"
+license-file = "rsnapshot-program.pl"
+commit = "7b6b084a3cb154fb2e454b70fdb66b955ca91308"
+files = ["/rsnapshot-program.pl"]
+
+[[repository]]
+name = "healthchecks/healthchecks"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Jobs that didn't report: what Healthchecks sends"
+license = "BSD-3-Clause"
+commit = "5be35706cf0a054fab1aff4d52ec3aa1e9a97ebc"
+files = ["/templates/emails/*subject*", "/templates/emails/*text*", "/templates/integrations/", "/hc/integrations/*/templates/"]
+
+[[repository]]
+name = "jhuckaby/Cronicle"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Scheduled jobs: what Cronicle sends"
+license = "MIT"
+license-file = "LICENSE.md"
+commit = "e47e3dbbce82a87b4682e4dd7a81a6409dc3e30c"
+files = ["/sample_conf/emails/"]
+
+[[repository]]
+name = "systemd/systemd"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "What systemd writes about services and jobs"
+license = "LGPL-2.1-or-later"
+license-file = "catalog/systemd.catalog.in"
+commit = "117027911e0723a497885b6709775247357a206c"
+files = ["/catalog/systemd.catalog.in"]
+
+[[repository]]
+name = "argoproj/argo-cd"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Deployments: what Argo CD sends"
+license = "Apache-2.0"
+commit = "afca940b99eef84f44618ef3f57b50320ae827da"
+files = ["/notifications_catalog/templates/"]
+
+[[repository]]
+name = "crazy-max/diun"
+group = "Updates"
+use = "alerts"
+what = "New container images: what Diun sends"
+license = "MIT"
+commit = "585c88dfb72881550669cc9629e66d447d151f42"
+files = ["/internal/msg/", "/internal/model/notif*.go", "/docs/notif/*.md"]
+
+[[repository]]
+name = "containrrr/watchtower"
+group = "Updates"
+use = "alerts"
+what = "Updated containers: what Watchtower sends"
+license = "Apache-2.0"
+license-file = "LICENSE.md"
+commit = "ca0e86e824ec05389ab972ea97d04d4bf0476e90"
+files = ["/pkg/notifications/", "/docs/notifications.md"]
+
+[[repository]]
+name = "mvo5/unattended-upgrades"
+group = "Updates"
+use = "alerts"
+what = "Updates of Debian and Ubuntu: its messages, in the code"
+license = "GPL-2.0-or-later"
+license-file = "unattended-upgrade"
+commit = "7ad40e4d1007aae7b18f2d934886221677415362"
+files = ["/unattended-upgrade"]
+
+[[repository]]
+name = "home-assistant/core"
+group = "Updates"
+use = "alerts"
+what = "Home Assistant: what its integrations ask to repair or update, among other texts"
+license = "Apache-2.0"
+license-file = "LICENSE.md"
+commit = "1fe679f4b5221e52253fedf700e4737c778b0b15"
+files = ["/homeassistant/components/*/strings.json"]
+
+[[repository]]
+name = "fail2ban/fail2ban"
+group = "Messages about attacks"
+use = "alerts"
+what = "What fail2ban sends, and log lines of attacks on 80 services"
+license = "GPL-2.0-or-later"
+license-file = "README.md"
+commit = "749cbebcebb42457b0049b528e27721b779d70ac"
+files = ["/config/action.d/*mail*.conf", "/fail2ban/tests/files/logs/"]
+
+[[repository]]
+name = "crowdsecurity/crowdsec"
+group = "Messages about attacks"
+use = "alerts"
+what = "What CrowdSec sends"
+license = "MIT"
+commit = "812f8b102336812ee8540c1ca3276c6bf40aca00"
+files = ["/cmd/notification-*/*.yaml"]
 
 [[dataset]]
 name = "status-pages"

@@ -18,3 +18,4 @@ GitHub Advisory Database (CC BY 4.0), the releases of public GitHub repositories
 `generated.jsonl` was written by the model named in each line.
 
 [RAW.md](RAW.md) lists more sources, for the next training data. No model learned from them yet.
+`raw/more-releases.jsonl` is part of them: `training/releases.py` wrote it on 2026-12-28, with the license of each project.
