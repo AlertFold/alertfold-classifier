@@ -89,18 +89,21 @@ def fill(text: str, key: str | None = "") -> str:
         some = values(name)
         if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
             some = WORDS["value"]
-        if key is None:
-            return some[0]
         if match.string[match.end():match.end() + 1] == "%" and not some[0].isdigit():
             some = WORDS["percent"]
+        if key is None:
+            return some[0]
         return some[int(hashlib.sha256(f"{key}{name.lower()}".encode()).hexdigest(), 16) % len(some)]
 
     text = re.sub(r"\{\{-?\s*`|`\s*-?\}\}", "", text)     # Helm around the placeholders of Prometheus
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
-    return " ".join(re.sub(r"%[sdv]\b", "", text.replace("%%", "%")).replace("ENV_LABELS_ENV", "acme").split())
+    return " ".join(re.sub(r"%%|%[sdv]\b", lambda m: "%" if m[0] == "%%" else "", text).replace("ENV_LABELS_ENV", "acme").split())
 
 
 def unfilled(text: str) -> bool:
-    """Whether a placeholder is left. Braces and $ of a command or of JSON are fine."""
-    return bool(re.search(r"\{\{|\}\}|\{[$#%]|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")
+    """Whether a placeholder is left. Braces and $ of a command or of JSON are fine.
+
+    Nobody can tell what $1 and regsub() of Zabbix stand for, so they always count.
+    """
+    return bool(re.search(r"\$\d\b|\.i?regsub\(|\{\{|\}\}|\{[$#%]|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")

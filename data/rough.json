@@ -1,9 +1,9 @@
 {
  "sources": "0c6a197da921",
- "texts": 42730,
- "taken": 14342,
+ "texts": 42466,
+ "taken": 14344,
  "right": 0.57,
- "unknown": 8593,
+ "unknown": 8408,
  "kinds": {
   "success": {
    "nature": "none",
@@ -17,7 +17,7 @@
   },
   "available": {
    "nature": "update",
-   "texts": 96,
+   "texts": 95,
    "sources": 11
   },
   "action-needed": {
@@ -52,12 +52,12 @@
   },
   "no-data": {
    "nature": "outage",
-   "texts": 338,
+   "texts": 337,
    "sources": 23
   },
   "job-failed": {
    "nature": "task",
-   "texts": 418,
+   "texts": 419,
    "sources": 29
   },
   "deploy-failed": {
@@ -77,17 +77,17 @@
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1573,
+   "texts": 1571,
    "sources": 23
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 1594,
+   "texts": 1592,
    "sources": 28
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1677,
+   "texts": 1659,
    "sources": 19
   },
   "software-flaw": {
@@ -97,22 +97,22 @@
   },
   "down": {
    "nature": "outage",
-   "texts": 3146,
+   "texts": 3127,
    "sources": 27
   },
   "intrusion": {
    "nature": "security",
-   "texts": 4414,
+   "texts": 4413,
    "sources": 13
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5157,
+   "texts": 5154,
    "sources": 31
   },
   "errors": {
    "nature": "degradation",
-   "texts": 9904,
+   "texts": 9871,
    "sources": 31
   }
  }

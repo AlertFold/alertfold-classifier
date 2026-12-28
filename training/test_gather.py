@@ -89,6 +89,14 @@ class Rules(unittest.TestCase):
                          "Disk of {{ $labels.node }} is full.")
         self.assertEqual(value("{ alert: name, message: message }", "alert", "message", style="jsonnet"), "")
 
+    def test_jsonnet_comments_and_hidden_fields(self):
+        self.assertEqual(list(rule_texts("a.libsonnet", "{ # alert: 'Fake'\n  annotations: { summary: 'Not an alert' },\n}")), [])
+        self.assertEqual(list(rule_texts("a.libsonnet", "{ alert:: name, alert: 'Real', annotations: { summary:: text, summary: 'It is down' } }")), [("Real", "It is down", "")])
+
+    def test_template_rule_without_summary(self):
+        text = "rules:\n{{- if .a }}\n- alert: First\n  expr: up\n{{- end }}\n{{- if .b }}\n  - alert: Second\n    annotations:\n      summary: The second summary\n{{- end }}\n"
+        self.assertEqual(list(rule_texts("a.yaml", text)), [("First", "", ""), ("Second", "The second summary", "")])
+
     def test_page_of_documentation(self):
         self.assertEqual(list(rule_texts("a.md", f"# Rules\n```yaml{YAML_BEFORE}```\nMore")), [("First", "The first summary", ""), ("Second", "The second summary", "")])
 
@@ -119,7 +127,12 @@ class Fill(unittest.TestCase):
         for text in ("{{ $value | humanize }}", "{{ $value | humanize1024 }}", '{{ printf "%.2f" $value }}'):
             self.assertRegex(fill(text), r"^\d+$")
 
+    def test_percent_signs(self):
+        self.assertEqual(fill("50%%s and %s 7%%"), "50%s and 7%")
+
     def test_commands_stay(self):
+        self.assertTrue(unfilled(fill("Fan $1 on {HOST.NAME} not redundant")))
+        self.assertTrue(unfilled(fill('AP {{ITEM.VALUE}.regsub("(.*)", \\1)} left')))
         text = 'Set $LD_PRELOAD and {"error": 1}'
         self.assertEqual(fill(text), text)
         self.assertFalse(unfilled(text))
@@ -127,9 +140,9 @@ class Fill(unittest.TestCase):
 
 class Clean(unittest.TestCase):
     def test_english(self):
-        for text in ("Do not restart; do check the logs", "Pod will die if you do not raise the limit", "Backup window 02:00 EST to 03:00 EST failed"):
+        for text in ("Do not restart; do check the logs", "Pod will die if you do not raise the limit", "Backup window 02:00 EST to 03:00 EST failed", "Temperature sensor in Montréal has a problem"):
             self.assertTrue(english(text), text)
-        for text in ("Temperatura da bateria em app-1 está acima de 40", "Каждый trap создаёт проблему", "Le disque de la base est plein sur les serveurs"):
+        for text in ("Temperatura da bateria em app-1 está acima de 40", "Каждый trap создаёт проблему", "Le disque de la base est plein sur les serveurs", "Bateria desconhecida edge-1", "Placa com problema"):
             self.assertFalse(english(text), text)
 
     def test_names_of_servers_stay_as_they_are(self):
@@ -139,6 +152,8 @@ class Clean(unittest.TestCase):
     def test_quotes(self):
         self.assertEqual(value("summary: 'It''s full: C:\\data\\'", "summary"), "It's full: C:\\data\\")
         self.assertEqual(value("summary: \"it''s\"", "summary"), "it''s")
+        self.assertEqual(value('summary: "High CPU"', "summary", style="conf"), "High CPU")
+        self.assertEqual(value("summary: 'disk' is full", "summary", style="conf"), "'disk' is full")
         self.assertEqual(value(r'{ summary: "C:\\new" }', "summary", style="jsonnet"), r"C:\new")
         self.assertEqual(value("{ summary: 'It\\'s full' }", "summary", style="jsonnet"), "It's full")
 
@@ -146,6 +161,7 @@ class Clean(unittest.TestCase):
         one, other, third = (same(clean(text, None), "") for text in (
             "Job {{ $labels.job }} on {{ $labels.instance }} is slow", "Job {{ $labels.name }} on {{$labels.node}} is slow", "Job {{ $labels.job }} on {{ $labels.instance }} is down"))
         self.assertEqual(one, other)
+        self.assertEqual(same(clean("Disk {{ $labels.foo }}% full", None), ""), same(clean("Disk {{ $labels.disk_usage }}% full", None), ""))
         self.assertNotEqual(one, third)
 
     def test_every_kind_of_the_guide_is_counted(self):

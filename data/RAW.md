@@ -29,34 +29,34 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 42,730 alerts, without what repeats. `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 42,466 alerts, without what repeats. `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,593 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,408 texts fit no words. We want at least 500 of each kind, from several sources.
 
 | Kind | Nature | Texts, roughly | Sources | |
 |---|---|---|---|---|
 | `success` | none | 17 | 6 | **Look for more** |
 | `installed` | update | 83 | 8 | **Look for more** |
-| `available` | update | 96 | 11 | **Look for more** |
+| `available` | update | 95 | 11 | **Look for more** |
 | `action-needed` | task | 126 | 17 | **Look for more** |
 | `end-of-support` | update | 161 | 10 | **Look for more** |
 | `other` | none | 174 | 5 | **Look for more** |
 | `misconfiguration` | vulnerability | 227 | 19 | **Look for more** |
 | `redundancy` | degradation | 279 | 19 | **Look for more** |
 | `deadline` | task | 290 | 17 | **Look for more** |
-| `no-data` | outage | 338 | 23 | **Look for more** |
-| `job-failed` | task | 418 | 29 | **Look for more** |
+| `no-data` | outage | 337 | 23 | **Look for more** |
+| `job-failed` | task | 419 | 29 | **Look for more** |
 | `deploy-failed` | task | 460 | 25 | **Look for more** |
 | `attack` | security | 480 | 11 | **Look for more** |
 | `sensitive-change` | security | 1,417 | 9 | Enough |
-| `unreachable` | outage | 1,573 | 23 | Enough |
-| `capacity` | degradation | 1,594 | 28 | Enough |
-| `hardware` | degradation | 1,677 | 19 | Enough |
+| `unreachable` | outage | 1,571 | 23 | Enough |
+| `capacity` | degradation | 1,592 | 28 | Enough |
+| `hardware` | degradation | 1,659 | 19 | Enough |
 | `software-flaw` | vulnerability | 2,106 | 4 | Enough |
-| `down` | outage | 3,146 | 27 | Enough |
-| `intrusion` | security | 4,414 | 13 | Enough |
-| `slow` | degradation | 5,157 | 31 | Enough |
-| `errors` | degradation | 9,904 | 31 | Enough |
+| `down` | outage | 3,127 | 27 | Enough |
+| `intrusion` | security | 4,413 | 13 | Enough |
+| `slow` | degradation | 5,154 | 31 | Enough |
+| `errors` | degradation | 9,871 | 31 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.

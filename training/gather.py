@@ -48,7 +48,7 @@ def code(text: str) -> str:
         # A text before a colon is the name of a field.
         return match[0] if re.search(r":$", match[0]) and match[0][0] in "'\"" else re.sub(r"[^\n]", " ", match[0])
 
-    return re.sub(rf"\|\|\|.*?\|\|\||{JSONNET}(?:\s*:)?|//[^\n]*|(?m:^\s*#[^\n]*)|/\*.*?\*/", blank, text, flags=re.S)
+    return re.sub(rf"\|\|\|.*?\|\|\||{JSONNET}(?:\s*:)?|//[^\n]*|#[^\n]*|/\*.*?\*/", blank, text, flags=re.S)
 
 
 def value(block: str, *names: str, style: str = "yaml") -> str:
@@ -56,10 +56,11 @@ def value(block: str, *names: str, style: str = "yaml") -> str:
     jsonnet = style == "jsonnet"
     place = code(block) if jsonnet else block
     quoted = JSONNET if jsonnet else YAML
+    colon = ":(?!:)" if jsonnet else ":"     # a field with :: is hidden
     for name in names:
         # In Jsonnet, several fields can be in one line.
-        found = re.search(rf"^(?P<i>[ \t]*)(?P<item>- )?['\"]?{name}['\"]?[ \t]*:(?P<v>)", place, re.M) or (
-            jsonnet and re.search(rf"(?<=[{{,\s])(?P<i>)(?P<item>)['\"]?{name}['\"]?[ \t]*:(?P<v>)", place))
+        found = re.search(rf"^(?P<i>[ \t]*)(?P<item>- )?['\"]?{name}['\"]?[ \t]*{colon}(?P<v>)", place, re.M) or (
+            jsonnet and re.search(rf"(?<=[{{,\s])(?P<i>)(?P<item>)['\"]?{name}['\"]?[ \t]*{colon}(?P<v>)", place))
         if not found:
             continue
         line, _, after = block[found.end():].partition("\n")
@@ -79,6 +80,8 @@ def value(block: str, *names: str, style: str = "yaml") -> str:
             # Jsonnet joins texts with +.
             parts = re.match(quoted + (rf"(?:\s*\+\s*{quoted})*" if jsonnet else ""), rest)
             text = "".join(unquote(m[0], jsonnet) for m in re.finditer(quoted, parts[0])) if parts else text.strip("'\", ")
+        elif style == "conf" and re.fullmatch(quoted, text):
+            text = text[1:-1]
         elif style == "yaml":
             # A text without quotes goes on in the next lines that are further to the right.
             text = " ".join([text, *inside])
@@ -99,7 +102,7 @@ def further(lines: list[str], indent: int) -> list[str]:
 
 def items(text: str) -> list[str]:
     """Each item of a YAML list with an alert, from its dash to the next line that isn't inside."""
-    lines, found = text.split("\n"), []
+    lines, starts = text.split("\n"), []
     for number, line in enumerate(lines):
         if not re.match(r"\s*(- )?['\"]?alert['\"]?\s*:", line):
             continue
@@ -107,11 +110,13 @@ def items(text: str) -> list[str]:
         indent = len(line) - len(line.lstrip())
         while start >= 0 and not (re.match(r"\s*- ", lines[start]) and len(lines[start]) - len(lines[start].lstrip()) < indent + (start == number)):
             start -= 1
-        if start < 0:
-            continue
+        if start >= 0:
+            starts.append(start)
+    found = []
+    for start, following in zip(starts, [*starts[1:], len(lines)]):
         dash = len(lines[start]) - len(lines[start].lstrip())
         end = start + 1
-        while end < len(lines) and (not lines[end].strip() or lines[end].lstrip().startswith("{{") or len(lines[end]) - len(lines[end].lstrip()) > dash):
+        while end < following and (not lines[end].strip() or lines[end].lstrip().startswith("{{") or len(lines[end]) - len(lines[end].lstrip()) > dash):
             end += 1
         # The dash is part of the indentation, so that the fields are all in one column.
         found.append("\n".join([lines[start].replace("- ", "  ", 1), *lines[start + 1:end]]))
@@ -296,7 +301,17 @@ OTHERS = {
 }
 
 
+# Words that are never English, by how they start. One is enough: many titles are only two or three words.
+FOREIGN = re.compile(r"\b(bateria|desconhecid|problema\b|temperatura?\b|alterad|alterou|reiniciad|abaixo|acima|gerador|alerta\b|baix[ao]\b|saida\b|saída|desligad|desconectad|conectad"
+                     r"|muito|maior\b|menor\b|voltagem|vazio|dispositivo|utilizando|impressora|velocidade|leitura|combust[ií]vel|tens[aã]o\b|cr[ií]tic[ao]\b|indispon[ií]|pot[eê]ncia|unidade|energia"
+                     r"|elevad[ao]\b|operacional|operando|erro\b|roteador|ser[aá]\b|disparad|ambiente\b|quando\b|pacotes?\b|perda\b|mem[oó]ria\b|alarme\b|rechazos|transacci|inconveniente|incidente\b|con la\b"
+                     r"|serveur|[eé]tat du|[eé]tat de|batterie\b|probl[eè]mes?\b|supérieur|salle\b|connettivit|avviso|mehr als|h[oö]her|m[oö]glich|wochendurchschnitt|ausl[oö]s|mindestens"
+                     r"|freigabedienst|angriff|minuten\b|für\b|eingeschränkt|störung|wartung|güncelle|ağ\b|muy\b|servidor|espacio|espaço)", re.I)
+
+
 def english(text: str) -> bool:
+    if FOREIGN.search(text):
+        return False
     if sum(ord(c) > 0x24F and c.isalpha() for c in text) > 2:
         return False
     foreign = r"\b(de|da|em|está|esta|não|para|los|las|del|por|una|der|und|ist|nicht|auf|le|les|des|sur|il|che|di|na|jest)\b"
