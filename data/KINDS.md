@@ -55,10 +55,13 @@ used: the model doesn't always have them.
 6. One node or replica that is down is `down`: that instance is. "Fewer than wanted" is
    `redundancy`, as long as the service works. Without a majority, or with two leaders, it is `down`.
 7. "Doesn't answer" is `down`. It is `unreachable` if the text speaks of the network: route, DNS,
-   link, tunnel, port of a switch, or several hosts at once.
+   link, tunnel, port of a switch, lost packets. Several hosts at once don't prove that it is the
+   network: "all servers of the shop are down" is `down`.
 8. Metrics, logs or checks that are absent or stale are `no-data`, although the cause may be that
    it is down. Data of the service itself that is late, such as a search index or a cache, is `slow`.
-9. "Everything fails" is `down`. "Some", "many" or a percentage is `errors`.
+9. If a whole operation fails, it is `down`, although the rest of the service works: "every payment
+   fails", "100% of writes to storage fail". If part of it still works, it is `errors`: "some",
+   "many", or a failure rate below 100%.
 10. An incident that only says "issues", "disruption" or "partial outage" is `errors`. "Outage" or
     "unavailable" is `down`.
 11. Without memory is `capacity`, also when the system stopped a program because of it. Restarting
