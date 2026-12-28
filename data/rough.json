@@ -1,46 +1,47 @@
 {
  "sources": "07bf6091a0ea",
- "texts": 45938,
- "taken": 16333,
+ "texts": 46105,
+ "taken": 16334,
  "formats": 151,
- "variations": 2195,
+ "variations": 2044,
+ "unknown variations": 236,
  "right": 0.57,
- "unknown": 8394,
+ "unknown": 8393,
  "kinds": {
   "success": {
    "nature": "none",
    "texts": 81,
-   "variations": 340,
+   "variations": 317,
    "sources": 24
   },
   "installed": {
    "nature": "update",
    "texts": 90,
-   "variations": 85,
+   "variations": 78,
    "sources": 15
   },
   "available": {
    "nature": "update",
    "texts": 110,
-   "variations": 188,
+   "variations": 173,
    "sources": 21
   },
   "action-needed": {
    "nature": "task",
    "texts": 139,
-   "variations": 54,
+   "variations": 47,
    "sources": 21
   },
   "end-of-support": {
    "nature": "update",
    "texts": 170,
-   "variations": 411,
+   "variations": 402,
    "sources": 12
   },
   "other": {
    "nature": "none",
    "texts": 177,
-   "variations": 10,
+   "variations": 7,
    "sources": 8
   },
   "redundancy": {
@@ -52,25 +53,25 @@
   "deadline": {
    "nature": "task",
    "texts": 292,
-   "variations": 29,
+   "variations": 26,
    "sources": 18
   },
   "no-data": {
    "nature": "outage",
    "texts": 338,
-   "variations": 16,
+   "variations": 15,
    "sources": 24
   },
   "job-failed": {
    "nature": "task",
    "texts": 445,
-   "variations": 407,
+   "variations": 384,
    "sources": 40
   },
   "deploy-failed": {
    "nature": "task",
    "texts": 465,
-   "variations": 134,
+   "variations": 123,
    "sources": 31
   },
   "attack": {
@@ -88,13 +89,13 @@
   "unreachable": {
    "nature": "outage",
    "texts": 1574,
-   "variations": 18,
+   "variations": 43,
    "sources": 25
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 1592,
-   "variations": 41,
+   "texts": 1593,
+   "variations": 42,
    "sources": 30
   },
   "hardware": {
@@ -112,12 +113,12 @@
   "down": {
    "nature": "outage",
    "texts": 3132,
-   "variations": 37,
+   "variations": 32,
    "sources": 30
   },
   "misconfiguration": {
    "nature": "vulnerability",
-   "texts": 3552,
+   "texts": 3718,
    "variations": 0,
    "sources": 22
   },
@@ -135,8 +136,8 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 9879,
-   "variations": 162,
+   "texts": 9880,
+   "variations": 119,
    "sources": 40
   }
  }

@@ -29,38 +29,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 45,938 alerts, without what repeats. `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 46,105 alerts, without what repeats. `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,394 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,393 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 151 messages. Tools really send them, and their text is copied from the code of each one, except
-for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names, 2,195 times in all. A message counts as one text, because
-its variations say almost the same. They must never be used to test a model.
+for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Each message counts as one text, and its other
+2,044 variations apart, because they say almost the same. 236 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `success` | none | 81 | 340 | 24 | **Look for more** |
-| `installed` | update | 90 | 85 | 15 | **Look for more** |
-| `available` | update | 110 | 188 | 21 | **Look for more** |
-| `action-needed` | task | 139 | 54 | 21 | **Look for more** |
-| `end-of-support` | update | 170 | 411 | 12 | Enough with variations |
-| `other` | none | 177 | 10 | 8 | **Look for more** |
+| `success` | none | 81 | 317 | 24 | **Look for more** |
+| `installed` | update | 90 | 78 | 15 | **Look for more** |
+| `available` | update | 110 | 173 | 21 | **Look for more** |
+| `action-needed` | task | 139 | 47 | 21 | **Look for more** |
+| `end-of-support` | update | 170 | 402 | 12 | Enough with variations |
+| `other` | none | 177 | 7 | 8 | **Look for more** |
 | `redundancy` | degradation | 279 | 0 | 19 | **Look for more** |
-| `deadline` | task | 292 | 29 | 18 | **Look for more** |
-| `no-data` | outage | 338 | 16 | 24 | **Look for more** |
-| `job-failed` | task | 445 | 407 | 40 | Enough with variations |
-| `deploy-failed` | task | 465 | 134 | 31 | Enough with variations |
+| `deadline` | task | 292 | 26 | 18 | **Look for more** |
+| `no-data` | outage | 338 | 15 | 24 | **Look for more** |
+| `job-failed` | task | 445 | 384 | 40 | Enough with variations |
+| `deploy-failed` | task | 465 | 123 | 31 | Enough with variations |
 | `attack` | security | 480 | 0 | 11 | **Look for more** |
 | `sensitive-change` | security | 1,417 | 0 | 9 | Enough |
-| `unreachable` | outage | 1,574 | 18 | 25 | Enough |
-| `capacity` | degradation | 1,592 | 41 | 30 | Enough |
+| `unreachable` | outage | 1,574 | 43 | 25 | Enough |
+| `capacity` | degradation | 1,593 | 42 | 30 | Enough |
 | `hardware` | degradation | 1,659 | 0 | 19 | Enough |
 | `software-flaw` | vulnerability | 2,106 | 0 | 4 | Enough |
-| `down` | outage | 3,132 | 37 | 30 | Enough |
-| `misconfiguration` | vulnerability | 3,552 | 0 | 22 | Enough |
+| `down` | outage | 3,132 | 32 | 30 | Enough |
+| `misconfiguration` | vulnerability | 3,718 | 0 | 22 | Enough |
 | `intrusion` | security | 4,413 | 0 | 13 | Enough |
 | `slow` | degradation | 5,154 | 0 | 31 | Enough |
-| `errors` | degradation | 9,879 | 162 | 40 | Enough |
+| `errors` | degradation | 9,880 | 119 | 40 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.

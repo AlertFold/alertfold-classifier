@@ -5,7 +5,7 @@ import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import MOST, tools, variations, written
-from gather import clean, english, message, parameters, rule_texts, same, value
+from gather import clean, english, failures, message, parameters, rule_texts, same, value
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -205,6 +205,32 @@ class Formats(unittest.TestCase):
         for code, wanted in {"f'User {user.name} has not signed in for {days_since} days.'": "User {{ user.name }} has not signed in for {{ count }} days.",
                              "f'{len(keys)} keys in ' + 'use'": "{{ count }} keys in use", "f'Open: {\", \".join(ports)}'": "Open: {{ ports }}"}.items():
             self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
+        self.assertEqual(message(ast.parse("'%s failed' % host", mode="eval").body), "{{ value }}")
+        self.assertRegex(fill("Open: {{ ports }}"), r"^Open: \d+$")
+
+    def test_every_failure_of_prowler(self):
+        code = """
+for host in hosts:
+    report = Report()
+    report.status = "FAIL"
+    report.status_extended = "First"
+    findings.append(report)
+    report = Report()
+    report.status_extended = "Second"
+    report.status = "FAIL"
+    report = Report()
+    report.status = "FAIL"
+    if host.old:
+        report.status_extended = "Third"
+    elif host.new:
+        report.status = "PASS"
+        report.status_extended = "Not one"
+    else:
+        report.status_extended = "Fourth"
+    report = Report()
+    report.status_extended = "Not one"
+"""
+        self.assertEqual(list(failures(ast.parse(code).body)), ["First", "Second", "Third", "Fourth"])
 
 
 if __name__ == "__main__":

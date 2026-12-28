@@ -65,7 +65,7 @@ def values(name: str) -> list[str]:
     """What can be there. The last word that we know decides: a disk_usage is a usage, and a db_host a host."""
     words = [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", name)]
     for word in reversed(words):
-        for known in (word, word.removesuffix("name")):
+        for known in (word, word.removesuffix("name"), word.removesuffix("s")):
             if known in WORDS:
                 return WORDS[known]
     return APPS

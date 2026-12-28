@@ -77,15 +77,15 @@ if __name__ == "__main__":
         print(f"  of {nature}, found {sum(g == a for g, a, _ in guesses if a == nature) / sum(a == nature for _, a, _ in guesses):.0%}", end="")
     rows = [json.loads(line) for line in (ROOT / "data/texts.jsonl").open()]
     counts, taken, sources, examples = Counter(dict.fromkeys(ALL.items(), 0)), Counter(), defaultdict(Counter), defaultdict(list)
-    variations, formats = Counter(), set()
+    variations, formats = Counter(), {}
     for row in rows:
+        # What comes from one format is almost the same text: the first counts, with its kind for all of them.
+        if row.get("format") in formats:
+            variations[formats[row["format"]]] += 1
+            continue
         found = kind(row)
-        # What comes from one format is almost the same text: all of it counts as one.
         if "format" in row:
-            variations[found] += 1
-            if row["format"] in formats:
-                continue
-            formats.add(row["format"])
+            formats[row["format"]] = found
         counts[found] += 1
         taken[found] += row["taken"]
         sources[found][row["source"]] += 1
@@ -93,7 +93,7 @@ if __name__ == "__main__":
     print()
     right = sum(g in (a, b) for g, a, b in guesses) / len(gold)
     # raw.py compares it, so that the page doesn't show the counts of other sources.
-    summary = {"sources": sources_version(), "texts": sum(counts.values()), "taken": sum(taken.values()), "formats": len(formats), "variations": sum(variations.values()), "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
+    summary = {"sources": sources_version(), "texts": sum(counts.values()), "taken": sum(taken.values()), "formats": len(formats), "variations": sum(variations.values()), "unknown variations": variations["?", "?"], "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
                "kinds": {k: {"nature": n, "texts": c, "variations": variations[k, n], "sources": len(sources[k, n])} for (k, n), c in sorted(counts.items(), key=lambda c: (c[1], c[0]))}}
     (ROOT / "data/rough.json").write_text(json.dumps(summary, indent=1) + "\n")
     for found, count in sorted(counts.items(), key=lambda c: (c[0][1], -c[1])):

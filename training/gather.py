@@ -272,7 +272,7 @@ def message(node: ast.expr) -> str:
     """A text in Python, with the values that it puts inside as placeholders."""
     if isinstance(node, ast.Constant):
         return str(node.value)
-    if isinstance(node, ast.BinOp):
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return message(node.left) + message(node.right)
     if not isinstance(node, ast.JoinedStr):
         return "{{ value }}"
@@ -290,18 +290,38 @@ def message(node: ast.expr) -> str:
     return text
 
 
+def failures(body: list[ast.stmt], failed: bool = False):
+    """The messages of the reports of Prowler with the status FAIL, in the order of the code."""
+    early = None     # a message that comes before its status
+    for step in body:
+        target = step.targets[0] if isinstance(step, ast.Assign) else None
+        if isinstance(target, ast.Name) and target.id.endswith("report"):
+            failed, early = False, None
+        elif isinstance(target, ast.Attribute) and target.attr == "status":
+            failed = isinstance(step.value, ast.Constant) and step.value.value == "FAIL"
+            if failed and early:
+                yield message(early)
+            early = None
+        elif isinstance(target, ast.Attribute) and target.attr == "status_extended":
+            if failed:
+                yield message(step.value)
+            else:
+                early = step.value
+        # What is inside of an if starts with the status from outside.
+        for inside in ("body", "orelse", "finalbody"):
+            yield from failures(getattr(step, inside, []), failed)
+        for handler in getattr(step, "handlers", []):
+            yield from failures(handler.body, failed)
+
+
 def prowler(folder):
     """What each check says when it fails. Its title is how it should be, and that isn't an alert."""
     for file in files(folder, ".py"):
         about = file.with_name(file.stem + ".metadata.json")
-        if not about.exists():
-            continue
-        risk = json.loads(about.read_text()).get("Risk", "")
-        for node in ast.walk(ast.parse(file.read_text())):
-            for body in (getattr(node, "body", None), getattr(node, "orelse", None)):
-                said = {step.targets[0].attr: step.value for step in body if isinstance(step, ast.Assign) and isinstance(step.targets[0], ast.Attribute)} if isinstance(body, list) else {}
-                if "status_extended" in said and isinstance(said.get("status"), ast.Constant) and said["status"].value == "FAIL":
-                    yield message(said["status_extended"]), risk
+        if about.exists():
+            risk = json.loads(about.read_text()).get("Risk", "")
+            for text in failures(ast.parse(file.read_text()).body):
+                yield text, risk
 
 
 def kics(folder):

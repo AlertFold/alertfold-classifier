@@ -170,8 +170,8 @@ def page(sources: list[dict]) -> str:
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
             f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want at least {ENOUGH} of each kind, from several sources.",
             "", f"[formats.toml](formats.toml) has {rough['formats']} messages. Tools really send them, and their text is copied from the code of each one, except",
-            f"for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names, {rough['variations']:,} times in all. A message counts as one text, because",
-            "its variations say almost the same. They must never be used to test a model.",
+            "for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Each message counts as one text, and its other",
+            f"{rough['variations']:,} variations apart, because they say almost the same. {rough['unknown variations']:,} of them fit no words. They must never be used to test a model.",
             "", "| Kind | Nature | Texts, roughly | Variations | Sources | |", "|---|---|---|---|---|---|"]
     for name, kind in rough["kinds"].items():
         status = "Enough" if kind["texts"] >= ENOUGH else "Enough with variations" if kind["texts"] + kind["variations"] >= ENOUGH else "**Look for more**"
