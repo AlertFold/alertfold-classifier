@@ -1,0 +1,32 @@
+[package]
+name = "alertfold-classifier"
+version = "0.0.1"
+edition = "2024"
+description = "Finds the nature of an alert when its source doesn't say it"
+license = "AGPL-3.0-only"
+repository = "https://github.com/AlertFold/alertfold-classifier"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "api-24"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokenizers = { version = "1", default-features = false, features = ["serialize", "convert", "normalizers", "wordpiece", "unicode-scripts"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tower = { version = "0.5", default-features = false, features = ["util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+strip = true
