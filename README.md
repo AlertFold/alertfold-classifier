@@ -27,12 +27,16 @@ Use the answer when `probability` is at least 0.8, and your own default otherwis
 `GET /healthz` answers when the model is ready. With too much to do the service answers 503
 within a moment, so that nobody waits for it.
 
-On one core, with the 292 alerts of the test:
+Tied to one core and 512 MB:
 
 | | One alert | 99% under | Memory |
 |---|---|---|---|
-| Small VPS (AMD EPYC, x86) | 16 ms | 43 ms | 127 MB |
-| Raspberry Pi 5 | 36 ms | 103 ms | 107 MB |
+| Intel Core i7-8700 | 12 ms | 29 ms | 135 MB |
+| Small VPS (AMD EPYC Rome) | 16 ms | 42 ms | 126 MB |
+| Raspberry Pi 5 (Cortex-A76) | 35 ms | 104 ms | 104 MB |
+
+More cores don't make it faster. [bench/](bench/README.md) has every result, how we measured, and
+how to do it on your machine.
 
 ## The model
 

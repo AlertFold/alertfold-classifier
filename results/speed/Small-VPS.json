@@ -1,0 +1,169 @@
+{
+ "machine": {
+  "board": null,
+  "cpu": "AMD EPYC-Rome Processor",
+  "family": "23",
+  "model": "49",
+  "stepping": "0",
+  "max_mhz": null,
+  "cores": 4,
+  "threads_per_core": "1",
+  "virtual": "KVM",
+  "system": "Ubuntu 26.04.1 LTS",
+  "kernel": "7.0.0-48-generic"
+ },
+ "date": "2026-12-28",
+ "alerts": 298,
+ "runs_of_each": 5,
+ "disturbed_runs": 0,
+ "memory_limit": true,
+ "model_sha256": "dc6df19e3a7cd9a4279b56edac54304641dd66cc813774fe24ed11048fc32b67",
+ "result": {
+  "all_cores": {
+   "median_ms": 16.25,
+   "p95_ms": 32.84,
+   "p99_ms": 44.83,
+   "cpu_ms": 17.05,
+   "per_second_with_4_clients": 56.9,
+   "refused": 0,
+   "ready_s": 0.27,
+   "memory_mb": 124,
+   "others": 0.04,
+   "median_ms_range": [
+    15.7,
+    16.92
+   ]
+  },
+  "one_core": {
+   "median_ms": 15.93,
+   "p95_ms": 30.96,
+   "p99_ms": 42.22,
+   "cpu_ms": 16.16,
+   "per_second_with_4_clients": 59.7,
+   "refused": 0,
+   "ready_s": 0.28,
+   "memory_mb": 126,
+   "others": 0.04,
+   "median_ms_range": [
+    15.77,
+    16.12
+   ]
+  }
+ },
+ "runs": {
+  "all_cores": [
+   {
+    "median_ms": 16.25,
+    "p95_ms": 35.82,
+    "p99_ms": 46.84,
+    "cpu_ms": 17.05,
+    "per_second_with_4_clients": 56.8,
+    "refused": 0,
+    "ready_s": 0.26,
+    "memory_mb": 129,
+    "others": 0.034
+   },
+   {
+    "median_ms": 15.7,
+    "p95_ms": 30.26,
+    "p99_ms": 40.53,
+    "cpu_ms": 16.14,
+    "per_second_with_4_clients": 54.5,
+    "refused": 0,
+    "ready_s": 0.28,
+    "memory_mb": 128,
+    "others": 0.036
+   },
+   {
+    "median_ms": 15.84,
+    "p95_ms": 32.69,
+    "p99_ms": 42.72,
+    "cpu_ms": 16.61,
+    "per_second_with_4_clients": 56.9,
+    "refused": 0,
+    "ready_s": 0.27,
+    "memory_mb": 124,
+    "others": 0.036
+   },
+   {
+    "median_ms": 16.36,
+    "p95_ms": 35.34,
+    "p99_ms": 45.21,
+    "cpu_ms": 17.13,
+    "per_second_with_4_clients": 58.1,
+    "refused": 0,
+    "ready_s": 0.3,
+    "memory_mb": 123,
+    "others": 0.052
+   },
+   {
+    "median_ms": 16.92,
+    "p95_ms": 32.84,
+    "p99_ms": 44.83,
+    "cpu_ms": 17.47,
+    "per_second_with_4_clients": 58.4,
+    "refused": 0,
+    "ready_s": 0.26,
+    "memory_mb": 122,
+    "others": 0.043
+   }
+  ],
+  "one_core": [
+   {
+    "median_ms": 15.94,
+    "p95_ms": 31.21,
+    "p99_ms": 41.15,
+    "cpu_ms": 16.16,
+    "per_second_with_4_clients": 60.4,
+    "refused": 0,
+    "ready_s": 0.28,
+    "memory_mb": 128,
+    "others": 0.048
+   },
+   {
+    "median_ms": 15.9,
+    "p95_ms": 30.45,
+    "p99_ms": 40.88,
+    "cpu_ms": 15.99,
+    "per_second_with_4_clients": 59.7,
+    "refused": 0,
+    "ready_s": 0.28,
+    "memory_mb": 126,
+    "others": 0.044
+   },
+   {
+    "median_ms": 15.93,
+    "p95_ms": 30.58,
+    "p99_ms": 42.82,
+    "cpu_ms": 16.17,
+    "per_second_with_4_clients": 60.6,
+    "refused": 0,
+    "ready_s": 0.31,
+    "memory_mb": 129,
+    "others": 0.039
+   },
+   {
+    "median_ms": 16.12,
+    "p95_ms": 31.78,
+    "p99_ms": 42.54,
+    "cpu_ms": 16.24,
+    "per_second_with_4_clients": 59.2,
+    "refused": 0,
+    "ready_s": 0.25,
+    "memory_mb": 124,
+    "others": 0.035
+   },
+   {
+    "median_ms": 15.77,
+    "p95_ms": 30.96,
+    "p99_ms": 42.22,
+    "cpu_ms": 16.14,
+    "per_second_with_4_clients": 59.5,
+    "refused": 0,
+    "ready_s": 0.27,
+    "memory_mb": 126,
+    "others": 0.038
+   }
+  ]
+ }
+}

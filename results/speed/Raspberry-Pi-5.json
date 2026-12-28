@@ -1,0 +1,169 @@
+{
+ "machine": {
+  "board": "Raspberry Pi 5 Model B Rev 1.0",
+  "cpu": "Cortex-A76",
+  "family": null,
+  "model": "1",
+  "stepping": "r4p1",
+  "max_mhz": "2400.0000",
+  "cores": 4,
+  "threads_per_core": "1",
+  "virtual": null,
+  "system": "Debian GNU/Linux 13 (trixie)",
+  "kernel": "6.18.65+rpt-rpi-2712"
+ },
+ "date": "2026-12-28",
+ "alerts": 298,
+ "runs_of_each": 5,
+ "disturbed_runs": 0,
+ "memory_limit": true,
+ "model_sha256": "dc6df19e3a7cd9a4279b56edac54304641dd66cc813774fe24ed11048fc32b67",
+ "result": {
+  "all_cores": {
+   "median_ms": 35.96,
+   "p95_ms": 74.09,
+   "p99_ms": 106.9,
+   "cpu_ms": 37.85,
+   "per_second_with_4_clients": 25.0,
+   "refused": 0,
+   "ready_s": 0.29,
+   "memory_mb": 100,
+   "others": 0.0,
+   "median_ms_range": [
+    34.69,
+    39.05
+   ]
+  },
+  "one_core": {
+   "median_ms": 35.19,
+   "p95_ms": 73.84,
+   "p99_ms": 103.76,
+   "cpu_ms": 37.15,
+   "per_second_with_4_clients": 25.2,
+   "refused": 0,
+   "ready_s": 0.31,
+   "memory_mb": 104,
+   "others": 0.0,
+   "median_ms_range": [
+    34.65,
+    37.19
+   ]
+  }
+ },
+ "runs": {
+  "all_cores": [
+   {
+    "median_ms": 34.69,
+    "p95_ms": 72.6,
+    "p99_ms": 102.92,
+    "cpu_ms": 36.85,
+    "per_second_with_4_clients": 26.0,
+    "refused": 0,
+    "ready_s": 0.29,
+    "memory_mb": 100,
+    "others": 0.002
+   },
+   {
+    "median_ms": 35.0,
+    "p95_ms": 72.85,
+    "p99_ms": 103.45,
+    "cpu_ms": 36.98,
+    "per_second_with_4_clients": 25.9,
+    "refused": 0,
+    "ready_s": 0.29,
+    "memory_mb": 100,
+    "others": 0.002
+   },
+   {
+    "median_ms": 36.25,
+    "p95_ms": 75.26,
+    "p99_ms": 109.28,
+    "cpu_ms": 37.89,
+    "per_second_with_4_clients": 25.0,
+    "refused": 1,
+    "ready_s": 0.29,
+    "memory_mb": 100,
+    "others": 0.002
+   },
+   {
+    "median_ms": 35.96,
+    "p95_ms": 74.09,
+    "p99_ms": 106.9,
+    "cpu_ms": 37.85,
+    "per_second_with_4_clients": 24.5,
+    "refused": 0,
+    "ready_s": 0.29,
+    "memory_mb": 101,
+    "others": 0.002
+   },
+   {
+    "median_ms": 39.05,
+    "p95_ms": 89.91,
+    "p99_ms": 112.43,
+    "cpu_ms": 42.45,
+    "per_second_with_4_clients": 23.9,
+    "refused": 2,
+    "ready_s": 0.29,
+    "memory_mb": 100,
+    "others": 0.002
+   }
+  ],
+  "one_core": [
+   {
+    "median_ms": 34.65,
+    "p95_ms": 72.41,
+    "p99_ms": 102.76,
+    "cpu_ms": 36.78,
+    "per_second_with_4_clients": 25.9,
+    "refused": 0,
+    "ready_s": 0.29,
+    "memory_mb": 103,
+    "others": 0.002
+   },
+   {
+    "median_ms": 35.01,
+    "p95_ms": 72.93,
+    "p99_ms": 103.29,
+    "cpu_ms": 37.13,
+    "per_second_with_4_clients": 25.8,
+    "refused": 0,
+    "ready_s": 0.31,
+    "memory_mb": 104,
+    "others": 0.002
+   },
+   {
+    "median_ms": 35.19,
+    "p95_ms": 73.84,
+    "p99_ms": 103.76,
+    "cpu_ms": 37.15,
+    "per_second_with_4_clients": 25.2,
+    "refused": 0,
+    "ready_s": 0.33,
+    "memory_mb": 104,
+    "others": 0.002
+   },
+   {
+    "median_ms": 36.87,
+    "p95_ms": 77.59,
+    "p99_ms": 109.69,
+    "cpu_ms": 38.96,
+    "per_second_with_4_clients": 23.8,
+    "refused": 0,
+    "ready_s": 0.31,
+    "memory_mb": 106,
+    "others": 0.002
+   },
+   {
+    "median_ms": 37.19,
+    "p95_ms": 78.79,
+    "p99_ms": 111.76,
+    "cpu_ms": 39.31,
+    "per_second_with_4_clients": 23.5,
+    "refused": 0,
+    "ready_s": 0.33,
+    "memory_mb": 107,
+    "others": 0.002
+   }
+  ]
+ }
+}

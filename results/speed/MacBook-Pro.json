@@ -1,0 +1,89 @@
+{
+ "machine": {
+  "cpu": "Apple M4 Max",
+  "cores": 16,
+  "system": "macOS 27.2.1"
+ },
+ "date": "2026-12-28",
+ "alerts": 298,
+ "runs_of_each": 5,
+ "disturbed_runs": 0,
+ "memory_limit": false,
+ "model_sha256": "dc6df19e3a7cd9a4279b56edac54304641dd66cc813774fe24ed11048fc32b67",
+ "result": {
+  "all_cores": {
+   "median_ms": 6.76,
+   "p95_ms": 10.6,
+   "p99_ms": 14.04,
+   "cpu_ms": 7.1,
+   "per_second_with_4_clients": 175.2,
+   "refused": 0,
+   "ready_s": 0.36,
+   "memory_mb": 279,
+   "others": 0.03,
+   "median_ms_range": [
+    6.64,
+    6.79
+   ]
+  }
+ },
+ "runs": {
+  "all_cores": [
+   {
+    "median_ms": 6.79,
+    "p95_ms": 10.71,
+    "p99_ms": 14.26,
+    "cpu_ms": 7.18,
+    "per_second_with_4_clients": 170.5,
+    "refused": 0,
+    "ready_s": 0.63,
+    "memory_mb": 314,
+    "others": 0.042
+   },
+   {
+    "median_ms": 6.64,
+    "p95_ms": 10.56,
+    "p99_ms": 14.04,
+    "cpu_ms": 7.05,
+    "per_second_with_4_clients": 176.5,
+    "refused": 0,
+    "ready_s": 0.35,
+    "memory_mb": 274,
+    "others": 0.032
+   },
+   {
+    "median_ms": 6.76,
+    "p95_ms": 10.5,
+    "p99_ms": 13.87,
+    "cpu_ms": 7.06,
+    "per_second_with_4_clients": 175.2,
+    "refused": 0,
+    "ready_s": 0.35,
+    "memory_mb": 275,
+    "others": 0.032
+   },
+   {
+    "median_ms": 6.7,
+    "p95_ms": 10.6,
+    "p99_ms": 14.01,
+    "cpu_ms": 7.1,
+    "per_second_with_4_clients": 175.8,
+    "refused": 0,
+    "ready_s": 0.37,
+    "memory_mb": 279,
+    "others": 0.033
+   },
+   {
+    "median_ms": 6.78,
+    "p95_ms": 10.91,
+    "p99_ms": 14.17,
+    "cpu_ms": 7.18,
+    "per_second_with_4_clients": 171.1,
+    "refused": 0,
+    "ready_s": 0.36,
+    "memory_mb": 320,
+    "others": 0.044
+   }
+  ]
+ }
+}
