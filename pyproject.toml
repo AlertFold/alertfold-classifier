@@ -1,0 +1,12 @@
+[project]
+name = "alertfold-classifier-training"
+version = "0.0.0"
+description = "Prepares the data, trains and compares the models. Not used in production."
+requires-python = ">=3.12"
+dependencies = ["numpy", "onnxruntime", "pyarrow", "pyyaml", "scikit-learn", "tokenizers"]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+train = ["onnx", "torch", "transformers"]

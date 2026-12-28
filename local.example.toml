@@ -1,0 +1,15 @@
+# Copy it to local.toml, which git ignores.
+
+[machines.spark]
+ssh = "you@spark.example.com"           # keys only, no passwords
+dir = "alertfold-classifier"            # the only folder that is touched there
+
+# Where each labeler of pipeline.toml answers. With `machine`, the port is reached
+# through SSH. Without it, `url` is used as it is.
+[endpoints.nemotron-decision]
+machine = "spark"
+port = 8000
+
+[endpoints.qwen4-35b]
+url = "https://api.example.com"
+key = { env = "QWEN_API_KEY" }

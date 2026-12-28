@@ -1,0 +1,35 @@
+# What is shared: the models and how they are asked. Where they run is in local.toml.
+
+[labelers.nemotron-decision]
+api = "systemone"                       # TypeSafe's API, which vLLM serves for this model
+model = "nemotron-decision"             # the name the server gives it
+source = "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4"
+revision = "ef1a265d1bb1cf78685ef48cf249a9e3e0b28535"
+license = "OpenMDW-1.1"
+parallel = 4
+
+[labelers.qwen4-35b]
+api = "chat"                            # any server with OpenAI's API
+model = "qwen4-35b-a3b"
+source = "RedHatAI/Qwen4-35B-A3B-NVFP4"
+revision = "cdcecb38b0f6bf1d3d6b968bba75cdd21f86bd76"
+license = "Apache-2.0"
+parallel = 2                            # it has other users
+body = { chat_template_kwargs = { enable_thinking = false } }
+
+[data]
+labelers = ["nemotron-decision", "qwen4-35b"]   # an alert is used when all of them agree
+min_probability = 0.6                           # and each is at least this sure
+review = 300                                    # set aside for a person to check: the final test
+
+[models.small]
+base = "MongoDB/mdbr-leaf-mt"
+revision = "1ed41b22ce166d66c24f88ebfc340e1f03adb20f"
+license = "Apache-2.0"
+epochs = 5
+batch = 32
+length = 128
+rate = 5e-5
+
+[publish]
+dataset = "AlertFold/alert-natures"     # on Hugging Face
