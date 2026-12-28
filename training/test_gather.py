@@ -84,6 +84,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(found, [("First", "The first summary", "Pod {{ $labels.pod }} is crashing."),
                                  ("Second", "The second summary", "A brace } inside of a text."), ("Third", "No description: see alert: First", "")])
 
+    def test_jsonnet_in_parentheses_and_variables(self):
+        self.assertEqual(value("{ description: (\n  'Disk of {{ $labels.node }} ' +\n  'is full.'\n ) % $._config }", "description", style="jsonnet"),
+                         "Disk of {{ $labels.node }} is full.")
+        self.assertEqual(value("{ alert: name, message: message }", "alert", "message", style="jsonnet"), "")
+
     def test_page_of_documentation(self):
         self.assertEqual(list(rule_texts("a.md", f"# Rules\n```yaml{YAML_BEFORE}```\nMore")), [("First", "The first summary", ""), ("Second", "The second summary", "")])
 
@@ -107,7 +112,7 @@ class Fill(unittest.TestCase):
     def test_placeholders_from_start_to_end(self):
         for text, group in {"{HOST.NAME}": "host", "{HOST.NAME1}": "host", "{HOST.CONN}": "host", "{NODE.NAME}": "host", "{{ .Value }}": "value", "{#SNMPVALUE}": "value",
                             "{ITEM.LASTVALUE1}": "value", "{{ $labels.disk_usage }}": "usage", "<%= p('shop.scrape_error.evaluation_time') %>": "duration",
-                            "%(alertsCriticalRequestErrors)s": "value", "{$VOLUME.FREE.ERR}": "value", '{{ index $labels "instance" }}': "host"}.items():
+                            "%(alertsCriticalRequestErrors)s": "value", "{$VOLUME.FREE.ERR}": "value", "{$DATABASE}": "database", "{$NOMINAL_VOLTAGE}": "value", "{$NTP_IP}": "ip", "{$CLUSTER.NAME}": "cluster", "%(alertMessage)s": "error", '{{ index $labels "instance" }}': "host"}.items():
             self.assertIn(fill(text), WORDS[group], text)
 
     def test_functions_are_not_names(self):
@@ -134,6 +139,7 @@ class Clean(unittest.TestCase):
     def test_quotes(self):
         self.assertEqual(value("summary: 'It''s full: C:\\data\\'", "summary"), "It's full: C:\\data\\")
         self.assertEqual(value("summary: \"it''s\"", "summary"), "it''s")
+        self.assertEqual(value(r'{ summary: "C:\\new" }', "summary", style="jsonnet"), r"C:\new")
         self.assertEqual(value("{ summary: 'It\\'s full' }", "summary", style="jsonnet"), "It's full")
 
     def test_empty_summary_gives_way(self):

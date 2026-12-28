@@ -40,6 +40,8 @@ FORMS = [
     r"\{[#$]?(?P<n>[A-Za-z][\w.:#$ ]*)\}\d?",          # Zabbix, Home Assistant
     r"\$(?P<n>[a-z_]\w*)",                             # not $PATH: that is a variable of the system
 ]
+# In a macro of Zabbix, these tell a limit from a name like {$DATABASE}. Most of those that we don't know are limits too.
+LIMITS = set("warn warning crit critical err error high low max min avg info disaster limit threshold trigger free used util rate alert alarm temperature".split())
 LOGIC = re.compile(r"^\s*((if|else|end|range|with|define|include|template|each)\b|/|#|!|\$\w+\s*:=)", re.I)
 
 
@@ -52,8 +54,11 @@ def named(inside: str) -> str:
 
 
 def limit(placeholder: str, name: str) -> bool:
-    """Whether it is a limit from the configuration: a macro of Zabbix, or alertsCriticalErrors in Jsonnet."""
-    return placeholder.startswith("{$") or bool(re.match(r"alerts?[A-Z_]\w*|\w*threshold", name))
+    """Whether it is a limit from the configuration, like alertsCriticalErrors in Jsonnet, or a macro of Zabbix like {$DISK.FREE.WARN}."""
+    if placeholder.startswith("{$"):
+        words = set(re.findall(r"[a-z]+", name.lower()))
+        return bool(words & LIMITS) or values(name) is APPS and not re.search(r"name|sid$|srv$|site|scheme|community|comment", name, re.I)
+    return bool(re.match(r"alerts[A-Z]\w*|\w*threshold", name))
 
 
 def values(name: str) -> list[str]:

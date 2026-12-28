@@ -39,7 +39,7 @@ def unquote(text: str, jsonnet: bool) -> str:
     inside = text[1:-1]
     if text[0] == "'" and not jsonnet:
         return inside.replace("''", "'")
-    return inside.replace("\\n", " ").replace("\\t", " ").replace('\\"', '"').replace("\\'", "'").replace("\\\\", "\\")
+    return re.sub(r"\\([\"'\\nt])", lambda found: " " if found[1] in "nt" else found[1], inside)
 
 
 def code(text: str) -> str:
@@ -64,6 +64,12 @@ def value(block: str, *names: str, style: str = "yaml") -> str:
             continue
         line, _, after = block[found.end():].partition("\n")
         text, rest = line.strip(), block[found.end():].lstrip()
+        if jsonnet:
+            # A text can be in parentheses, on the next line. Anything else without quotes is the name of a variable.
+            rest = rest.lstrip("( \t\n")
+            text = rest if rest.startswith(("'", '"', "|||")) else ""
+            if not text:
+                continue
         inside = further(after.split("\n"), len(found["i"]) + len(found["item"] or ""))
         if jsonnet and text.startswith("|||"):
             text = rest[3:].partition("|||")[0]
