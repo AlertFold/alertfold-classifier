@@ -95,4 +95,4 @@ from is in [SOURCES.md](SOURCES.md).
 
 1. Read its license, and check that it allows any use.
 2. Add it to `data/sources.toml`, with a commit or the checksum of each file.
-3. Run `training/raw.py all --page`. It stops if the license of a repository isn't the one you wrote.
+3. Run `uv run python training/raw.py all --page`. It stops if the license of a repository isn't the one you wrote.
