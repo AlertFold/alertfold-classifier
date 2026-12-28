@@ -48,6 +48,8 @@ def kind(row: dict) -> tuple[str, str]:
     text = re.sub(r"([a-z])([A-Z])", r"\1 \2", f"{row['title']} | {row['summary']}")
     if row["source"] == "cve":
         return "software-flaw", "vulnerability"
+    if row["source"] == "endoflife-date/endoflife.date":
+        return "end-of-support", "update"
     if row["source"] in SETTINGS:
         return "misconfiguration", "vulnerability"
     if row["source"] in SECURITY or re.search(r"attack|malware|intrusion|brute.?force|suspicious|unauthori[sz]ed (access|login)", text, re.I):
@@ -69,7 +71,7 @@ def kind(row: dict) -> tuple[str, str]:
 if __name__ == "__main__":
     made = ROOT / "data/texts.version"
     if not made.exists() or made.read_text().strip() != sources_version():
-        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml: run gather.py first")
+        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml and data/formats.toml: run gather.py first")
     gold = load()
     guesses = [(kind(r)[1], r["nature"], r.get("also")) for r in gold]
     print(f"right nature on the {len(gold)} labeled by hand: {sum(g in (a, b) for g, a, b in guesses) / len(gold):.0%}")

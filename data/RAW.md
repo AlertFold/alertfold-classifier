@@ -29,13 +29,13 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 46,105 alerts, without what repeats. `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 46,099 alerts, without what repeats. `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,393 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,390 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 151 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Each message counts as one text, and its other
-2,044 variations apart, because they say almost the same. 236 of them fit no words. They must never be used to test a model.
+2,044 variations apart, because they say almost the same. 214 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
@@ -43,7 +43,7 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `installed` | update | 90 | 78 | 15 | **Look for more** |
 | `available` | update | 110 | 173 | 21 | **Look for more** |
 | `action-needed` | task | 139 | 47 | 21 | **Look for more** |
-| `end-of-support` | update | 170 | 402 | 12 | Enough with variations |
+| `end-of-support` | update | 172 | 424 | 12 | Enough with variations |
 | `other` | none | 177 | 7 | 8 | **Look for more** |
 | `redundancy` | degradation | 279 | 0 | 19 | **Look for more** |
 | `deadline` | task | 292 | 26 | 18 | **Look for more** |
@@ -57,7 +57,7 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `hardware` | degradation | 1,659 | 0 | 19 | Enough |
 | `software-flaw` | vulnerability | 2,106 | 0 | 4 | Enough |
 | `down` | outage | 3,132 | 32 | 30 | Enough |
-| `misconfiguration` | vulnerability | 3,718 | 0 | 22 | Enough |
+| `misconfiguration` | vulnerability | 3,713 | 0 | 22 | Enough |
 | `intrusion` | security | 4,413 | 0 | 13 | Enough |
 | `slow` | degradation | 5,154 | 0 | 31 | Enough |
 | `errors` | degradation | 9,880 | 119 | 40 | Enough |

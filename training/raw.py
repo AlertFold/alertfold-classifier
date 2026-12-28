@@ -52,8 +52,8 @@ def place(source: dict) -> Path:
 
 
 def sources_version() -> str:
-    """Of sources.toml. What is made from the sources says it, to notice when it is from other ones."""
-    return hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12]
+    """Of sources.toml and formats.toml. What is made from them says it, to notice when it is from other ones."""
+    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml"))).hexdigest()[:12]
 
 
 def asked(source: dict) -> list:
@@ -164,7 +164,7 @@ def page(sources: list[dict]) -> str:
         out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
     rough = json.loads((ROOT / "data/rough.json").read_text())
     if rough["sources"] != sources_version():
-        raise SystemExit("data/sources.toml changed: run gather.py and rough.py before --page")
+        raise SystemExit("data/sources.toml or data/formats.toml changed: run gather.py and rough.py before --page")
     out += ["", "## Kinds", "",
             f"`training/gather.py` turns these sources into {rough['texts']:,} alerts, without what repeats. `training/rough.py` counts the kinds",
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",

@@ -290,6 +290,11 @@ def message(node: ast.expr) -> str:
     return text
 
 
+def says(text: str) -> bool:
+    """Whether a message has words of its own, and not only values: some come whole from a function."""
+    return len(re.findall(r"[A-Za-z]{2,}", re.sub(r"\{\{.*?\}\}", " ", text))) > 1
+
+
 def failures(body: list[ast.stmt], failed: bool = False):
     """The messages of the reports of Prowler with the status FAIL, in the order of the code."""
     early = None     # a message that comes before its status
@@ -321,7 +326,8 @@ def prowler(folder):
         if about.exists():
             risk = json.loads(about.read_text()).get("Risk", "")
             for text in failures(ast.parse(file.read_text()).body):
-                yield text, risk
+                if says(text):
+                    yield text, risk
 
 
 def kics(folder):
@@ -446,7 +452,7 @@ def main():
             shapes.add(same(title, summary))
             whole = f"{title} {summary}"
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
-            why = ("no title" if not title else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
+            why = ("no title" if not re.search(r"[^\W\d_]{2}", title) else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
                    else "not English" if not english(whole) else "repeated" if shapes & seen else None)
             if why:
                 reasons[why] += 1

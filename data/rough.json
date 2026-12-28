@@ -1,12 +1,12 @@
 {
- "sources": "07bf6091a0ea",
- "texts": 46105,
+ "sources": "f530ee5529a8",
+ "texts": 46099,
  "taken": 16334,
  "formats": 151,
  "variations": 2044,
- "unknown variations": 236,
+ "unknown variations": 214,
  "right": 0.57,
- "unknown": 8393,
+ "unknown": 8390,
  "kinds": {
   "success": {
    "nature": "none",
@@ -34,8 +34,8 @@
   },
   "end-of-support": {
    "nature": "update",
-   "texts": 170,
-   "variations": 402,
+   "texts": 172,
+   "variations": 424,
    "sources": 12
   },
   "other": {
@@ -118,7 +118,7 @@
   },
   "misconfiguration": {
    "nature": "vulnerability",
-   "texts": 3718,
+   "texts": 3713,
    "variations": 0,
    "sources": 22
   },

@@ -5,7 +5,7 @@ import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import MOST, tools, variations, written
-from gather import clean, english, failures, message, parameters, rule_texts, same, value
+from gather import clean, english, failures, message, parameters, rule_texts, same, says, value
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -207,6 +207,14 @@ class Formats(unittest.TestCase):
             self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
         self.assertEqual(message(ast.parse("'%s failed' % host", mode="eval").body), "{{ value }}")
         self.assertRegex(fill("Open: {{ ports }}"), r"^Open: \d+$")
+
+    def test_a_message_needs_words(self):
+        for text in ("{{ value }}", "{{ value }}.", "{{ user.name }}: {{ value }}"):
+            self.assertFalse(says(text), text)
+        self.assertTrue(says("Bucket {{ bucket.name }} is public."))
+
+    def test_the_wording_of_the_end_of_support(self):
+        self.assertEqual(kind({"title": "Unsupported version of Yarn on backup-1", "summary": "", "source": "endoflife-date/endoflife.date"})[0], "end-of-support")
 
     def test_every_failure_of_prowler(self):
         code = """
