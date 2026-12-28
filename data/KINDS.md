@@ -1,7 +1,12 @@
 # Kinds of alerts
 
-The next labels say more than the nature: one of these 22 kinds. Each belongs to a nature, so
-the probability of a nature is the sum of its kinds. AlertFold keeps its six natures.
+The next labels say more than the nature: one of these 22 kinds. 20 of them belong to one of
+AlertFold's six natures, and the probability of a nature is the sum of its kinds.
+
+`success` and `other` belong to none. Their sum is the probability of `none`, which a model
+trained with these kinds has to give next to the six natures: the seven add up to 1. The six are
+never scaled up to hide it. When `none` is the most probable, the alert has no nature, instead of
+the best of six that don't fit.
 
 Nothing is labeled with this guide yet. Today's labels follow [LABELING.md](LABELING.md).
 
@@ -12,7 +17,7 @@ used: the model doesn't always have them.
 |---|---|---|---|
 | `outage` | `down` | A service, server, instance or device isn't running, or does nothing of its work | db-1 is down |
 | `outage` | `unreachable` | It may be running, but the network, DNS, a VPN or a link doesn't get there | No route to backup-1 through the VPN |
-| `outage` | `no-data` | Metrics, logs or checks stopped arriving, so nobody knows how it is | No metrics from app-2 for 10 minutes |
+| `outage` | `no-data` | The monitoring's own data stopped arriving: metrics, logs or checks. Nobody knows how it is | No metrics from app-2 for 10 minutes |
 | `degradation` | `capacity` | Something limited is running out or is full: disk, memory, connections, quota, addresses | Disk of db-1 is 93% full |
 | `degradation` | `slow` | It answers late or can't keep up: latency, load, queues, lag | Replica of db-1 is 12 minutes behind |
 | `degradation` | `errors` | Part of the work fails, or it restarts, crashes or changes state again and again | 7% of requests to app-1 fail |
@@ -51,7 +56,8 @@ used: the model doesn't always have them.
    `redundancy`, as long as the service works. Without a majority, or with two leaders, it is `down`.
 7. "Doesn't answer" is `down`. It is `unreachable` if the text speaks of the network: route, DNS,
    link, tunnel, port of a switch, or several hosts at once.
-8. "Absent", "stale" or "no data" is `no-data`, although the cause may be that it is down.
+8. Metrics, logs or checks that are absent or stale are `no-data`, although the cause may be that
+   it is down. Data of the service itself that is late, such as a search index or a cache, is `slow`.
 9. "Everything fails" is `down`. "Some", "many" or a percentage is `errors`.
 10. An incident that only says "issues", "disruption" or "partial outage" is `errors`. "Outage" or
     "unavailable" is `down`.
