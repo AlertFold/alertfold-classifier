@@ -51,15 +51,32 @@ def place(source: dict) -> Path:
     return FOLDER / source["name"].replace("/", "__")
 
 
+def sources_version() -> str:
+    """Of sources.toml. What is made from the sources says it, to notice when it is from other ones."""
+    return hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12]
+
+
+def asked(source: dict) -> list:
+    """What a repository's folder has to come from."""
+    named = [{"license-file": source["license-file"]}] if "license-file" in source else []
+    return [source["commit"], source["license"], *source["files"], *named]
+
+
+def is_there(source: dict) -> bool:
+    """Whether the folder has exactly what sources.toml asks for."""
+    target = place(source)
+    if "commit" in source:
+        note = target / ".source"
+        return note.exists() and note.read_text() == json.dumps([asked(source), contents(target)])
+    files = {url.rsplit("/", 1)[1]: digest for url, digest in source["files"].items()}
+    return all((target / name).exists() and checksum(target / name) == digest for name, digest in files.items())
+
+
 def repository(source: dict) -> str:
     target = place(source)
-    wanted = [source["commit"], source["license"], *source["files"]]
-    named = source.get("license-file")     # where the project says it, if it isn't in LICENSE
-    if named:
-        wanted.append({"license-file": named})
-    note = target / ".source"
-    if note.exists() and note.read_text() == json.dumps([wanted, contents(target)]):
+    if is_there(source):
         return "is there"
+    named = source.get("license-file")     # where the project says it, if it isn't in LICENSE
     part = target.with_name(target.name + ".part")
     shutil.rmtree(part, ignore_errors=True)
     part.mkdir(parents=True)
@@ -78,7 +95,7 @@ def repository(source: dict) -> str:
         raise RuntimeError(f"its license isn't {source['license']}")
     if not texts(source, part):
         raise RuntimeError("no file has the names in sources.toml")
-    (part / ".source").write_text(json.dumps([wanted, contents(part)]))
+    (part / ".source").write_text(json.dumps([asked(source), contents(part)]))
     # What was there stays until the new one is complete and checked.
     shutil.rmtree(target, ignore_errors=True)
     part.rename(target)
@@ -146,7 +163,7 @@ def page(sources: list[dict]) -> str:
         these = [r for r in labels if r["nature"] == nature]
         out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
     rough = json.loads((ROOT / "data/rough.json").read_text())
-    if rough["sources"] != hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12]:
+    if rough["sources"] != sources_version():
         raise SystemExit("data/sources.toml changed: run gather.py and rough.py before --page")
     out += ["", "## Kinds", "",
             f"`training/gather.py` turns these sources into {rough['texts']:,} alerts, without what repeats. `training/rough.py` counts the kinds",

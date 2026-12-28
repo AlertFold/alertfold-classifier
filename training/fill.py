@@ -71,8 +71,11 @@ def values(name: str) -> list[str]:
     return APPS
 
 
-def fill(text: str, key: str = "") -> str:
-    """The same text and key always give the same values, and a name has the same value in all of it."""
+def fill(text: str, key: str | None = "") -> str:
+    """The same text and key always give the same values, and a name has the same value in all of it.
+
+    Without a key (None), it is the first value of each kind, to compare templates.
+    """
 
     def one(match):
         inside = match["n"].strip(" -`'\"")
@@ -86,6 +89,8 @@ def fill(text: str, key: str = "") -> str:
         some = values(name)
         if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
             some = WORDS["value"]
+        if key is None:
+            return some[0]
         if match.string[match.end():match.end() + 1] == "%" and not some[0].isdigit():
             some = WORDS["percent"]
         return some[int(hashlib.sha256(f"{key}{name.lower()}".encode()).hexdigest(), 16) % len(some)]

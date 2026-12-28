@@ -3,8 +3,8 @@
 import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
-from gather import clean, english, rule_texts, value
-from rough import kind
+from gather import clean, english, rule_texts, same, value
+from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
 groups:
@@ -141,6 +141,17 @@ class Clean(unittest.TestCase):
         self.assertEqual(value("summary: \"it''s\"", "summary"), "it''s")
         self.assertEqual(value(r'{ summary: "C:\\new" }', "summary", style="jsonnet"), r"C:\new")
         self.assertEqual(value("{ summary: 'It\\'s full' }", "summary", style="jsonnet"), "It's full")
+
+    def test_the_same_template_is_the_same_alert(self):
+        one, other, third = (same(clean(text, None), "") for text in (
+            "Job {{ $labels.job }} on {{ $labels.instance }} is slow", "Job {{ $labels.name }} on {{$labels.node}} is slow", "Job {{ $labels.job }} on {{ $labels.instance }} is down"))
+        self.assertEqual(one, other)
+        self.assertNotEqual(one, third)
+
+    def test_every_kind_of_the_guide_is_counted(self):
+        self.assertEqual(len(ALL), 22)
+        for name, nature, _ in KINDS:
+            self.assertEqual(ALL[name], nature, name)
 
     def test_empty_summary_gives_way(self):
         self.assertEqual(value('  summary: ""\n  description: It is down', "summary", "description"), "It is down")

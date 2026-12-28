@@ -17,7 +17,7 @@ import yaml
 
 from common import ROOT
 from fill import fill, unfilled
-from raw import SOURCES, place
+from raw import SOURCES, is_there, place, sources_version
 
 LIMIT = 800
 LENGTH = 320
@@ -308,7 +308,7 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
                    r"| (detects?|identifies|monitors for|looks for|alerts (on|when)|generically detects)|^(Detects?|Identifies|Finds))( when)? ", re.I)
 
 
-def clean(text: str, key: str, template: bool = True) -> str:
+def clean(text: str, key: str | None, template: bool = True) -> str:
     text = text.replace("\\n", " ")
     text = re.sub(r"<[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
     text = re.sub(r"https?://\S+", "", fill(text, key) if template else " ".join(text.split())).replace("`", "").replace("**", "").strip(" -:|'")
@@ -321,7 +321,17 @@ def clean(text: str, key: str, template: bool = True) -> str:
     return cut[: cut.rfind(". ") + 1] or cut.rsplit(" ", 1)[0]
 
 
+def same(title: str, summary: str) -> str:
+    """What two alerts share when they only differ in numbers, names of servers and signs."""
+    return re.sub(r"[\W\d_]+", "", re.sub(r"\b[\w-]*\d[\w.:-]*\b", "", f"{title} {summary}")).lower()
+
+
 def main():
+    old = [s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "alerts" and not is_there(s)]
+    if old:
+        raise SystemExit(f"Run raw.py first. Not what data/sources.toml asks for: {', '.join(old)}")
+    # Without it, rough.py doesn't count: the texts aren't complete until the end.
+    (ROOT / "data/texts.version").unlink(missing_ok=True)
     reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
     for source in SOURCES["repository"] + SOURCES["dataset"]:
         if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or (prometheus if source["group"] == "Prometheus rules" else None)):
@@ -331,16 +341,18 @@ def main():
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
             key = f"{source['name']}/{title}/{summary}"
+            # Two rules with the same template are the same alert, whatever we fill in. So are two with the same result.
+            shapes = {same(clean(title, None, template), clean(summary, None, template))}
             title, summary = clean(title, key, template), clean(summary, key, template)
+            shapes.add(same(title, summary))
             whole = f"{title} {summary}"
-            same = re.sub(r"[\W\d_]+", "", re.sub(r"\b[\w-]*\d[\w.:-]*\b", "", whole)).lower()
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
             why = ("no title" if not title else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
-                   else "not English" if not english(whole) else "repeated" if same in seen else None)
+                   else "not English" if not english(whole) else "repeated" if shapes & seen else None)
             if why:
                 reasons[why] += 1
                 continue
-            seen.add(same)
+            seen |= shapes
             digest = hashlib.sha256(key.encode()).hexdigest()
             mine.append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
         counts[source["name"]]["kept"] = len(mine)
@@ -348,6 +360,7 @@ def main():
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
         counts[source["name"]]["taken"] = min(len(mine), LIMIT)
     (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    (ROOT / "data/texts.version").write_text(sources_version() + "\n")
     for name, count in counts.items():
         print(f"{name:45} {count['found']:7} found {count['kept']:6} kept {count['taken']:5} taken")
     print(len(rows), "texts,", sum(r["taken"] for r in rows), "taken. Left out:", dict(reasons))

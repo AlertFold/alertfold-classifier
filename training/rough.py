@@ -5,13 +5,13 @@ Writes data/rough.json, for the table of data/RAW.md.
 It only shows where texts are missing. It isn't a label, and nothing learns from it.
 """
 
-import hashlib
 import json
 import re
 import sys
 from collections import Counter, defaultdict
 
 from common import ROOT, load
+from raw import sources_version
 
 SECURITY = {"Azure/Azure-Sentinel", "splunk/security_content", "panther-labs/panther-analysis", "crowdsecurity/hub", "chainguard-dev/osquery-defense-kit"}
 # The first that fits. Each: kind, nature, words.
@@ -39,6 +39,9 @@ ATTACK = re.compile(r"brute.?force|\bscan|probing|flood|dos\b|ddos|injection|exp
 CHANGE = re.compile(r"(disabl|creat|modif|delet|add|remov|chang|assign|grant|updat|attach|made public|expos|archiv|leak)(e|ed|es|ing|ion|ment|s)?\b|\b(secret|credential)s? (leak|expos|found)|\bmfa\b", re.I)
 WEAK = re.compile(r"misconfig|publicly accessible|not (encrypted|enabled|enforced)|without (encryption|mfa|authentication)|weak (cipher|encryption)|open to the internet|insecure|best practice|compliance", re.I)
 
+# Every kind of the guide, so that one without any text is counted too.
+ALL = {kind: nature or "none" for nature, kind in re.findall(r"^\| (?:`(\w+)`|none) \| `([\w-]+)` \|", (ROOT / "data/KINDS.md").read_text(), re.M)}
+
 
 def kind(row: dict) -> tuple[str, str]:
     text = re.sub(r"([a-z])([A-Z])", r"\1 \2", f"{row['title']} | {row['summary']}")
@@ -61,13 +64,16 @@ def kind(row: dict) -> tuple[str, str]:
 
 
 if __name__ == "__main__":
+    made = ROOT / "data/texts.version"
+    if not made.exists() or made.read_text().strip() != sources_version():
+        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml: run gather.py first")
     gold = load()
     guesses = [(kind(r)[1], r["nature"], r.get("also")) for r in gold]
     print(f"right nature on the {len(gold)} labeled by hand: {sum(g in (a, b) for g, a, b in guesses) / len(gold):.0%}")
     for nature in dict.fromkeys(a for _, a, _ in guesses):
         print(f"  of {nature}, found {sum(g == a for g, a, _ in guesses if a == nature) / sum(a == nature for _, a, _ in guesses):.0%}", end="")
     rows = [json.loads(line) for line in (ROOT / "data/texts.jsonl").open()]
-    counts, taken, sources, examples = Counter(), Counter(), defaultdict(Counter), defaultdict(list)
+    counts, taken, sources, examples = Counter(dict.fromkeys(ALL.items(), 0)), Counter(), defaultdict(Counter), defaultdict(list)
     for row in rows:
         found = kind(row)
         counts[found] += 1
@@ -77,7 +83,7 @@ if __name__ == "__main__":
     print()
     right = sum(g in (a, b) for g, a, b in guesses) / len(gold)
     # raw.py compares it, so that the page doesn't show the counts of other sources.
-    summary = {"sources": hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12], "texts": len(rows), "taken": sum(r["taken"] for r in rows), "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
+    summary = {"sources": sources_version(), "texts": len(rows), "taken": sum(r["taken"] for r in rows), "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
                "kinds": {k: {"nature": n, "texts": c, "sources": len(sources[k, n])} for (k, n), c in sorted(counts.items(), key=lambda c: (c[1], c[0]))}}
     (ROOT / "data/rough.json").write_text(json.dumps(summary, indent=1) + "\n")
     for found, count in sorted(counts.items(), key=lambda c: (c[0][1], -c[1])):
