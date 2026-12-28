@@ -2158,14 +2158,14 @@
 {"id": "lissy93/web-check@2.2.0", "repo": "lissy93/web-check", "tag": "2.2.0", "name": "Web-Check v2.2.0", "date": "2026-07-28T19:26:48Z", "license": "MIT"}
 {"id": "lissy93/web-check@2.1.0", "repo": "lissy93/web-check", "tag": "2.1.0", "name": "Web-Check v2.1.0", "date": "2026-05-07T21:01:14Z", "license": "MIT"}
 {"id": "lissy93/web-check@1.0.0", "repo": "lissy93/web-check", "tag": "1.0.0", "name": "Web Check V1", "date": "2024-05-20T20:03:44Z", "license": "MIT"}
-{"id": "lklynet/aurral@v3.5.3-nightly.20261228.1781", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1781", "name": "Aurral Nightly 3.5.3-nightly.20261228.1781 (8110ca7)", "date": "2026-12-28T20:24:39Z", "license": "MIT"}
+{"id": "lklynet/aurral@v3.5.3-nightly.20261228.1783", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1783", "name": "Aurral Nightly 3.5.3-nightly.20261228.1783 (ee8a558)", "date": "2026-12-28T21:17:37Z", "license": "MIT"}
 {"id": "lklynet/aurral@nightly", "repo": "lklynet/aurral", "tag": "nightly", "name": "Aurral Nightly (Legacy Bridge)", "date": "2026-12-02T01:30:30Z", "license": "MIT"}
+{"id": "lklynet/aurral@v3.5.3-nightly.20261228.1782", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1782", "name": "Aurral Nightly 3.5.3-nightly.20261228.1782 (184d7dc)", "date": "2026-12-28T21:07:06Z", "license": "MIT"}
+{"id": "lklynet/aurral@v3.5.3-nightly.20261228.1781", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1781", "name": "Aurral Nightly 3.5.3-nightly.20261228.1781 (8110ca7)", "date": "2026-12-28T20:24:39Z", "license": "MIT"}
 {"id": "lklynet/aurral@v3.5.3-nightly.20261228.1780", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1780", "name": "Aurral Nightly 3.5.3-nightly.20261228.1780 (0eaf0bb)", "date": "2026-12-28T19:48:17Z", "license": "MIT"}
 {"id": "lklynet/aurral@v3.5.3-nightly.20261228.1778", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1778", "name": "Aurral Nightly 3.5.3-nightly.20261228.1778 (2d68572)", "date": "2026-12-28T19:35:29Z", "license": "MIT"}
 {"id": "lklynet/aurral@v3.5.3-nightly.20261228.1777", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1777", "name": "Aurral Nightly 3.5.3-nightly.20261228.1777 (d73b8f2)", "date": "2026-12-28T19:24:58Z", "license": "MIT"}
 {"id": "lklynet/aurral@v3.5.3-nightly.20261228.1776", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1776", "name": "Aurral Nightly 3.5.3-nightly.20261228.1776 (4666a20)", "date": "2026-12-28T19:14:05Z", "license": "MIT"}
-{"id": "lklynet/aurral@v3.5.3-nightly.20261228.1775", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1775", "name": "Aurral Nightly 3.5.3-nightly.20261228.1775 (06d309b)", "date": "2026-12-28T19:03:26Z", "license": "MIT"}
-{"id": "lklynet/aurral@v3.5.3-nightly.20261228.1774", "repo": "lklynet/aurral", "tag": "v3.5.3-nightly.20261228.1774", "name": "Aurral Nightly 3.5.3-nightly.20261228.1774 (40fe461)", "date": "2026-12-28T18:51:40Z", "license": "MIT"}
 {"id": "lklynet/hypermind@v1.0.1", "repo": "lklynet/hypermind", "tag": "v1.0.1", "name": "v1.0.1", "date": "2026-01-20T19:42:22Z", "license": "MIT"}
 {"id": "lklynet/hypermind@v1.0.0", "repo": "lklynet/hypermind", "tag": "v1.0.0", "name": "v1.0.0", "date": "2026-01-20T17:10:21Z", "license": "MIT"}
 {"id": "lklynet/hypermind@v0.14.1", "repo": "lklynet/hypermind", "tag": "v0.14.1", "name": "v0.14.1", "date": "2026-01-20T15:57:46Z", "license": "MIT"}

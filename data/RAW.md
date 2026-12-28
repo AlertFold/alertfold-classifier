@@ -24,7 +24,7 @@ What we have to learn each nature from. The sources are estimates until they are
 | `degradation` | 782 | 20% | Thousands of alert names and about 6,500 incidents | More than enough: take only a part |
 | `security` | 153 | 80% | About 5,900 detections, and real messages of fail2ban and CrowdSec | Enough |
 | `vulnerability` | 584 | 25% | 280,694 descriptions | More than enough: take only a part |
-| `update` | 400 | 34% | 3,468 releases, and the messages of Diun, Watchtower and unattended-upgrades | Enough titles, few other messages |
+| `update` | 400 | 34% | 3,468 releases, but only 189 of their titles say more than a project and a version. The messages of Diun, Watchtower and unattended-upgrades | **Too few messages** |
 | `task` | 242 | 81% | About 290 alert names, 535 repairs of Home Assistant, and the messages of 14 tools for backups, jobs and deployments | **Too few** |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
@@ -93,8 +93,8 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [borgbackup/borg](https://github.com/borgbackup/borg) | Backups with Borg: its errors, in the code | BSD-3-Clause | [`16a9a2536b`](https://github.com/borgbackup/borg/tree/16a9a2536b797b006bd49a97b34284f58ee7522f) | 54 | 914 KB |
 | [restic/restic](https://github.com/restic/restic) | Backups with restic: its messages, in the code | BSD-2-Clause | [`eba42dac70`](https://github.com/restic/restic/tree/eba42dac704a9731a134ac915a2b21b7bfb8faae) | 124 | 603 KB |
 | [kopia/kopia](https://github.com/kopia/kopia) | Backups with Kopia: what it sends | Apache-2.0 | [`37f2f39f64`](https://github.com/kopia/kopia/tree/37f2f39f64b4bee057ae712874c8102da949ba48) | 20 | 33 KB |
-| [proxmox/proxmox-backup](https://github.com/proxmox/proxmox-backup) | Proxmox Backup: what it sends about backups, copies and updates | AGPL-3.0 | [`4940514b0f`](https://github.com/proxmox/proxmox-backup/tree/4940514b0f05d6cd6a5f711edfdd47c1fa41b537) | 29 | 6 KB |
-| [proxmox/pve-manager](https://github.com/proxmox/pve-manager) | Proxmox VE: what it sends about backups, replication and updates | AGPL-3.0 | [`ca3bcb0f76`](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912) | 12 | 53 KB |
+| [proxmox/proxmox-backup](https://github.com/proxmox/proxmox-backup) | Proxmox Backup: what it sends about backups, copies and updates | AGPL-3.0 | [`4940514b0f`](https://github.com/proxmox/proxmox-backup/tree/4940514b0f05d6cd6a5f711edfdd47c1fa41b537) | 28 | 5 KB |
+| [proxmox/pve-manager](https://github.com/proxmox/pve-manager) | Proxmox VE: what it sends about backups, replication and updates | AGPL-3.0 | [`ca3bcb0f76`](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912) | 11 | 52 KB |
 | [truenas/middleware](https://github.com/truenas/middleware) | TrueNAS: its alerts about disks, copies, jobs and updates | LGPL-3.0 | [`17d3ba00b6`](https://github.com/truenas/middleware/tree/17d3ba00b696900d17f0f18fc765a9843f5e0656) | 72 | 216 KB |
 | [EnterpriseDB/barman](https://github.com/EnterpriseDB/barman) | Backups of PostgreSQL with Barman: its messages, in the code | GPL-3.0 | [`ee8e319f1d`](https://github.com/EnterpriseDB/barman/tree/ee8e319f1d35450e5bcb02de8f230012dd8baadf) | 30 | 2 MB |
 | [jimsalterjrs/sanoid](https://github.com/jimsalterjrs/sanoid) | Snapshots and copies of ZFS: its messages, in the code | GPL-3.0 | [`d39b51a013`](https://github.com/jimsalterjrs/sanoid/tree/d39b51a013081e86bb26a6859866c34d98c39ea3) | 2 | 149 KB |
@@ -117,7 +117,7 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 
 | Source | What | License | Version | Files | Size |
 |---|---|---|---|---|---|
-| [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends, and log lines of attacks on 80 services | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 119 | 352 KB |
+| [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends, and log lines of attacks on 80 services | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 118 | 347 KB |
 | [crowdsecurity/crowdsec](https://github.com/crowdsecurity/crowdsec) | What CrowdSec sends | MIT | [`812f8b1023`](https://github.com/crowdsecurity/crowdsec/tree/812f8b102336812ee8540c1ca3276c6bf40aca00) | 7 | 8 KB |
 
 ## Incidents

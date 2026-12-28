@@ -26,8 +26,8 @@ sources = "280,694 descriptions"
 
 [[nature]]
 name = "update"
-status = "Enough titles, few other messages"
-sources = "3,468 releases, and the messages of Diun, Watchtower and unattended-upgrades"
+status = "**Too few messages**"
+sources = "3,468 releases, but only 189 of their titles say more than a project and a version. The messages of Diun, Watchtower and unattended-upgrades"
 
 [[nature]]
 name = "task"

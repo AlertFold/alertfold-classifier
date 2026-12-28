@@ -16,14 +16,14 @@ TOPICS = {"self-hosted": 400, "homelab": 100, "monitoring": 150, "database": 75,
 SKIP = re.compile(r"\bai\b|\bllm")
 QUERY = """query($search: String!, $after: String) { search(query: $search, type: REPOSITORY, first: 25, after: $after) {
   pageInfo { hasNextPage endCursor }
-  nodes { ... on Repository { nameWithOwner licenseInfo { spdxId } repositoryTopics(first: 20) { nodes { topic { name } } }
+  nodes { ... on Repository { nameWithOwner isPrivate licenseInfo { spdxId } repositoryTopics(first: 20) { nodes { topic { name } } }
     releases(first: 8, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName name publishedAt isDraft isPrerelease } } } } } }"""
 
 
 def projects(topic: str) -> list[dict]:
     found, after = [], None
     while len(found) < TOPICS[topic]:
-        command = ["gh", "api", "graphql", "-f", f"query={QUERY}", "-f", f"search=topic:{topic} archived:false sort:stars-desc"]
+        command = ["gh", "api", "graphql", "-f", f"query={QUERY}", "-f", f"search=is:public topic:{topic} archived:false sort:stars-desc"]
         done = subprocess.run(command + (["-f", f"after={after}"] if after else []), capture_output=True, text=True)
         if done.returncode:
             raise SystemExit(f"{topic}: {done.stderr.strip()[-300:]}")
@@ -41,6 +41,8 @@ known = {json.loads(line)["id"] for line in (ROOT / "data/raw/releases.jsonl").o
 rows = []
 for name, repo in sorted(repos.items()):
     license = (repo["licenseInfo"] or {}).get("spdxId")
+    if repo["isPrivate"]:     # the session of gh may see private ones: never write them
+        continue
     topics = " ".join(t["topic"]["name"] for t in repo["repositoryTopics"]["nodes"])
     if license in (None, "NOASSERTION") or SKIP.search(topics):     # None: GitHub knows no license
         continue
