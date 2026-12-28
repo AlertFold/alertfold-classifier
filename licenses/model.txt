@@ -1,0 +1,4 @@
+The model in this image was made from LEAF-MT (mdbr-leaf-mt) by MongoDB,
+https://huggingface.co/MongoDB/mdbr-leaf-mt, under the Apache License 2.0, whose text is in
+apache-2.0.txt. It was changed: AlertFold trained it to find the nature of an alert, and
+converted it to ONNX with its word table in 8 bits. The result is under AGPL-3.0-only.

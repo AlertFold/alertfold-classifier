@@ -6,3 +6,6 @@
 !models/small/model.onnx
 !models/small/tokenizer.json
 !models/small/card.json
+!LICENSE
+!licenses
+!scripts/licenses.sh

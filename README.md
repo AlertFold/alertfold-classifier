@@ -6,6 +6,26 @@ A small service that finds the nature of an alert when its source doesn't say it
 
 AlertFold can't ask it yet: that part is still to come.
 
+## Next to AlertFold
+
+The image has the model in it, for `amd64` and `arm64`. It needs no volume and no internet:
+
+```yaml
+services:
+  classifier:
+    image: ghcr.io/alertfold/alertfold-classifier:0.0.1
+    restart: unless-stopped
+    networks: [classifier]    # only shared with AlertFold, and `internal: true`
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1
+    mem_limit: 512m
+```
+
+[compose.example.yaml](compose.example.yaml) has both services. AlertFold will find it at
+`http://classifier:8090`. Docker shows it as `healthy` when the model is ready.
+
 ## The service
 
 ```sh
@@ -62,7 +82,7 @@ The model isn't in the repository yet: train it first, which takes a few minutes
 uv run --group train python training/train.py small --final   # models/small
 cargo test
 cargo run --release
-docker build -t alertfold-classifier .
+scripts/image.sh        # the image, tested; `publish` pushes it to ghcr.io
 ```
 
 ## Train it again
@@ -102,4 +122,5 @@ python3 training/remote.py spark training/train.py small   # train on another ma
 ## License
 
 [AGPL-3.0](LICENSE). The texts in `data/` keep the licenses of their sources, which
-[data/SOURCES.md](data/SOURCES.md) lists.
+[data/SOURCES.md](data/SOURCES.md) lists. Those of the libraries are in the image, in
+`/usr/share/licenses/alertfold-classifier`.

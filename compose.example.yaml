@@ -1,0 +1,29 @@
+# AlertFold with the classifier next to it. Only AlertFold can reach the classifier: it has no
+# password, so it gets no port on the host, and its network has no way to the internet.
+services:
+  alertfold:
+    image: ghcr.io/alertfold/alertfold:0.0.3
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]
+    env_file: .env
+    volumes:
+      - ./alertfold.toml:/etc/alertfold/alertfold.toml:ro
+      - alertfold:/data
+    networks: [default, classifier]
+
+  classifier:
+    image: ghcr.io/alertfold/alertfold-classifier:0.0.1
+    restart: unless-stopped
+    networks: [classifier]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1
+    mem_limit: 512m
+
+networks:
+  classifier:
+    internal: true
+
+volumes:
+  alertfold:
