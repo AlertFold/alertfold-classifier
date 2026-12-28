@@ -1,0 +1,101 @@
+# AlertFold classifier
+
+A small service that finds the nature of an alert when its source doesn't say it: `outage`,
+`degradation`, `security`, `vulnerability`, `update` or `task`. It runs next to
+[AlertFold](https://github.com/AlertFold/alertfold), on the CPU, and sends nothing anywhere.
+
+AlertFold can't ask it yet: that part is still to come.
+
+## The service
+
+```sh
+curl localhost:8090/v1/classify -H 'content-type: application/json' \
+  -d '{"title": "Nightly backup failed on db-1", "summary": "exit code 1"}'
+```
+
+```json
+{"nature":"task","probability":0.979,"model":"small"}
+```
+
+Use the answer when `probability` is at least 0.8, and your own default otherwise.
+
+| Variable | Default | |
+|---|---|---|
+| `CLASSIFIER_LISTEN` | `127.0.0.1:8090` | There is no password: keep it on this machine or a private network |
+| `CLASSIFIER_MODEL` | `models/small` | The folder of the model |
+
+`GET /healthz` answers when the model is ready. With too much to do the service answers 503
+within a moment, so that nobody waits for it.
+
+On one core, with the 292 alerts of the test:
+
+| | One alert | 99% under | Memory |
+|---|---|---|---|
+| Small VPS (AMD EPYC, x86) | 16 ms | 43 ms | 127 MB |
+| Raspberry Pi 5 | 36 ms | 103 ms | 107 MB |
+
+## The model
+
+[LEAF-MT](https://huggingface.co/MongoDB/mdbr-leaf-mt), trained with 2,887 alerts. It reads
+English, and the first 128 tokens of an alert.
+
+| 292 alerts that it didn't learn from | Right |
+|---|---|
+| Rules with keywords | 57% |
+| The model | 89% |
+| The model when at least 80% sure, which is 83% of them | 98% |
+
+The last row also accepts a second nature where two fit. Two models labeled the training alerts, and
+only those where they agree are used. The alerts of the test were labeled by several models, and
+a person decided 8 that they didn't agree on. They also guided our decisions, so expect a bit less
+from your own alerts.
+
+## Build it
+
+The model isn't in the repository yet: train it first, which takes a few minutes.
+
+```sh
+uv run --group train python training/train.py small --final   # models/small
+cargo test
+cargo run --release
+docker build -t alertfold-classifier .
+```
+
+## Train it again
+
+You need [uv](https://docs.astral.sh/uv/). `pipeline.toml` has the models and settings.
+
+```sh
+uv run python training/fetch.py                         # public rules, from fixed commits
+uv run python training/extract.py                       # rules -> data/pool.jsonl
+uv run python training/pool.py                          # everything without a label
+uv run --group train python training/train.py small     # without --final, to measure it
+uv run python training/evaluate.py small-check
+```
+
+To label too, copy `local.example.toml` to `local.toml` and say where your labelers and
+machines are:
+
+```sh
+uv run python training/judge.py                         # is a labeler good enough?
+uv run python training/label.py nemotron-decision data/pool-all.jsonl
+uv run python training/label.py qwen4-35b data/pool-all.jsonl
+uv run python training/combine.py                       # data/train.jsonl and data/review.csv
+uv run python training/second_opinion.py qwen4-35b      # what is still open in data/review.csv
+uv run python training/publish.py                       # dist/dataset, nothing is uploaded
+python3 training/remote.py spark training/train.py small   # train on another machine
+```
+
+- **Another labeler:** add it to `[labelers]` and its address to `local.toml`, run `judge.py`,
+  and list it in `[data]`.
+- **Another model:** add it to `[models]` with its revision.
+- **Another definition of a nature:** change `data/LABELING.md`. The labelers read it, and ask again.
+
+`collect.py` and `generate.py` get newer texts and more messages of scripts. `sample.py` and
+`dataset.py` make `data/alerts.jsonl`. `zero_shot.py`, `trained.py`, `frozen.py`, `finetune.py`,
+`juri_zero_shot.py` and `report.py` are the comparison that chose the model.
+
+## License
+
+[AGPL-3.0](LICENSE). The texts in `data/` keep the licenses of their sources, which
+[data/SOURCES.md](data/SOURCES.md) lists.
