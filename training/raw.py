@@ -17,10 +17,11 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from common import ROOT
+from common import NATURES, ROOT
 
 SOURCES = tomllib.loads((ROOT / "data/sources.toml").read_text())
 FOLDER = ROOT / "data/raw/sources"
+ENOUGH = 500     # texts of each kind
 # How the file with each license starts, to notice when a project isn't under the one we noted.
 STARTS = {
     "Apache-2.0": r"Apache License,? Version 2\.0",
@@ -138,14 +139,20 @@ def page(sources: list[dict]) -> str:
            "uv run python training/raw.py text     # technical English, only to read", "```", "",
            "Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,",
            "so sources that forbid commercial use, or have no license, are left out. What today's model learned",
-           "from is in [SOURCES.md](SOURCES.md).", "", "## Natures", "",
-           "What we have to learn each nature from. The sources are estimates until they are labeled.", "",
-           "| Nature | Labels to train with today | Of those, generated | What these sources add | Status |", "|---|---|---|---|---|"]
+           "from is in [SOURCES.md](SOURCES.md)."]
     labels = [json.loads(line) for line in (ROOT / "data/train.jsonl").open()]
-    for nature in SOURCES["nature"]:
-        these = [r for r in labels if r["nature"] == nature["name"]]
-        generated = sum(r["source"] == "generated" for r in these) / len(these)
-        out.append(f"| `{nature['name']}` | {len(these)} | {generated:.0%} | {nature['sources']} | {nature['status']} |")
+    out += ["", "## Natures", "", "The labels to train with today, from [LABELING.md](LABELING.md).", "", "| Nature | Labels | Of those, generated |", "|---|---|---|"]
+    for nature in NATURES:
+        these = [r for r in labels if r["nature"] == nature]
+        out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
+    rough = json.loads((ROOT / "data/rough.json").read_text())
+    out += ["", "## Kinds", "",
+            f"`training/gather.py` turns these sources into {rough['texts']:,} alerts, without what repeats. `training/rough.py` counts the kinds",
+            f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
+            f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want at least {ENOUGH} of each kind, from several sources.",
+            "", "| Kind | Nature | Texts, roughly | Sources | |", "|---|---|---|---|---|"]
+    for name, kind in rough["kinds"].items():
+        out.append(f"| `{name}` | {kind['nature']} | {kind['texts']:,} | {kind['sources']} | {'**Look for more**' if kind['texts'] < ENOUGH else 'Enough'} |")
     out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
             "`training/releases.py` collects them."]
     for group in dict.fromkeys(s["group"] for s in sources):

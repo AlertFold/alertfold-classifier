@@ -16,16 +16,47 @@ from is in [SOURCES.md](SOURCES.md).
 
 ## Natures
 
-What we have to learn each nature from. The sources are estimates until they are labeled.
+The labels to train with today, from [LABELING.md](LABELING.md).
 
-| Nature | Labels to train with today | Of those, generated | What these sources add | Status |
+| Nature | Labels | Of those, generated |
+|---|---|---|
+| `outage` | 199 | 47% |
+| `degradation` | 782 | 20% |
+| `security` | 153 | 80% |
+| `vulnerability` | 584 | 25% |
+| `update` | 400 | 34% |
+| `task` | 242 | 81% |
+
+## Kinds
+
+`training/gather.py` turns these sources into 43,368 alerts, without what repeats. `training/rough.py` counts the kinds
+of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
+alerts labeled by hand, and 8,785 texts fit no words. We want at least 500 of each kind, from several sources.
+
+| Kind | Nature | Texts, roughly | Sources | |
 |---|---|---|---|---|
-| `outage` | 199 | 47% | About 1,260 alert names and 1,700 incidents | Enough |
-| `degradation` | 782 | 20% | Thousands of alert names and about 6,500 incidents | More than enough: take only a part |
-| `security` | 153 | 80% | About 5,900 detections, and real messages of fail2ban and CrowdSec | Enough |
-| `vulnerability` | 584 | 25% | 280,694 descriptions | More than enough: take only a part |
-| `update` | 400 | 34% | 3,468 releases, but only 189 of their titles say more than a project and a version. The messages of Diun, Watchtower and unattended-upgrades | **Too few messages** |
-| `task` | 242 | 81% | About 290 alert names, 535 repairs of Home Assistant, and the messages of 14 tools for backups, jobs and deployments | **Too few** |
+| `success` | none | 17 | 6 | **Look for more** |
+| `installed` | update | 83 | 8 | **Look for more** |
+| `available` | update | 96 | 11 | **Look for more** |
+| `action-needed` | task | 124 | 17 | **Look for more** |
+| `end-of-support` | update | 162 | 10 | **Look for more** |
+| `other` | none | 174 | 5 | **Look for more** |
+| `misconfiguration` | vulnerability | 229 | 19 | **Look for more** |
+| `redundancy` | degradation | 286 | 20 | **Look for more** |
+| `no-data` | outage | 341 | 24 | **Look for more** |
+| `job-failed` | task | 418 | 29 | **Look for more** |
+| `deadline` | task | 419 | 19 | **Look for more** |
+| `deploy-failed` | task | 472 | 25 | **Look for more** |
+| `attack` | security | 480 | 11 | **Look for more** |
+| `sensitive-change` | security | 1,416 | 9 | Enough |
+| `unreachable` | outage | 1,583 | 23 | Enough |
+| `hardware` | degradation | 1,674 | 19 | Enough |
+| `capacity` | degradation | 1,710 | 28 | Enough |
+| `software-flaw` | vulnerability | 2,104 | 4 | Enough |
+| `down` | outage | 3,183 | 28 | Enough |
+| `intrusion` | security | 4,415 | 14 | Enough |
+| `slow` | degradation | 5,247 | 32 | Enough |
+| `errors` | degradation | 9,950 | 31 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.

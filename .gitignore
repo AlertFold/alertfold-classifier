@@ -13,3 +13,4 @@ __pycache__
 /data/pool.jsonl
 /data/pool-all.jsonl
 /data/to-label.jsonl
+/data/texts.jsonl
