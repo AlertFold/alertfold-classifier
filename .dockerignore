@@ -1,0 +1,8 @@
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo
+!src
+!models/small/model.onnx
+!models/small/tokenizer.json
+!models/small/card.json
