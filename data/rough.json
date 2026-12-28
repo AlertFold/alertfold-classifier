@@ -1,9 +1,9 @@
 {
  "sources": "0c6a197da921",
- "texts": 43735,
- "taken": 14753,
+ "texts": 43351,
+ "taken": 14735,
  "right": 0.57,
- "unknown": 8943,
+ "unknown": 8779,
  "kinds": {
   "success": {
    "nature": "none",
@@ -12,7 +12,7 @@
   },
   "installed": {
    "nature": "update",
-   "texts": 84,
+   "texts": 83,
    "sources": 8
   },
   "available": {
@@ -22,7 +22,7 @@
   },
   "action-needed": {
    "nature": "task",
-   "texts": 127,
+   "texts": 126,
    "sources": 17
   },
   "end-of-support": {
@@ -42,12 +42,12 @@
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 292,
+   "texts": 291,
    "sources": 20
   },
   "deadline": {
    "nature": "task",
-   "texts": 307,
+   "texts": 308,
    "sources": 18
   },
   "no-data": {
@@ -57,12 +57,12 @@
   },
   "job-failed": {
    "nature": "task",
-   "texts": 400,
+   "texts": 431,
    "sources": 29
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 476,
+   "texts": 474,
    "sources": 25
   },
   "attack": {
@@ -77,17 +77,17 @@
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1610,
+   "texts": 1590,
    "sources": 23
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 1716,
+   "texts": 1692,
    "sources": 28
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1779,
+   "texts": 1692,
    "sources": 19
   },
   "software-flaw": {
@@ -97,7 +97,7 @@
   },
   "down": {
    "nature": "outage",
-   "texts": 3205,
+   "texts": 3190,
    "sources": 28
   },
   "intrusion": {
@@ -107,12 +107,12 @@
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5288,
+   "texts": 5251,
    "sources": 32
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10067,
+   "texts": 10003,
    "sources": 31
   }
  }

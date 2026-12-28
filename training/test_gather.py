@@ -60,7 +60,9 @@ JSONNET = """
       summary: "The second summary",
     },
   },
-  { alert: 'Third', expr: 'up' },
+  // alert: 'Not one',
+  { alert: 'Third', expr: 'up', annotations: { summary: 'No description: see alert: First' } },
+  { record: 'shop:up', help: 'for alert: Third' },
 ] } ] } }
 """
 
@@ -80,7 +82,7 @@ class Rules(unittest.TestCase):
     def test_jsonnet_in_both_orders(self):
         found = [tuple(" ".join(text.split()) for text in rule) for rule in rule_texts("a.libsonnet", JSONNET)]
         self.assertEqual(found, [("First", "The first summary", "Pod {{ $labels.pod }} is crashing."),
-                                 ("Second", "The second summary", "A brace } inside of a text."), ("Third", "", "")])
+                                 ("Second", "The second summary", "A brace } inside of a text."), ("Third", "No description: see alert: First", "")])
 
     def test_page_of_documentation(self):
         self.assertEqual(list(rule_texts("a.md", f"# Rules\n```yaml{YAML_BEFORE}```\nMore")), [("First", "The first summary", ""), ("Second", "The second summary", "")])
@@ -101,6 +103,12 @@ class Fill(unittest.TestCase):
                 self.assertIs(values(name), WORDS[group], name)
         for name in ("image", "package", "panic", "export", "report"):
             self.assertIs(values(name), APPS, name)
+
+    def test_placeholders_from_start_to_end(self):
+        for text, group in {"{HOST.NAME}": "host", "{HOST.NAME1}": "host", "{HOST.CONN}": "host", "{NODE.NAME}": "host", "{{ .Value }}": "value", "{#SNMPVALUE}": "value",
+                            "{ITEM.LASTVALUE1}": "value", "{{ $labels.disk_usage }}": "usage", "<%= p('shop.scrape_error.evaluation_time') %>": "duration",
+                            "%(alertsCriticalRequestErrors)s": "value", "{$VOLUME.FREE.ERR}": "value", '{{ index $labels "instance" }}': "host"}.items():
+            self.assertIn(fill(text), WORDS[group], text)
 
     def test_functions_are_not_names(self):
         for text in ("{{ $value | humanize }}", "{{ $value | humanize1024 }}", '{{ printf "%.2f" $value }}'):
@@ -123,8 +131,13 @@ class Clean(unittest.TestCase):
         self.assertEqual(clean("app-1 is down", ""), "app-1 is down")
         self.assertEqual(clean("This alert is triggered when a disk is full", ""), "A disk is full")
 
+    def test_quotes(self):
+        self.assertEqual(value("summary: 'It''s full: C:\\data\\'", "summary"), "It's full: C:\\data\\")
+        self.assertEqual(value("summary: \"it''s\"", "summary"), "it''s")
+        self.assertEqual(value("{ summary: 'It\\'s full' }", "summary", style="jsonnet"), "It's full")
+
     def test_empty_summary_gives_way(self):
-        self.assertEqual(value('  summary: ""\n  description: It is down', "summary", "description", plain=True), "It is down")
+        self.assertEqual(value('  summary: ""\n  description: It is down', "summary", "description"), "It is down")
 
     def test_kinds(self):
         for title, wanted in {"PortScan": "attack", "FailedLogin": "attack", "DDoS on edge-1": "attack", "MFADisabled": "sensitive-change"}.items():

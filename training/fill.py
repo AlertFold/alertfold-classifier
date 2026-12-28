@@ -14,7 +14,7 @@ VALUES = {
     "url uri domain fqdn vhost endpoint website": ["example.com", "shop.example.com"],
     "database dat db schema keyspace": ["shop", "billing"],
     "topic queue channel stream": ["orders", "emails"],
-    "host hosts instance node nodes server servers machine member broker resource entity target system peer": [
+    "host hosts instance node nodes server servers machine member broker resource entity target system peer hostsystem virtualmachine vcenter": [
         "edge-1", "app-1", "app-2", "db-1", "backup-1", "monitor-1"],
     "version release tag": ["2.8.0", "13.4.1"],
     "user username owner login account email": ["ana", "deploy"],
@@ -23,8 +23,11 @@ VALUES = {
     "date timestamp datetime": ["2026-12-01 04:12"],
     "percent percentage ratio utilization utilisation usage pct": ["93", "87"],
     "value lastvalue count number num total size threshold limit code index idx port slot minutes hours seconds days average avg rate"
-    " max min sum current warning critical warn crit": ["3", "7", "12", "93"],
+    " max min sum current warning critical warn crit snmpvalue snmpindex latency ms length status state": ["3", "7", "12", "93"],
     "cluster": ["prod", "acme"],
+    "volume persistentvolumeclaim pvc pool datastore bucket": ["data", "backups"],
+    "type method action mode": ["default"],
+    "labels": ["instance=app-1"],
 }
 WORDS = {word: values for words, values in VALUES.items() for word in words.split()}
 APPS = ["shop", "checkout", "billing", "wiki", "mail", "grafana"]
@@ -42,10 +45,15 @@ LOGIC = re.compile(r"^\s*((if|else|end|range|with|define|include|template|each)\
 
 def named(inside: str) -> str:
     """The name of what a placeholder holds, without the functions that it goes through."""
-    for pattern in (r"labels\.(\w+)", r"labels\s+[\"'](\w+)", r"\$(\w+)", r"\.([A-Za-z_][\w.]*)", r"([A-Za-z_][\w.#]*)"):
+    for pattern in (r"labels\.(\w+)", r"labels\s+[\"'](\w+)", r"\$(\w+)", r"\(\s*[\"']([\w.]+)", r"(?<![\w])\.([A-Za-z_][\w.]*)", r"([A-Za-z_][\w.#]*)"):
         if found := re.search(pattern, inside.split("|")[0], re.I):
             return found[1]
     return "value"
+
+
+def limit(placeholder: str, name: str) -> bool:
+    """Whether it is a limit from the configuration: a macro of Zabbix, or alertsCriticalErrors in Jsonnet."""
+    return placeholder.startswith("{$") or bool(re.match(r"alerts?[A-Z_]\w*|\w*threshold", name))
 
 
 def values(name: str) -> list[str]:
@@ -71,6 +79,8 @@ def fill(text: str, key: str = "") -> str:
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
         some = values(name)
+        if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
+            some = WORDS["value"]
         if match.string[match.end():match.end() + 1] == "%" and not some[0].isdigit():
             some = WORDS["percent"]
         return some[int(hashlib.sha256(f"{key}{name.lower()}".encode()).hexdigest(), 16) % len(some)]

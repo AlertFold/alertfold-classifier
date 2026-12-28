@@ -29,40 +29,56 @@ def files(folder, *endings):
     return sorted(f for f in folder.rglob("*") if f.is_file() and f.name.endswith(endings))
 
 
-def value(block: str, *names: str, plain: bool = False) -> str:
-    """A field of a rule in a file that isn't valid YAML: a template, or Jsonnet.
+# A text in quotes. YAML writes a single quote inside as two, and Jsonnet with a backslash.
+DOUBLE = r'"(?:\\.|[^"\\])*"'
+YAML = rf"(?:{DOUBLE}|'(?:''|[^'])*')"
+JSONNET = rf"(?:{DOUBLE}|'(?:\\.|[^'\\])*')"
 
-    With plain, a text without quotes goes on in the next lines that are further to the right.
-    """
+
+def unquote(text: str, jsonnet: bool) -> str:
+    inside = text[1:-1]
+    if text[0] == "'" and not jsonnet:
+        return inside.replace("''", "'")
+    return inside.replace("\\n", " ").replace("\\t", " ").replace('\\"', '"').replace("\\'", "'").replace("\\\\", "\\")
+
+
+def code(text: str) -> str:
+    """Jsonnet without what its texts and comments say, with everything else in the same place."""
+    def blank(match):
+        # A text before a colon is the name of a field.
+        return match[0] if re.search(r":$", match[0]) and match[0][0] in "'\"" else re.sub(r"[^\n]", " ", match[0])
+
+    return re.sub(rf"\|\|\|.*?\|\|\||{JSONNET}(?:\s*:)?|//[^\n]*|(?m:^\s*#[^\n]*)|/\*.*?\*/", blank, text, flags=re.S)
+
+
+def value(block: str, *names: str, style: str = "yaml") -> str:
+    """A field of a rule in a file that isn't valid YAML: a template (yaml), Jsonnet, or lines of NAME: TEXT (conf)."""
+    jsonnet = style == "jsonnet"
+    place = code(block) if jsonnet else block
+    quoted = JSONNET if jsonnet else YAML
     for name in names:
-        found = re.search(rf"^(?P<i>[ \t]*)(?P<item>- )?['\"]?{name}['\"]?[ \t]*:[ \t]*(?P<v>.*)$", block, re.M) or re.search(
-            rf"(?<=[{{,\s])(?P<i>)(?P<item>)['\"]?{name}['\"]?[ \t]*:[ \t]*(?P<v>.*)$", block, re.M)
+        # In Jsonnet, several fields can be in one line.
+        found = re.search(rf"^(?P<i>[ \t]*)(?P<item>- )?['\"]?{name}['\"]?[ \t]*:(?P<v>)", place, re.M) or (
+            jsonnet and re.search(rf"(?<=[{{,\s])(?P<i>)(?P<item>)['\"]?{name}['\"]?[ \t]*:(?P<v>)", place))
         if not found:
             continue
-        text, rest = found["v"].strip(), block[found.start("v"):].lstrip()
-        after = block[found.end():].removeprefix("\n").split("\n")
-        if text.startswith("|||"):
+        line, _, after = block[found.end():].partition("\n")
+        text, rest = line.strip(), block[found.end():].lstrip()
+        inside = further(after.split("\n"), len(found["i"]) + len(found["item"] or ""))
+        if jsonnet and text.startswith("|||"):
             text = rest[3:].partition("|||")[0]
-        elif re.match(r"[|>][-+]?\d?(\s|$)", text) or not text:
-            text = " ".join(further(after, len(found["i"]) + len(found["item"] or "")))
-        elif text[0] in "'\"":
+        elif not text or (style == "yaml" and re.match(r"[|>][-+]?\d?(\s|$)", text)):
+            text = " ".join(inside)
+        elif text[0] in "'\"" and style != "conf":
             # Jsonnet joins texts with +.
-            parts = re.match(STRING + rf"(?:\s*\+\s*{STRING})*", rest)
-            text = "".join(unquote(m[0]) for m in re.finditer(STRING, parts[0])) if parts else text.strip("'\", ")
-        elif plain:
-            text = " ".join([text, *further(after, len(found["i"]) + len(found["item"] or ""))])
-        else:
-            text = text.rstrip(", ")
+            parts = re.match(quoted + (rf"(?:\s*\+\s*{quoted})*" if jsonnet else ""), rest)
+            text = "".join(unquote(m[0], jsonnet) for m in re.finditer(quoted, parts[0])) if parts else text.strip("'\", ")
+        elif style == "yaml":
+            # A text without quotes goes on in the next lines that are further to the right.
+            text = " ".join([text, *inside])
         if text.strip():
             return text.strip()
     return ""
-
-
-STRING = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|''|[^'\\])*')"""
-
-
-def unquote(text: str) -> str:
-    return text[1:-1].replace('\\"', '"').replace("\\n", " ").replace("\\'", "'").replace("''", "'")
 
 
 def further(lines: list[str], indent: int) -> list[str]:
@@ -98,8 +114,7 @@ def items(text: str) -> list[str]:
 
 def objects(text: str) -> list[str]:
     """Each object of Jsonnet with an alert as its own field, without the objects inside but annotations."""
-    # Braces inside of texts and comments don't count.
-    blank = re.sub(rf"\|\|\|.*?\|\|\||{STRING}|//[^\n]*|(?m:^\s*#[^\n]*)|/\*.*?\*/", lambda m: re.sub(r"[{}]", "_", m[0]), text, flags=re.S)
+    blank = code(text)
     opened, found = [], []
     for match in re.finditer(r"[{}]|(?<=[{,\s])['\"]?alert['\"]?\s*:(?!:)", blank):
         if match[0] == "{":
@@ -131,7 +146,7 @@ def rule_texts(name: str, text: str):
     """The name, the summary and the description of each alert in a file of rules."""
     if name.endswith(("sonnet", "libsonnet")):
         for block in objects(text):
-            yield value(block, "alert"), value(block, "summary"), value(block, "description", "message")
+            yield value(block, "alert", style="jsonnet"), value(block, "summary", style="jsonnet"), value(block, "description", "message", style="jsonnet")
         return
     # In a page of documentation, the rules are in blocks of code.
     parts = re.findall(r"^```\w*\n(.*?)^```", text, re.M | re.S) if name.endswith(".md") else [text]
@@ -143,7 +158,7 @@ def rule_texts(name: str, text: str):
                 yield rule["alert"], str(notes.get("summary") or ""), str(notes.get("description") or notes.get("message") or "")
         except yaml.YAMLError:
             for block in items(part):
-                yield value(block, "alert", plain=True), value(block, "summary", plain=True), value(block, "description", "message", plain=True)
+                yield value(block, "alert"), value(block, "summary"), value(block, "description", "message")
 
 
 def prometheus(folder):
@@ -157,7 +172,7 @@ def prometheus(folder):
 def netdata(folder):
     for file in files(folder, ".conf"):
         for block in re.split(r"^(?=\s*(?:template|alarm):)", file.read_text(errors="ignore").replace("\\\n", " "), flags=re.M)[1:]:
-            yield value(block, "summary"), value(block, "info")
+            yield value(block, "summary", style="conf"), value(block, "info", style="conf")
 
 
 def zabbix(folder):
