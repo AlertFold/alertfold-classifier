@@ -104,6 +104,6 @@ def fill(text: str, key: str | None = "") -> str:
 def unfilled(text: str) -> bool:
     """Whether a placeholder is left. Braces and $ of a command or of JSON are fine.
 
-    Nobody can tell what $1 and regsub() of Zabbix stand for, so they always count.
+    Nobody can tell what regsub() and the expressions of Zabbix, {?...}, stand for, so they always count.
     """
-    return bool(re.search(r"\$\d\b|\.i?regsub\(|\{\{|\}\}|\{[$#%]|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")
+    return bool(re.search(r"\.i?regsub\(|\{\{|\}\}|\{[$#%?]|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")

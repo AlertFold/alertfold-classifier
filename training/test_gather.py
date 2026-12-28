@@ -3,7 +3,7 @@
 import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
-from gather import clean, english, rule_texts, same, value
+from gather import clean, english, parameters, rule_texts, same, value
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -131,7 +131,11 @@ class Fill(unittest.TestCase):
         self.assertEqual(fill("50%%s and %s 7%%"), "50%s and 7%")
 
     def test_commands_stay(self):
-        self.assertTrue(unfilled(fill("Fan $1 on {HOST.NAME} not redundant")))
+        self.assertTrue(unfilled(fill(parameters("Fan $1 on {HOST.NAME} not redundant"))))
+        self.assertTrue(unfilled(fill("{?last(//pve.cluster.vms.total)} machines on {HOST.NAME}")))
+        for text in ("Costs went up $5 today", "Costs are over $5.00", "The new plan costs $9/month"):
+            self.assertEqual(fill(text), text)
+            self.assertFalse(unfilled(text), text)
         self.assertTrue(unfilled(fill('AP {{ITEM.VALUE}.regsub("(.*)", \\1)} left')))
         text = 'Set $LD_PRELOAD and {"error": 1}'
         self.assertEqual(fill(text), text)
@@ -153,6 +157,8 @@ class Clean(unittest.TestCase):
         self.assertEqual(value("summary: 'It''s full: C:\\data\\'", "summary"), "It's full: C:\\data\\")
         self.assertEqual(value("summary: \"it''s\"", "summary"), "it''s")
         self.assertEqual(value('summary: "High CPU"', "summary", style="conf"), "High CPU")
+        self.assertEqual(value(r'summary: "Disk \"data\" is full"', "summary", style="conf"), 'Disk "data" is full')
+        self.assertEqual(value("summary: 'It''s full'", "summary", style="conf"), "It's full")
         self.assertEqual(value("summary: 'disk' is full", "summary", style="conf"), "'disk' is full")
         self.assertEqual(value(r'{ summary: "C:\\new" }', "summary", style="jsonnet"), r"C:\new")
         self.assertEqual(value("{ summary: 'It\\'s full' }", "summary", style="jsonnet"), "It's full")

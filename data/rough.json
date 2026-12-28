@@ -1,9 +1,9 @@
 {
  "sources": "0c6a197da921",
- "texts": 42466,
+ "texts": 42465,
  "taken": 14344,
  "right": 0.57,
- "unknown": 8408,
+ "unknown": 8407,
  "kinds": {
   "success": {
    "nature": "none",

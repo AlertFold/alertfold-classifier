@@ -81,7 +81,7 @@ def value(block: str, *names: str, style: str = "yaml") -> str:
             parts = re.match(quoted + (rf"(?:\s*\+\s*{quoted})*" if jsonnet else ""), rest)
             text = "".join(unquote(m[0], jsonnet) for m in re.finditer(quoted, parts[0])) if parts else text.strip("'\", ")
         elif style == "conf" and re.fullmatch(quoted, text):
-            text = text[1:-1]
+            text = unquote(text, jsonnet)
         elif style == "yaml":
             # A text without quotes goes on in the next lines that are further to the right.
             text = " ".join([text, *inside])
@@ -186,13 +186,18 @@ def netdata(folder):
             yield value(block, "summary", style="conf"), value(block, "info", style="conf")
 
 
+def parameters(text: str) -> str:
+    """Marks $1 to $9 as placeholders that can't be filled: in Zabbix they are parameters, elsewhere they can be prices."""
+    return re.sub(r"\$([1-9])\b", r"{?\1}", text)
+
+
 def zabbix(folder):
     def triggers(node):
         if isinstance(node, dict):
             for name, inside in node.items():
                 if name in ("triggers", "trigger_prototypes"):
                     for trigger in inside or []:
-                        yield str(trigger.get("name", "")), str(trigger.get("description", ""))
+                        yield parameters(str(trigger.get("name", ""))), parameters(str(trigger.get("description", "")))
                 else:
                     yield from triggers(inside)
         elif isinstance(node, list):

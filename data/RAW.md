@@ -29,9 +29,9 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 42,466 alerts, without what repeats. `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 42,465 alerts, without what repeats. `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,408 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,407 texts fit no words. We want at least 500 of each kind, from several sources.
 
 | Kind | Nature | Texts, roughly | Sources | |
 |---|---|---|---|---|
