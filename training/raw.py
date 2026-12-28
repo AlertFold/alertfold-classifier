@@ -1,0 +1,146 @@
+"""Downloads the sources of data/sources.toml to data/raw/sources: raw.py [alerts|text|all] [--page]
+
+Only the files that it names, from a fixed commit or with a fixed checksum. What is there
+already isn't downloaded again. --page writes data/RAW.md, once everything is there.
+Needs git. Nothing of what it downloads is run.
+"""
+
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import tomllib
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from common import ROOT
+
+SOURCES = tomllib.loads((ROOT / "data/sources.toml").read_text())
+FOLDER = ROOT / "data/raw/sources"
+# How the file with each license starts, to notice when a project isn't under the one we noted.
+STARTS = {"Apache-2.0": r"Apache License,? Version 2\.0", "MIT": "Permission is hereby granted, free of charge", "BSD-3-Clause": "Redistribution and use in source and binary forms",
+          "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3", "AGPL-3.0": "GNU AFFERO GENERAL PUBLIC LICENSE Version 3", "CC-BY-4.0": "Attribution 4.0 International"}
+
+
+def git(folder: Path, *arguments: str) -> str:
+    # No hooks, links or large files, whatever the settings of this computer.
+    command = ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "-C", str(folder), *arguments]
+    done = subprocess.run(command, capture_output=True, text=True, env=os.environ | {"GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"})
+    if done.returncode:
+        raise RuntimeError(f"git {arguments[0]}: {done.stderr.strip()[-300:]}")
+    return done.stdout.strip()
+
+
+def place(source: dict) -> Path:
+    return FOLDER / source["name"].replace("/", "__")
+
+
+def repository(source: dict) -> str:
+    target = place(source)
+    wanted = "\n".join([source["commit"], *source["files"]])
+    note = target / ".source"
+    if note.exists() and note.read_text() == wanted:
+        return "is there"
+    shutil.rmtree(target, ignore_errors=True)
+    part = target.with_suffix(".part")
+    shutil.rmtree(part, ignore_errors=True)
+    part.mkdir(parents=True)
+    git(part, "init", "-q")
+    git(part, "remote", "add", "origin", f"https://github.com/{source['name']}")
+    git(part, "config", "remote.origin.promisor", "true")
+    git(part, "config", "remote.origin.partialclonefilter", "blob:none")
+    git(part, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", source["commit"])
+    git(part, "sparse-checkout", "set", "--no-cone", "/LICENSE", "/LICENSE.txt", "/NOTICE", "/NOTICE.md", *source["files"])
+    git(part, "checkout", "-q", "--detach", source["commit"])
+    shutil.rmtree(part / ".git")
+    license = next((f for f in sorted(part.glob("LICENSE*")) if f.is_file()), None)
+    text = " ".join(license.read_text(errors="ignore").split()) if license else ""
+    if not re.search(STARTS[source["license"]], text):
+        raise RuntimeError(f"its license isn't {source['license']}")
+    if not texts(part):
+        raise RuntimeError("no file has the names in sources.toml")
+    (part / ".source").write_text(wanted)
+    part.rename(target)
+    return "downloaded"
+
+
+def dataset(source: dict) -> str:
+    target = place(source)
+    target.mkdir(parents=True, exist_ok=True)
+    news = "is there"
+    for url, digest in source["files"].items():
+        file = target / url.rsplit("/", 1)[1]
+        if not file.exists():
+            news = "downloaded"
+            part = file.with_name(file.name + ".part")
+            # Zenodo gives the file itself under /content.
+            address = url + "/content" if "zenodo.org" in url else url
+            request = urllib.request.Request(address, headers={"User-Agent": "alertfold-classifier"})
+            with urllib.request.urlopen(request, timeout=60) as response, part.open("wb") as out:
+                shutil.copyfileobj(response, out)
+            part.rename(file)
+        with file.open("rb") as opened:
+            if hashlib.file_digest(opened, "sha256").hexdigest() != digest:
+                raise RuntimeError(f"{file} isn't the file of sources.toml")
+    return news
+
+
+def texts(folder: Path) -> list[Path]:
+    return [f for f in folder.rglob("*") if f.is_file() and not re.match(r"(LICENSE|NOTICE|\.source)", f.name)]
+
+
+def size(bytes: int) -> str:
+    return f"{bytes / 1e6:.0f} MB" if bytes >= 1e6 else f"{max(1, round(bytes / 1e3))} KB"
+
+
+def page(sources: list[dict]) -> str:
+    out = ["# Raw sources", "", "<!-- Written by training/raw.py --page from data/sources.toml: change that file. -->", "",
+           "What the next training data is made from. Nothing here has a label yet. The texts aren't in this",
+           "repository: `training/raw.py` downloads them to `data/raw/sources`, always the same version.", "", "```sh",
+           "uv run python training/raw.py alerts   # texts like those of an alert, to label",
+           "uv run python training/raw.py text     # technical English, only to read", "```", "",
+           "Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,",
+           "so sources that forbid commercial use, or have no license, are left out. What today's model learned",
+           "from is in [SOURCES.md](SOURCES.md)."]
+    for group in dict.fromkeys(s["group"] for s in sources):
+        out += ["", f"## {group}", "", "| Source | What | License | Version | Files | Size |", "|---|---|---|---|---|---|"]
+        for s in (s for s in sources if s["group"] == group):
+            files = texts(place(s))
+            link = s.get("page") or f"https://github.com/{s['name']}"
+            version = f"[`{s['commit'][:10]}`]({link}/tree/{s['commit']})" if "commit" in s else s["version"]
+            out.append(f"| [{s['name']}]({link}) | {s['what']} | {s['license']} | {version} | {len(files):,} | {size(sum(f.stat().st_size for f in files))} |")
+    out += ["", "## Add one", "", "1. Read its license, and check that it allows any use.",
+            "2. Add it to `data/sources.toml`, with a commit or the checksum of each file.",
+            "3. Run `training/raw.py all --page`. It stops if the license of a repository isn't the one you wrote."]
+    return "\n".join(out) + "\n"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("use", nargs="?", default="alerts", choices=["alerts", "text", "all"])
+    parser.add_argument("--page", action="store_true")
+    options = parser.parse_args()
+    everything = SOURCES["repository"] + SOURCES.get("dataset", [])
+    chosen = [s for s in everything if options.use in ("all", s["use"])]
+
+    def get(source: dict) -> str | None:
+        for _ in range(3):     # the network fails now and then
+            try:
+                print(source["name"], dataset(source) if "commit" not in source else repository(source), flush=True)
+                return None
+            except (RuntimeError, OSError) as error:
+                problem = error
+        print(source["name"], "FAILED:", problem, flush=True)
+        return source["name"]
+
+    with ThreadPoolExecutor(6) as pool:
+        failed = [name for name in pool.map(get, chosen) if name]
+    if failed:
+        raise SystemExit(f"{len(failed)} of {len(chosen)} failed: {', '.join(failed)}")
+    if options.page:
+        if options.use != "all":
+            raise SystemExit("--page needs everything: raw.py all --page")
+        (ROOT / "data/RAW.md").write_text(page(everything))
