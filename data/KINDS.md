@@ -77,7 +77,9 @@ used: the model doesn't always have them.
     `vulnerability`.
 16. `attack` is from outside or didn't work. `intrusion` is inside: something that runs, reads or
     connects where it shouldn't. An unusual login that worked is `intrusion`.
-17. A rate of login errors is `errors`, unless the text speaks of an attack.
+17. Failed logins are `attack` only if the text speaks of an attack, or of somebody who tries again
+    and again. Otherwise rule 9 decides: a rate below 100% is `errors`, and if nobody can log in it
+    is `down`.
 18. A new version that fixes a CVE is `software-flaw` if the text is about the CVE, and
     `available` if it is about the version.
 19. Somebody opened a port or turned a protection off: `sensitive-change`. It was found open or
