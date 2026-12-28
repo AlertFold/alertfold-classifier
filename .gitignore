@@ -9,6 +9,7 @@ __pycache__
 # training/fetch.py downloads these, and training/ makes the others from what is here.
 /data/raw/*.yaml
 /data/raw/*.yml
+/data/raw/sources/
 /data/pool.jsonl
 /data/pool-all.jsonl
 /data/to-label.jsonl

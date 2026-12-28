@@ -16,3 +16,5 @@ Changes: the templates in the rules are filled with invented values, and a natur
 GitHub Advisory Database (CC BY 4.0), the releases of public GitHub repositories, and
 [global-cloud-incidents](https://huggingface.co/datasets/WadeHo/global-cloud-incidents) (CC BY 4.0).
 `generated.jsonl` was written by the model named in each line.
+
+[RAW.md](RAW.md) lists more sources, for the next training data. No model learned from them yet.
