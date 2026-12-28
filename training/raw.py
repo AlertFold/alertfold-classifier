@@ -22,8 +22,18 @@ from common import ROOT
 SOURCES = tomllib.loads((ROOT / "data/sources.toml").read_text())
 FOLDER = ROOT / "data/raw/sources"
 # How the file with each license starts, to notice when a project isn't under the one we noted.
-STARTS = {"Apache-2.0": r"Apache License,? Version 2\.0", "MIT": "Permission is hereby granted, free of charge", "BSD-3-Clause": "Redistribution and use in source and binary forms",
-          "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3", "AGPL-3.0": "GNU AFFERO GENERAL PUBLIC LICENSE Version 3", "CC-BY-4.0": "Attribution 4.0 International"}
+STARTS = {
+    "Apache-2.0": r"Apache License,? Version 2\.0",
+    "MIT": "Permission is hereby granted, free of charge",
+    "BSD-2-Clause": "Redistribution and use in source and binary forms",
+    "BSD-3-Clause": "Redistribution and use in source and binary forms",
+    "GPL-2.0-or-later": r"(?i)GNU (GPL|General Public License).{0,90}version 2.{0,40}at your option",
+    "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3",
+    "LGPL-2.1-or-later": "SPDX-License-Identifier: LGPL-2.1-or-later",
+    "LGPL-3.0": "GNU LESSER GENERAL PUBLIC LICENSE Version 3",
+    "AGPL-3.0": "(?i)GNU Affero General Public License (as published by the Free Software Foundation, either )?version 3",
+    "CC-BY-4.0": "Attribution 4.0 International",
+}
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -53,11 +63,13 @@ def repository(source: dict) -> str:
     git(part, "config", "remote.origin.promisor", "true")
     git(part, "config", "remote.origin.partialclonefilter", "blob:none")
     git(part, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", source["commit"])
-    git(part, "sparse-checkout", "set", "--no-cone", "/LICENSE", "/LICENSE.txt", "/NOTICE", "/NOTICE.md", *source["files"])
+    named = source.get("license-file", "LICENSE")     # where the project says it
+    git(part, "sparse-checkout", "set", "--no-cone", "/LICENSE", "/LICENSE.txt", "/NOTICE", "/NOTICE.md", f"/{named}", *source["files"])
     git(part, "checkout", "-q", "--detach", source["commit"])
     shutil.rmtree(part / ".git")
-    license = next((f for f in sorted(part.glob("LICENSE*")) if f.is_file()), None)
-    text = " ".join(license.read_text(errors="ignore").split()) if license else ""
+    license = next((f for f in [part / named, part / "LICENSE.txt"] if f.is_file()), None)
+    # Without the # of the comments, when it is at the start of a program.
+    text = " ".join(license.read_text(errors="ignore").replace("#", " ").split()) if license else ""
     if not re.search(STARTS[source["license"]], text):
         raise RuntimeError(f"its license isn't {source['license']}")
     if not texts(part):
@@ -120,7 +132,16 @@ def page(sources: list[dict]) -> str:
            "uv run python training/raw.py text     # technical English, only to read", "```", "",
            "Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,",
            "so sources that forbid commercial use, or have no license, are left out. What today's model learned",
-           "from is in [SOURCES.md](SOURCES.md)."]
+           "from is in [SOURCES.md](SOURCES.md).", "", "## Natures", "",
+           "What we have to learn each nature from. The sources are estimates until they are labeled.", "",
+           "| Nature | Labels to train with today | Of those, generated | What these sources add | Status |", "|---|---|---|---|---|"]
+    labels = [json.loads(line) for line in (ROOT / "data/train.jsonl").open()]
+    for nature in SOURCES["nature"]:
+        these = [r for r in labels if r["nature"] == nature["name"]]
+        generated = sum(r["source"] == "generated" for r in these) / len(these)
+        out.append(f"| `{nature['name']}` | {len(these)} | {generated:.0%} | {nature['sources']} | {nature['status']} |")
+    out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
+            "`training/releases.py` collects them."]
     for group in dict.fromkeys(s["group"] for s in sources):
         out += ["", f"## {group}", "", "| Source | What | License | Version | Files | Size |", "|---|---|---|---|---|---|"]
         for s in (s for s in sources if s["group"] == group):
