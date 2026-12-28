@@ -13,7 +13,7 @@ The image has the model in it, for `amd64` and `arm64`. It needs no volume and n
 ```yaml
 services:
   classifier:
-    image: ghcr.io/alertfold/alertfold-classifier:0.0.1
+    image: ghcr.io/alertfold/alertfold-classifier:0.0.2
     restart: unless-stopped
     networks: [classifier]    # only shared with AlertFold, and `internal: true`
     read_only: true

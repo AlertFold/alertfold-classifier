@@ -23,9 +23,9 @@ min_probability = 0.6                           # and each is at least this sure
 review = 300                                    # set aside for a person to check: the final test
 
 [models.small]
-base = "MongoDB/mdbr-leaf-mt"
-revision = "1ed41b22ce166d66c24f88ebfc340e1f03adb20f"
-license = "Apache-2.0"
+base = "jhu-clsp/ettin-encoder-17m"
+revision = "987607455c61e7a5bbc85f7758e0512ea6d0ae4c"
+license = "MIT"
 epochs = 5
 batch = 32
 length = 128
