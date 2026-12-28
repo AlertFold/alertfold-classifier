@@ -25,8 +25,9 @@ FOLDER = ROOT / "data/raw/sources"
 STARTS = {
     "Apache-2.0": r"Apache License,? Version 2\.0",
     "MIT": "Permission is hereby granted, free of charge",
-    "BSD-2-Clause": "Redistribution and use in source and binary forms",
-    "BSD-3-Clause": "Redistribution and use in source and binary forms",
+    # The third clause is the one about names that can't be used to endorse. A fourth is about advertising.
+    "BSD-2-Clause": "Redistribution and use in source and binary forms(?!.*(endorse or promote|advertising materials))",
+    "BSD-3-Clause": "Redistribution and use in source and binary forms(?!.*advertising materials).*endorse or promote",
     "GPL-2.0-or-later": r"(?i)GNU (GPL|General Public License).{0,90}version 2.{0,40}at your option",
     "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3",
     "LGPL-2.1-or-later": "SPDX-License-Identifier: LGPL-2.1-or-later",
