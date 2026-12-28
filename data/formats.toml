@@ -152,8 +152,8 @@ folder = ""
 formats = [
   ["sanoid", "OK: all monitored datasets ({dataset}) have fresh snapshots", ""],
   ["sanoid", "CRIT: {dataset} has no {period} snapshots at all!", ""],
-  ["sanoid", "CRIT: {dataset} newest {period} snapshot is {old} old (should be < {limit})", ""],
-  ["sanoid", "WARN: {dataset} newest {period} snapshot is {old} old (should be < {limit})", ""],
+  ["sanoid", "CRIT: {dataset} newest {snapshot.period} snapshot is {snapshot.old} old (should be < {snapshot.limit})", ""],
+  ["sanoid", "WARN: {dataset} newest {snapshot.period} snapshot is {snapshot.old} old (should be < {snapshot.limit})", ""],
   ["sanoid", "CRITICAL ERROR: {zfs} snapshot {dataset} failed, {code}", ""],
   ["syncoid", "CRITICAL: no snapshots exist on source {dataset}, and you asked for --no-sync-snap.", ""],
   ["syncoid", "Cannot sync now: {dataset} is already target of a zfs receive process.", ""],
@@ -182,10 +182,10 @@ formats = [
 name = "rpm-software-management/dnf"
 folder = "dnf/automatic/"
 formats = [
-  ["emitter.py", "Updates applied on '{host}'.", "The following updates have been applied on '{host}': {package.name} {package.new} Updates completed at {date}"],
-  ["emitter.py", "Updates available on '{host}'.", "The following updates are available on '{host}': {package.name} {package.new}"],
-  ["emitter.py", "Updates downloaded on '{host}'.", "The following updates were downloaded on '{host}': {package.name} {package.new}"],
-  ["emitter.py", "An error has occured on '{host}'.", "{apt_error}"],
+  ["emitter.py", "Updates applied on '{host}'.", "The following updates have been applied on '{host}': {rpm.name} {rpm.new} Updates completed at {date}"],
+  ["emitter.py", "Updates available on '{host}'.", "The following updates are available on '{host}': {rpm.name} {rpm.new}"],
+  ["emitter.py", "Updates downloaded on '{host}'.", "The following updates were downloaded on '{host}': {rpm.name} {rpm.new}"],
+  ["emitter.py", "An error has occured on '{host}'.", "{rpm_error}"],
 ]
 
 [[tool]]
@@ -328,8 +328,6 @@ size = ["812 MiB", "4.7 GiB", "38.2 GiB", "120 GiB", "1.3 TiB"]
 size2 = ["96 GiB", "412 GiB", "2.1 TiB"]
 time = ["48s", "3m 12s", "17m 40s", "1h 6m", "2h 31m"]
 clock = ["00:02:14", "00:11:53", "00:48:09", "01:22:37"]
-old = ["1d 6h", "2d 4h", "9d 1h", "36d 2h"]
-limit = ["28h", "32h", "8d"]
 period = ["hourly", "daily", "weekly", "monthly"]
 schedule = ["daily", "*/15", "02:30", "0 3 * * *", "sun 01:00"]
 date = ["2026-11-30 02:14", "2026-12-01 03:30", "2026-12-06 01:02", "2026-12-12 23:47"]
@@ -354,13 +352,24 @@ dump_error = ["pg_dump: error: connection to server failed", "mysqldump: Got err
 job_error = ["Job exited with code 1", "Job exceeded its time limit", "Command not found", "Aborted: no response from the server"]
 docker_error = ["manifest unknown", "toomanyrequests: You have reached your pull rate limit", "Cannot connect to the Docker daemon", "container is unhealthy"]
 deploy_error = ["one or more objects failed to apply", "namespace shop not found", "admission webhook denied the request", "image can't be pulled"]
-apt_error = ["dpkg returned a error", "Failed to download packages: connection timed out", "The package cache is locked", "GPG check FAILED"]
+apt_error = ["dpkg returned a error", "Failed to download packages: connection timed out", "The package cache is locked", "Unmet dependencies"]
+rpm_error = ["GPG check FAILED", "Failed to download metadata for repo 'baseos'", "Transaction test error: not enough space on /boot", "Curl error (28): Timeout was reached"]
 cert_error = ["the domain example.com doesn't point to this server", "order is invalid", "connection timed out", "too many certificates already issued"]
 
 [values.package]
 name = ["openssl", "linux-image-amd64", "nginx", "postgresql-17", "curl", "openssh-server", "libc6"]
 old = ["3.5.1-1", "6.12.48-1", "1.26.3-3", "17.6-0", "8.14.1-2", "10.0p1-7", "2.41-12"]
 new = ["3.5.4-1", "6.12.57-1", "1.26.3-4", "17.7-0", "8.14.1-3", "10.0p1-8", "2.41-13"]
+
+[values.rpm]
+name = ["openssl", "kernel", "nginx", "postgresql-server", "curl", "openssh-server", "glibc"]
+new = ["3.5.1-4.el10", "6.12.0-124.el10", "1.26.3-2.el10", "16.11-1.el10", "8.12.1-2.el10", "9.9p1-12.el10", "2.39-58.el10"]
+
+# Each snapshot is older than its limit.
+[values.snapshot]
+period = ["hourly", "hourly", "daily", "daily", "weekly", "monthly"]
+old = ["7h 12m", "1d 6h", "1d 9h", "2d 4h", "9d 1h", "36d 2h"]
+limit = ["6h", "6h", "1d 4h", "1d 8h", "8d", "32d"]
 
 [values.image]
 name = ["nginx", "postgres", "redis", "grafana", "traefik", "nextcloud"]
@@ -375,11 +384,12 @@ new = ["6.12.57+deb13-amd64", "6.8.0-88-generic", "5.14.0-611.el9.x86_64"]
 old = ["0xb4", "0x2c000390"]
 new = ["0xde", "0x2c0003e0"]
 
+# After the dates of the other values.
 [values.os]
-name = ["Debian 11", "Ubuntu 22.04", "Alpine Linux 3.20"]
-title = ["Debian 11 end of life", "Ubuntu 22.04 end of life", "Alpine Linux 3.20 end of life"]
-end = ["2026-08-31", "2027-04-01", "2026-04-01"]
+name = ["Debian 12", "Ubuntu 22.04", "Alpine Linux 3.22"]
+title = ["Debian 12 end of life", "Ubuntu 22.04 end of life", "Alpine Linux 3.22 end of life"]
+end = ["2028-06-30", "2027-04-01", "2027-05-01"]
 
 [values.java]
-name = ["17", "21"]
-end = ["2026-03-31", "2027-09-30"]
+name = ["21", "25"]
+end = ["2027-09-30", "2029-09-30"]

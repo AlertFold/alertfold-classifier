@@ -1,10 +1,11 @@
 """uv run python -m unittest discover training"""
 
 import ast
+import re
 import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
-from formats import MOST, tools, variations, written
+from formats import FORMATS, MOST, TODAY, tools, variations, written
 from gather import clean, english, failures, message, parameters, rule_texts, same, says, value
 from rough import ALL, KINDS, kind
 
@@ -200,6 +201,20 @@ class Formats(unittest.TestCase):
             self.assertEqual(len({tuple(texts) for texts in made}), len(made))
             self.assertLessEqual(len(made), MOST)
             self.assertNotRegex(" ".join(made[0]), r"[{}]|  ")
+
+    def test_values_that_go_together(self):
+        for name, group in FORMATS["values"].items():
+            if isinstance(group, dict):
+                self.assertEqual(len({len(some) for some in group.values()}), 1, name)
+
+        def hours(text):
+            return sum(int(n) * {"d": 24, "h": 1, "m": 1 / 60}[unit] for n, unit in re.findall(r"(\d+)([dhm])", text))
+
+        values = FORMATS["values"]
+        for old, limit in zip(values["snapshot"]["old"], values["snapshot"]["limit"]):
+            self.assertGreater(hours(old), hours(limit))
+        for end in values["os"]["end"] + values["java"]["end"]:
+            self.assertGreater(end, TODAY.isoformat())
 
     def test_message_of_python(self):
         for code, wanted in {"f'User {user.name} has not signed in for {days_since} days.'": "User {{ user.name }} has not signed in for {{ count }} days.",
