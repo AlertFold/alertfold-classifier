@@ -16,16 +16,47 @@ from is in [SOURCES.md](SOURCES.md).
 
 ## Natures
 
-What we have to learn each nature from. The sources are estimates until they are labeled.
+The labels to train with today, from [LABELING.md](LABELING.md).
 
-| Nature | Labels to train with today | Of those, generated | What these sources add | Status |
+| Nature | Labels | Of those, generated |
+|---|---|---|
+| `outage` | 199 | 47% |
+| `degradation` | 782 | 20% |
+| `security` | 153 | 80% |
+| `vulnerability` | 584 | 25% |
+| `update` | 400 | 34% |
+| `task` | 242 | 81% |
+
+## Kinds
+
+`training/gather.py` turns these sources into 42,465 alerts, without what repeats. `training/rough.py` counts the kinds
+of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
+alerts labeled by hand, and 8,407 texts fit no words. We want at least 500 of each kind, from several sources.
+
+| Kind | Nature | Texts, roughly | Sources | |
 |---|---|---|---|---|
-| `outage` | 199 | 47% | About 1,260 alert names and 1,700 incidents | Enough |
-| `degradation` | 782 | 20% | Thousands of alert names and about 6,500 incidents | More than enough: take only a part |
-| `security` | 153 | 80% | About 5,900 detections, and real messages of fail2ban and CrowdSec | Enough |
-| `vulnerability` | 584 | 25% | 280,694 descriptions | More than enough: take only a part |
-| `update` | 400 | 34% | 3,468 releases, but only 189 of their titles say more than a project and a version. The messages of Diun, Watchtower and unattended-upgrades | **Too few messages** |
-| `task` | 242 | 81% | About 290 alert names, 535 repairs of Home Assistant, and the messages of 14 tools for backups, jobs and deployments | **Too few** |
+| `success` | none | 17 | 6 | **Look for more** |
+| `installed` | update | 83 | 8 | **Look for more** |
+| `available` | update | 95 | 11 | **Look for more** |
+| `action-needed` | task | 126 | 17 | **Look for more** |
+| `end-of-support` | update | 161 | 10 | **Look for more** |
+| `other` | none | 174 | 5 | **Look for more** |
+| `misconfiguration` | vulnerability | 227 | 19 | **Look for more** |
+| `redundancy` | degradation | 279 | 19 | **Look for more** |
+| `deadline` | task | 290 | 17 | **Look for more** |
+| `no-data` | outage | 337 | 23 | **Look for more** |
+| `job-failed` | task | 419 | 29 | **Look for more** |
+| `deploy-failed` | task | 460 | 25 | **Look for more** |
+| `attack` | security | 480 | 11 | **Look for more** |
+| `sensitive-change` | security | 1,417 | 9 | Enough |
+| `unreachable` | outage | 1,571 | 23 | Enough |
+| `capacity` | degradation | 1,592 | 28 | Enough |
+| `hardware` | degradation | 1,659 | 19 | Enough |
+| `software-flaw` | vulnerability | 2,106 | 4 | Enough |
+| `down` | outage | 3,127 | 27 | Enough |
+| `intrusion` | security | 4,413 | 13 | Enough |
+| `slow` | degradation | 5,154 | 31 | Enough |
+| `errors` | degradation | 9,871 | 31 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -146,4 +177,4 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 
 1. Read its license, and check that it allows any use.
 2. Add it to `data/sources.toml`, with a commit or the checksum of each file.
-3. Run `uv run python training/raw.py all --page`. It stops if the license of a repository isn't the one you wrote.
+3. Run `raw.py all`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote.

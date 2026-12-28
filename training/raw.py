@@ -17,10 +17,11 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from common import ROOT
+from common import NATURES, ROOT
 
 SOURCES = tomllib.loads((ROOT / "data/sources.toml").read_text())
 FOLDER = ROOT / "data/raw/sources"
+ENOUGH = 500     # texts of each kind
 # How the file with each license starts, to notice when a project isn't under the one we noted.
 STARTS = {
     "Apache-2.0": r"Apache License,? Version 2\.0",
@@ -50,15 +51,32 @@ def place(source: dict) -> Path:
     return FOLDER / source["name"].replace("/", "__")
 
 
+def sources_version() -> str:
+    """Of sources.toml. What is made from the sources says it, to notice when it is from other ones."""
+    return hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12]
+
+
+def asked(source: dict) -> list:
+    """What a repository's folder has to come from."""
+    named = [{"license-file": source["license-file"]}] if "license-file" in source else []
+    return [source["commit"], source["license"], *source["files"], *named]
+
+
+def is_there(source: dict) -> bool:
+    """Whether the folder has exactly what sources.toml asks for."""
+    target = place(source)
+    if "commit" in source:
+        note = target / ".source"
+        return note.exists() and note.read_text() == json.dumps([asked(source), contents(target)])
+    files = {url.rsplit("/", 1)[1]: digest for url, digest in source["files"].items()}
+    return all((target / name).exists() and checksum(target / name) == digest for name, digest in files.items())
+
+
 def repository(source: dict) -> str:
     target = place(source)
-    wanted = [source["commit"], source["license"], *source["files"]]
-    named = source.get("license-file")     # where the project says it, if it isn't in LICENSE
-    if named:
-        wanted.append({"license-file": named})
-    note = target / ".source"
-    if note.exists() and note.read_text() == json.dumps([wanted, contents(target)]):
+    if is_there(source):
         return "is there"
+    named = source.get("license-file")     # where the project says it, if it isn't in LICENSE
     part = target.with_name(target.name + ".part")
     shutil.rmtree(part, ignore_errors=True)
     part.mkdir(parents=True)
@@ -77,7 +95,7 @@ def repository(source: dict) -> str:
         raise RuntimeError(f"its license isn't {source['license']}")
     if not texts(source, part):
         raise RuntimeError("no file has the names in sources.toml")
-    (part / ".source").write_text(json.dumps([wanted, contents(part)]))
+    (part / ".source").write_text(json.dumps([asked(source), contents(part)]))
     # What was there stays until the new one is complete and checked.
     shutil.rmtree(target, ignore_errors=True)
     part.rename(target)
@@ -138,14 +156,22 @@ def page(sources: list[dict]) -> str:
            "uv run python training/raw.py text     # technical English, only to read", "```", "",
            "Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,",
            "so sources that forbid commercial use, or have no license, are left out. What today's model learned",
-           "from is in [SOURCES.md](SOURCES.md).", "", "## Natures", "",
-           "What we have to learn each nature from. The sources are estimates until they are labeled.", "",
-           "| Nature | Labels to train with today | Of those, generated | What these sources add | Status |", "|---|---|---|---|---|"]
+           "from is in [SOURCES.md](SOURCES.md)."]
     labels = [json.loads(line) for line in (ROOT / "data/train.jsonl").open()]
-    for nature in SOURCES["nature"]:
-        these = [r for r in labels if r["nature"] == nature["name"]]
-        generated = sum(r["source"] == "generated" for r in these) / len(these)
-        out.append(f"| `{nature['name']}` | {len(these)} | {generated:.0%} | {nature['sources']} | {nature['status']} |")
+    out += ["", "## Natures", "", "The labels to train with today, from [LABELING.md](LABELING.md).", "", "| Nature | Labels | Of those, generated |", "|---|---|---|"]
+    for nature in NATURES:
+        these = [r for r in labels if r["nature"] == nature]
+        out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
+    rough = json.loads((ROOT / "data/rough.json").read_text())
+    if rough["sources"] != sources_version():
+        raise SystemExit("data/sources.toml changed: run gather.py and rough.py before --page")
+    out += ["", "## Kinds", "",
+            f"`training/gather.py` turns these sources into {rough['texts']:,} alerts, without what repeats. `training/rough.py` counts the kinds",
+            f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
+            f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want at least {ENOUGH} of each kind, from several sources.",
+            "", "| Kind | Nature | Texts, roughly | Sources | |", "|---|---|---|---|---|"]
+    for name, kind in rough["kinds"].items():
+        out.append(f"| `{name}` | {kind['nature']} | {kind['texts']:,} | {kind['sources']} | {'**Look for more**' if kind['texts'] < ENOUGH else 'Enough'} |")
     out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
             "`training/releases.py` collects them."]
     for group in dict.fromkeys(s["group"] for s in sources):
@@ -157,7 +183,7 @@ def page(sources: list[dict]) -> str:
             out.append(f"| [{s['name']}]({link}) | {s['what']} | {s['license']} | {version} | {len(files):,} | {size(sum(f.stat().st_size for f in files))} |")
     out += ["", "## Add one", "", "1. Read its license, and check that it allows any use.",
             "2. Add it to `data/sources.toml`, with a commit or the checksum of each file.",
-            "3. Run `uv run python training/raw.py all --page`. It stops if the license of a repository isn't the one you wrote."]
+            "3. Run `raw.py all`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote."]
     return "\n".join(out) + "\n"
 
 

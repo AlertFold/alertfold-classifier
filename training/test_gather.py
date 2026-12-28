@@ -1,0 +1,188 @@
+"""uv run python -m unittest discover training"""
+
+import unittest
+
+from fill import APPS, WORDS, fill, unfilled, values
+from gather import clean, english, parameters, rule_texts, same, value
+from rough import ALL, KINDS, kind
+
+YAML_AFTER = """
+groups:
+- name: shop
+  rules:
+  - alert: First
+    expr: up == 0
+    annotations:
+      summary: The first summary
+      description: Instances within the shop cluster have
+        different configurations.
+  - alert: Second
+    annotations: {summary: The second summary}
+"""
+YAML_BEFORE = """
+- annotations:
+    summary: The first summary
+  alert: First
+- annotations:
+    summary: The second summary
+  alert: Second
+"""
+TEMPLATE = """
+rules:
+{{- if .Values.enabled }}
+- annotations:
+    summary: The first summary
+    description: It goes on
+      in the next line.
+  alert: First
+{{- end }}
+- alert: Second
+  annotations:
+    description: 'It''s the second'
+"""
+JSONNET = """
+{ prometheusAlerts+:: { groups+: [ { name: 'shop', rules: [
+  {
+    expr: 'a{job="x"} > 1',
+    annotations: {
+      description: 'Pod {{ $labels.pod }} is ' +
+                   'crashing.',
+      summary: 'The first summary',
+    },
+    alert: 'First',
+  },
+  {
+    alert: 'Second',
+    annotations: {
+      description: |||
+        A brace } inside of a text.
+      ||| % $._config,
+      summary: "The second summary",
+    },
+  },
+  // alert: 'Not one',
+  { alert: 'Third', expr: 'up', annotations: { summary: 'No description: see alert: First' } },
+  { record: 'shop:up', help: 'for alert: Third' },
+] } ] } }
+"""
+
+
+class Rules(unittest.TestCase):
+    def test_annotations_after_and_a_text_of_two_lines(self):
+        self.assertEqual(list(rule_texts("a.yaml", YAML_AFTER)), [
+            ("First", "The first summary", "Instances within the shop cluster have different configurations."), ("Second", "The second summary", "")])
+
+    def test_annotations_before(self):
+        self.assertEqual(list(rule_texts("a.yaml", YAML_BEFORE)), [("First", "The first summary", ""), ("Second", "The second summary", "")])
+
+    def test_template_that_is_not_yaml(self):
+        self.assertEqual(list(rule_texts("a.yaml", TEMPLATE)), [
+            ("First", "The first summary", "It goes on in the next line."), ("Second", "", "It's the second")])
+
+    def test_jsonnet_in_both_orders(self):
+        found = [tuple(" ".join(text.split()) for text in rule) for rule in rule_texts("a.libsonnet", JSONNET)]
+        self.assertEqual(found, [("First", "The first summary", "Pod {{ $labels.pod }} is crashing."),
+                                 ("Second", "The second summary", "A brace } inside of a text."), ("Third", "No description: see alert: First", "")])
+
+    def test_jsonnet_in_parentheses_and_variables(self):
+        self.assertEqual(value("{ description: (\n  'Disk of {{ $labels.node }} ' +\n  'is full.'\n ) % $._config }", "description", style="jsonnet"),
+                         "Disk of {{ $labels.node }} is full.")
+        self.assertEqual(value("{ alert: name, message: message }", "alert", "message", style="jsonnet"), "")
+
+    def test_jsonnet_comments_and_hidden_fields(self):
+        self.assertEqual(list(rule_texts("a.libsonnet", "{ # alert: 'Fake'\n  annotations: { summary: 'Not an alert' },\n}")), [])
+        self.assertEqual(list(rule_texts("a.libsonnet", "{ alert:: name, alert: 'Real', annotations: { summary:: text, summary: 'It is down' } }")), [("Real", "It is down", "")])
+
+    def test_template_rule_without_summary(self):
+        text = "rules:\n{{- if .a }}\n- alert: First\n  expr: up\n{{- end }}\n{{- if .b }}\n  - alert: Second\n    annotations:\n      summary: The second summary\n{{- end }}\n"
+        self.assertEqual(list(rule_texts("a.yaml", text)), [("First", "", ""), ("Second", "The second summary", "")])
+
+    def test_page_of_documentation(self):
+        self.assertEqual(list(rule_texts("a.md", f"# Rules\n```yaml{YAML_BEFORE}```\nMore")), [("First", "The first summary", ""), ("Second", "The second summary", "")])
+
+
+class Fill(unittest.TestCase):
+    def test_no_placeholder_is_left(self):
+        for text in ("{{`Pod {{ $labels.pod }} is down`}}", "Interface {#IFNAME} of {HOST.NAME} down", 'Job "%(name)s" failed', "${label:node} is slow"):
+            self.assertFalse(unfilled(fill(text)), fill(text))
+        host, _, again = fill("{{ $labels.instance }} is {{ $labels.instance }}").partition(" is ")
+        self.assertEqual(host, again)
+
+    def test_the_value_fits_the_name(self):
+        for group, names in {"usage": ["usage", "cpu_usage", "disk_usage", "disk_percentage", "memUsage"], "host": ["instance", "db_host", "HOST.NAME", "nodename"],
+                            "port": ["value", "db_port", "load_average", "error_count", "ITEM.LASTVALUE"], "error": ["db_error", "message"],
+                            "device": ["device", "disk"], "interface": ["IFNAME", "nic"], "age": ["age", "uptime"]}.items():
+            for name in names:
+                self.assertIs(values(name), WORDS[group], name)
+        for name in ("image", "package", "panic", "export", "report"):
+            self.assertIs(values(name), APPS, name)
+
+    def test_placeholders_from_start_to_end(self):
+        for text, group in {"{HOST.NAME}": "host", "{HOST.NAME1}": "host", "{HOST.CONN}": "host", "{NODE.NAME}": "host", "{{ .Value }}": "value", "{#SNMPVALUE}": "value",
+                            "{ITEM.LASTVALUE1}": "value", "{{ $labels.disk_usage }}": "usage", "<%= p('shop.scrape_error.evaluation_time') %>": "duration",
+                            "%(alertsCriticalRequestErrors)s": "value", "{$VOLUME.FREE.ERR}": "value", "{$DATABASE}": "database", "{$NOMINAL_VOLTAGE}": "value", "{$NTP_IP}": "ip", "{$CLUSTER.NAME}": "cluster", "%(alertMessage)s": "error", '{{ index $labels "instance" }}': "host"}.items():
+            self.assertIn(fill(text), WORDS[group], text)
+
+    def test_functions_are_not_names(self):
+        for text in ("{{ $value | humanize }}", "{{ $value | humanize1024 }}", '{{ printf "%.2f" $value }}'):
+            self.assertRegex(fill(text), r"^\d+$")
+
+    def test_percent_signs(self):
+        self.assertEqual(fill("50%%s and %s 7%%"), "50%s and 7%")
+
+    def test_commands_stay(self):
+        self.assertTrue(unfilled(fill(parameters("Fan $1 on {HOST.NAME} not redundant"))))
+        self.assertTrue(unfilled(fill("{?last(//pve.cluster.vms.total)} machines on {HOST.NAME}")))
+        for text in ("Costs went up $5 today", "Costs are over $5.00", "The new plan costs $9/month"):
+            self.assertEqual(fill(text), text)
+            self.assertFalse(unfilled(text), text)
+        self.assertTrue(unfilled(fill('AP {{ITEM.VALUE}.regsub("(.*)", \\1)} left')))
+        text = 'Set $LD_PRELOAD and {"error": 1}'
+        self.assertEqual(fill(text), text)
+        self.assertFalse(unfilled(text))
+
+
+class Clean(unittest.TestCase):
+    def test_english(self):
+        for text in ("Do not restart; do check the logs", "Pod will die if you do not raise the limit", "Backup window 02:00 EST to 03:00 EST failed", "Temperature sensor in Montréal has a problem"):
+            self.assertTrue(english(text), text)
+        for text in ("Temperatura da bateria em app-1 está acima de 40", "Каждый trap создаёт проблему", "Le disque de la base est plein sur les serveurs", "Bateria desconhecida edge-1", "Placa com problema"):
+            self.assertFalse(english(text), text)
+
+    def test_names_of_servers_stay_as_they_are(self):
+        self.assertEqual(clean("app-1 is down", ""), "app-1 is down")
+        self.assertEqual(clean("This alert is triggered when a disk is full", ""), "A disk is full")
+
+    def test_quotes(self):
+        self.assertEqual(value("summary: 'It''s full: C:\\data\\'", "summary"), "It's full: C:\\data\\")
+        self.assertEqual(value("summary: \"it''s\"", "summary"), "it''s")
+        self.assertEqual(value('summary: "High CPU"', "summary", style="conf"), "High CPU")
+        self.assertEqual(value(r'summary: "Disk \"data\" is full"', "summary", style="conf"), 'Disk "data" is full')
+        self.assertEqual(value("summary: 'It''s full'", "summary", style="conf"), "It's full")
+        self.assertEqual(value("summary: 'disk' is full", "summary", style="conf"), "'disk' is full")
+        self.assertEqual(value(r'{ summary: "C:\\new" }', "summary", style="jsonnet"), r"C:\new")
+        self.assertEqual(value("{ summary: 'It\\'s full' }", "summary", style="jsonnet"), "It's full")
+
+    def test_the_same_template_is_the_same_alert(self):
+        one, other, third = (same(clean(text, None), "") for text in (
+            "Job {{ $labels.job }} on {{ $labels.instance }} is slow", "Job {{ $labels.name }} on {{$labels.node}} is slow", "Job {{ $labels.job }} on {{ $labels.instance }} is down"))
+        self.assertEqual(one, other)
+        self.assertEqual(same(clean("Disk {{ $labels.foo }}% full", None), ""), same(clean("Disk {{ $labels.disk_usage }}% full", None), ""))
+        self.assertNotEqual(one, third)
+
+    def test_every_kind_of_the_guide_is_counted(self):
+        self.assertEqual(len(ALL), 22)
+        for name, nature, _ in KINDS:
+            self.assertEqual(ALL[name], nature, name)
+
+    def test_empty_summary_gives_way(self):
+        self.assertEqual(value('  summary: ""\n  description: It is down', "summary", "description"), "It is down")
+
+    def test_kinds(self):
+        for title, wanted in {"PortScan": "attack", "FailedLogin": "attack", "DDoS on edge-1": "attack", "MFADisabled": "sensitive-change"}.items():
+            self.assertEqual(kind({"title": title, "summary": "", "source": "crowdsecurity/hub"})[0], wanted, title)
+        self.assertEqual(kind({"title": "Certificate expires in 7 days", "summary": "", "source": ""})[0], "deadline")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,37 +3,6 @@
 #
 # use: "alerts" are texts like those of an alert, to label. "text" is only to read.
 
-# What there is for each nature. The page counts the labels itself; the rest is an estimate by typical words.
-[[nature]]
-name = "outage"
-status = "Enough"
-sources = "About 1,260 alert names and 1,700 incidents"
-
-[[nature]]
-name = "degradation"
-status = "More than enough: take only a part"
-sources = "Thousands of alert names and about 6,500 incidents"
-
-[[nature]]
-name = "security"
-status = "Enough"
-sources = "About 5,900 detections, and real messages of fail2ban and CrowdSec"
-
-[[nature]]
-name = "vulnerability"
-status = "More than enough: take only a part"
-sources = "280,694 descriptions"
-
-[[nature]]
-name = "update"
-status = "**Too few messages**"
-sources = "3,468 releases, but only 189 of their titles say more than a project and a version. The messages of Diun, Watchtower and unattended-upgrades"
-
-[[nature]]
-name = "task"
-status = "**Too few**"
-sources = "About 290 alert names, 535 repairs of Home Assistant, and the messages of 14 tools for backups, jobs and deployments"
-
 [[repository]]
 name = "kubernetes-sigs/kubernetes-mixin"
 group = "Prometheus rules"

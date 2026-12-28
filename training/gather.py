@@ -1,0 +1,390 @@
+"""Turns the raw sources into alerts, with a title and a summary: data/texts.jsonl
+
+Reads what training/raw.py downloaded. Then it removes what isn't in English, what repeats and
+what has no meaning, and marks as taken at most LIMIT texts of each source. Nothing gets a
+label here.
+"""
+
+import csv
+import hashlib
+import io
+import json
+import re
+import zipfile
+from collections import Counter, defaultdict
+
+import yaml
+
+from common import ROOT
+from fill import fill, unfilled
+from raw import SOURCES, is_there, place, sources_version
+
+LIMIT = 800
+LENGTH = 320
+csv.field_size_limit(10**9)
+LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def files(folder, *endings):
+    return sorted(f for f in folder.rglob("*") if f.is_file() and f.name.endswith(endings))
+
+
+# A text in quotes. YAML writes a single quote inside as two, and Jsonnet with a backslash.
+DOUBLE = r'"(?:\\.|[^"\\])*"'
+YAML = rf"(?:{DOUBLE}|'(?:''|[^'])*')"
+JSONNET = rf"(?:{DOUBLE}|'(?:\\.|[^'\\])*')"
+
+
+def unquote(text: str, jsonnet: bool) -> str:
+    inside = text[1:-1]
+    if text[0] == "'" and not jsonnet:
+        return inside.replace("''", "'")
+    return re.sub(r"\\([\"'\\nt])", lambda found: " " if found[1] in "nt" else found[1], inside)
+
+
+def code(text: str) -> str:
+    """Jsonnet without what its texts and comments say, with everything else in the same place."""
+    def blank(match):
+        # A text before a colon is the name of a field.
+        return match[0] if re.search(r":$", match[0]) and match[0][0] in "'\"" else re.sub(r"[^\n]", " ", match[0])
+
+    return re.sub(rf"\|\|\|.*?\|\|\||{JSONNET}(?:\s*:)?|//[^\n]*|#[^\n]*|/\*.*?\*/", blank, text, flags=re.S)
+
+
+def value(block: str, *names: str, style: str = "yaml") -> str:
+    """A field of a rule in a file that isn't valid YAML: a template (yaml), Jsonnet, or lines of NAME: TEXT (conf)."""
+    jsonnet = style == "jsonnet"
+    place = code(block) if jsonnet else block
+    quoted = JSONNET if jsonnet else YAML
+    colon = ":(?!:)" if jsonnet else ":"     # a field with :: is hidden
+    for name in names:
+        # In Jsonnet, several fields can be in one line.
+        found = re.search(rf"^(?P<i>[ \t]*)(?P<item>- )?['\"]?{name}['\"]?[ \t]*{colon}(?P<v>)", place, re.M) or (
+            jsonnet and re.search(rf"(?<=[{{,\s])(?P<i>)(?P<item>)['\"]?{name}['\"]?[ \t]*{colon}(?P<v>)", place))
+        if not found:
+            continue
+        line, _, after = block[found.end():].partition("\n")
+        text, rest = line.strip(), block[found.end():].lstrip()
+        if jsonnet:
+            # A text can be in parentheses, on the next line. Anything else without quotes is the name of a variable.
+            rest = rest.lstrip("( \t\n")
+            text = rest if rest.startswith(("'", '"', "|||")) else ""
+            if not text:
+                continue
+        inside = further(after.split("\n"), len(found["i"]) + len(found["item"] or ""))
+        if jsonnet and text.startswith("|||"):
+            text = rest[3:].partition("|||")[0]
+        elif not text or (style == "yaml" and re.match(r"[|>][-+]?\d?(\s|$)", text)):
+            text = " ".join(inside)
+        elif text[0] in "'\"" and style != "conf":
+            # Jsonnet joins texts with +.
+            parts = re.match(quoted + (rf"(?:\s*\+\s*{quoted})*" if jsonnet else ""), rest)
+            text = "".join(unquote(m[0], jsonnet) for m in re.finditer(quoted, parts[0])) if parts else text.strip("'\", ")
+        elif style == "conf" and re.fullmatch(quoted, text):
+            text = unquote(text, jsonnet)
+        elif style == "yaml":
+            # A text without quotes goes on in the next lines that are further to the right.
+            text = " ".join([text, *inside])
+        if text.strip():
+            return text.strip()
+    return ""
+
+
+def further(lines: list[str], indent: int) -> list[str]:
+    """The first lines that are further to the right than indent."""
+    inside = []
+    for line in lines:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            break
+        inside.append(line.strip())
+    return inside
+
+
+def items(text: str) -> list[str]:
+    """Each item of a YAML list with an alert, from its dash to the next line that isn't inside."""
+    lines, starts = text.split("\n"), []
+    for number, line in enumerate(lines):
+        if not re.match(r"\s*(- )?['\"]?alert['\"]?\s*:", line):
+            continue
+        start = number
+        indent = len(line) - len(line.lstrip())
+        while start >= 0 and not (re.match(r"\s*- ", lines[start]) and len(lines[start]) - len(lines[start].lstrip()) < indent + (start == number)):
+            start -= 1
+        if start >= 0:
+            starts.append(start)
+    found = []
+    for start, following in zip(starts, [*starts[1:], len(lines)]):
+        dash = len(lines[start]) - len(lines[start].lstrip())
+        end = start + 1
+        while end < following and (not lines[end].strip() or lines[end].lstrip().startswith("{{") or len(lines[end]) - len(lines[end].lstrip()) > dash):
+            end += 1
+        # The dash is part of the indentation, so that the fields are all in one column.
+        found.append("\n".join([lines[start].replace("- ", "  ", 1), *lines[start + 1:end]]))
+    return found
+
+
+def objects(text: str) -> list[str]:
+    """Each object of Jsonnet with an alert as its own field, without the objects inside but annotations."""
+    blank = code(text)
+    opened, found = [], []
+    for match in re.finditer(r"[{}]|(?<=[{,\s])['\"]?alert['\"]?\s*:(?!:)", blank):
+        if match[0] == "{":
+            opened.append([match.start(), False])
+        elif match[0] == "}":
+            if opened:
+                start, alert = opened.pop()
+                if alert:
+                    found.append(text[start:match.end()])
+        elif opened:
+            opened[-1][1] = True
+    return found
+
+
+def rules(node):
+    """Every rule with an alert in what a YAML file holds."""
+    if isinstance(node, dict):
+        if isinstance(node.get("alert"), str):
+            yield node
+        else:
+            for inside in node.values():
+                yield from rules(inside)
+    elif isinstance(node, list):
+        for inside in node:
+            yield from rules(inside)
+
+
+def rule_texts(name: str, text: str):
+    """The name, the summary and the description of each alert in a file of rules."""
+    if name.endswith(("sonnet", "libsonnet")):
+        for block in objects(text):
+            yield value(block, "alert", style="jsonnet"), value(block, "summary", style="jsonnet"), value(block, "description", "message", style="jsonnet")
+        return
+    # In a page of documentation, the rules are in blocks of code.
+    parts = re.findall(r"^```\w*\n(.*?)^```", text, re.M | re.S) if name.endswith(".md") else [text]
+    for part in parts:
+        try:
+            for rule in rules(list(yaml.load_all(part, LOADER))):
+                notes = rule.get("annotations")
+                notes = notes if isinstance(notes, dict) else {}
+                yield rule["alert"], str(notes.get("summary") or ""), str(notes.get("description") or notes.get("message") or "")
+        except yaml.YAMLError:
+            for block in items(part):
+                yield value(block, "alert"), value(block, "summary"), value(block, "description", "message")
+
+
+def prometheus(folder):
+    for file in files(folder, ".yaml", ".yml", ".alerts", ".tpl", ".libsonnet", ".jsonnet", ".md"):
+        for name, summary, description in rule_texts(file.name, file.read_text(errors="ignore")):
+            yield name, summary or description
+            if summary and description:
+                yield summary, description
+
+
+def netdata(folder):
+    for file in files(folder, ".conf"):
+        for block in re.split(r"^(?=\s*(?:template|alarm):)", file.read_text(errors="ignore").replace("\\\n", " "), flags=re.M)[1:]:
+            yield value(block, "summary", style="conf"), value(block, "info", style="conf")
+
+
+def parameters(text: str) -> str:
+    """Marks $1 to $9 as placeholders that can't be filled: in Zabbix they are parameters, elsewhere they can be prices."""
+    return re.sub(r"\$([1-9])\b", r"{?\1}", text)
+
+
+def zabbix(folder):
+    def triggers(node):
+        if isinstance(node, dict):
+            for name, inside in node.items():
+                if name in ("triggers", "trigger_prototypes"):
+                    for trigger in inside or []:
+                        yield parameters(str(trigger.get("name", ""))), parameters(str(trigger.get("description", "")))
+                else:
+                    yield from triggers(inside)
+        elif isinstance(node, list):
+            for inside in node:
+                yield from triggers(inside)
+
+    for file in files(folder, ".yaml"):
+        try:
+            yield from triggers(yaml.load(file.read_text(errors="ignore"), LOADER))
+        except yaml.YAMLError:
+            continue
+
+
+def fields(title, summary, *endings):
+    def read(folder):
+        for file in files(folder, *endings):
+            try:
+                rules = yaml.load(file.read_text(errors="ignore"), LOADER)
+            except yaml.YAMLError:
+                continue
+            for rule in rules if isinstance(rules, list) else [rules]:
+                if isinstance(rule, dict) and rule.get(title):
+                    yield str(rule[title]), str(rule.get(summary) or "")
+
+    return read
+
+
+def crowdsec(folder):
+    for name, text in fields("name", "description", ".yaml")(folder):
+        yield text, name
+
+
+def osquery(folder):
+    for file in files(folder, ".sql"):
+        first = file.read_text().split("\n")[0].removeprefix("--").strip()
+        yield first, file.stem.replace("-", " ").lstrip("0123456789 ")
+
+
+def datadog(folder):
+    for file in files(folder, ".json"):
+        monitor = json.loads(file.read_text())
+        rule = monitor.get("definition") or monitor
+        yield rule.get("name") or monitor.get("title", ""), re.sub(r"@\S+|\{\{[#/^].*?\}\}", "", rule.get("message") or "")
+
+
+def truenas(folder):
+    for file in files(folder, ".py"):
+        for block in file.read_text().split("AlertClassConfig(")[1:]:
+            title = re.search(r'title="((?:\\.|[^"\\])*)"', block)
+            text = re.search(r'text=\(?\s*((?:"(?:\\.|[^"\\])*"\s*)+)', block)
+            if title:
+                yield title[1], "".join(re.findall(r'"((?:\\.|[^"\\])*)"', text[1])).replace('\\"', '"') if text else ""
+
+
+def home_assistant(folder):
+    for file in files(folder, "strings.json"):
+        for issue in (json.loads(file.read_text()).get("issues") or {}).values():
+            step = next(iter((issue.get("fix_flow") or {}).get("step", {}).values()), {})
+            yield issue.get("title", ""), issue.get("description") or step.get("description", "")
+
+
+def systemd(folder):
+    for block in (folder / "catalog/systemd.catalog.in").read_text().split("\n-- ")[1:]:
+        subject = re.search(r"^Subject: (.+)$", block, re.M)
+        if subject:
+            yield re.sub(r"@(\w+)@", r"{\1}", subject[1]), re.sub(r"@(\w+)@", r"{\1}", block.partition("\n\n")[2])
+
+
+def table(name, title, summary):
+    def read(folder):
+        with (folder / name).open() as opened:
+            for row in csv.DictReader(opened):
+                yield row[title], row[summary]
+
+    return read
+
+
+def cve(folder):
+    # Only some: every row is a vulnerability.
+    with (folder / "CVE_CWE_2025.csv").open() as opened:
+        for row in csv.DictReader(opened):
+            if int(hashlib.sha256(row["CVE-ID"].encode()).hexdigest(), 16) % 100 == 0 and row["CVE-ID"] >= "CVE-2015":
+                yield row["CVE-ID"], row["DESCRIPTION"]
+
+
+def reports(folder):
+    with zipfile.ZipFile(folder / "data.zip") as archive:
+        for name in ("aws", "azure", "gcp"):
+            for row in csv.DictReader(io.TextIOWrapper(archive.open(f"2_clean_data/{name}.csv"), "utf-8")):
+                text = row.get("external_description") or row["description"]
+                heading = re.search(r"<h3[^>]*>(.*?)</h3>", text, re.S)
+                title = re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else "")).strip()
+                first = re.sub(r"<[^>]+>|&nbsp;", " ", text[heading.end():] if heading else text)
+                yield title or first, row.get("service") or row.get("service_name") or "Azure"
+
+
+OTHERS = {
+    "netdata/netdata": netdata, "zabbix/community-templates": zabbix, "DataDog/integrations-core": datadog,
+    "Azure/azure-monitor-baseline-alerts": fields("name", "description", "alerts.yaml"),
+    "newrelic/newrelic-quickstarts": fields("name", "description", ".yml", ".yaml"),
+    "Azure/Azure-Sentinel": fields("name", "description", ".yaml"), "splunk/security_content": fields("name", "description", ".yml"),
+    "panther-labs/panther-analysis": fields("DisplayName", "Description", ".yml"), "crowdsecurity/hub": crowdsec,
+    "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
+    "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
+    "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
+}
+
+
+# Words that are never English, by how they start. One is enough: many titles are only two or three words.
+FOREIGN = re.compile(r"\b(bateria|desconhecid|problema\b|temperatura?\b|alterad|alterou|reiniciad|abaixo|acima|gerador|alerta\b|baix[ao]\b|saida\b|saída|desligad|desconectad|conectad"
+                     r"|muito|maior\b|menor\b|voltagem|vazio|dispositivo|utilizando|impressora|velocidade|leitura|combust[ií]vel|tens[aã]o\b|cr[ií]tic[ao]\b|indispon[ií]|pot[eê]ncia|unidade|energia"
+                     r"|elevad[ao]\b|operacional|operando|erro\b|roteador|ser[aá]\b|disparad|ambiente\b|quando\b|pacotes?\b|perda\b|mem[oó]ria\b|alarme\b|rechazos|transacci|inconveniente|incidente\b|con la\b"
+                     r"|serveur|[eé]tat du|[eé]tat de|batterie\b|probl[eè]mes?\b|supérieur|salle\b|connettivit|avviso|mehr als|h[oö]her|m[oö]glich|wochendurchschnitt|ausl[oö]s|mindestens"
+                     r"|freigabedienst|angriff|minuten\b|für\b|eingeschränkt|störung|wartung|güncelle|ağ\b|muy\b|servidor|espacio|espaço)", re.I)
+
+
+def english(text: str) -> bool:
+    if FOREIGN.search(text):
+        return False
+    if sum(ord(c) > 0x24F and c.isalpha() for c in text) > 2:
+        return False
+    foreign = r"\b(de|da|em|está|esta|não|para|los|las|del|por|una|der|und|ist|nicht|auf|le|les|des|sur|il|che|di|na|jest)\b"
+    return len(set(re.findall(foreign, text.lower()))) < 2 and not re.search(r"[ãõçñßąęłżş]", text, re.I)
+
+
+# How a rule describes itself. The alert that it sends doesn't say this.
+ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert|analytic|monitor)|Alert|Rule|Detection)?( is triggered (when|if)| triggers when"
+                   r"| (detects?|identifies|monitors for|looks for|alerts (on|when)|generically detects)|^(Detects?|Identifies|Finds))( when)? ", re.I)
+
+
+def clean(text: str, key: str | None, template: bool = True) -> str:
+    text = text.replace("\\n", " ")
+    text = re.sub(r"<[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
+    text = re.sub(r"https?://\S+", "", fill(text, key) if template else " ".join(text.split())).replace("`", "").replace("**", "").strip(" -:|'")
+    if about := ABOUT.match(text):
+        text = text[about.end():]
+        text = text[:1].upper() + text[1:]
+    if len(text) <= LENGTH:
+        return text
+    cut = text[:LENGTH]
+    return cut[: cut.rfind(". ") + 1] or cut.rsplit(" ", 1)[0]
+
+
+def same(title: str, summary: str) -> str:
+    """What two alerts share when they only differ in numbers, names of servers and signs."""
+    return re.sub(r"[\W\d_]+", "", re.sub(r"\b[\w-]*\d[\w.:-]*\b", "", f"{title} {summary}")).lower()
+
+
+def main():
+    old = [s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "alerts" and not is_there(s)]
+    if old:
+        raise SystemExit(f"Run raw.py first. Not what data/sources.toml asks for: {', '.join(old)}")
+    # Without it, rough.py doesn't count: the texts aren't complete until the end.
+    (ROOT / "data/texts.version").unlink(missing_ok=True)
+    reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
+    for source in SOURCES["repository"] + SOURCES["dataset"]:
+        if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or (prometheus if source["group"] == "Prometheus rules" else None)):
+            continue
+        # Detections and incidents have no placeholders: what looks like one is part of the text.
+        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities"), []
+        for title, summary in read(place(source)):
+            counts[source["name"]]["found"] += 1
+            key = f"{source['name']}/{title}/{summary}"
+            # Two rules with the same template are the same alert, whatever we fill in. So are two with the same result.
+            shapes = {same(clean(title, None, template), clean(summary, None, template))}
+            title, summary = clean(title, key, template), clean(summary, key, template)
+            shapes.add(same(title, summary))
+            whole = f"{title} {summary}"
+            words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
+            why = ("no title" if not title else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
+                   else "not English" if not english(whole) else "repeated" if shapes & seen else None)
+            if why:
+                reasons[why] += 1
+                continue
+            seen |= shapes
+            digest = hashlib.sha256(key.encode()).hexdigest()
+            mine.append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
+        counts[source["name"]]["kept"] = len(mine)
+        # By the digest: the same ones each time, from anywhere in the source.
+        rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
+        counts[source["name"]]["taken"] = min(len(mine), LIMIT)
+    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    (ROOT / "data/texts.version").write_text(sources_version() + "\n")
+    for name, count in counts.items():
+        print(f"{name:45} {count['found']:7} found {count['kept']:6} kept {count['taken']:5} taken")
+    print(len(rows), "texts,", sum(r["taken"] for r in rows), "taken. Left out:", dict(reasons))
+
+
+if __name__ == "__main__":
+    main()

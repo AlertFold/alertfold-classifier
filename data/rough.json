@@ -1,0 +1,119 @@
+{
+ "sources": "0c6a197da921",
+ "texts": 42465,
+ "taken": 14344,
+ "right": 0.57,
+ "unknown": 8407,
+ "kinds": {
+  "success": {
+   "nature": "none",
+   "texts": 17,
+   "sources": 6
+  },
+  "installed": {
+   "nature": "update",
+   "texts": 83,
+   "sources": 8
+  },
+  "available": {
+   "nature": "update",
+   "texts": 95,
+   "sources": 11
+  },
+  "action-needed": {
+   "nature": "task",
+   "texts": 126,
+   "sources": 17
+  },
+  "end-of-support": {
+   "nature": "update",
+   "texts": 161,
+   "sources": 10
+  },
+  "other": {
+   "nature": "none",
+   "texts": 174,
+   "sources": 5
+  },
+  "misconfiguration": {
+   "nature": "vulnerability",
+   "texts": 227,
+   "sources": 19
+  },
+  "redundancy": {
+   "nature": "degradation",
+   "texts": 279,
+   "sources": 19
+  },
+  "deadline": {
+   "nature": "task",
+   "texts": 290,
+   "sources": 17
+  },
+  "no-data": {
+   "nature": "outage",
+   "texts": 337,
+   "sources": 23
+  },
+  "job-failed": {
+   "nature": "task",
+   "texts": 419,
+   "sources": 29
+  },
+  "deploy-failed": {
+   "nature": "task",
+   "texts": 460,
+   "sources": 25
+  },
+  "attack": {
+   "nature": "security",
+   "texts": 480,
+   "sources": 11
+  },
+  "sensitive-change": {
+   "nature": "security",
+   "texts": 1417,
+   "sources": 9
+  },
+  "unreachable": {
+   "nature": "outage",
+   "texts": 1571,
+   "sources": 23
+  },
+  "capacity": {
+   "nature": "degradation",
+   "texts": 1592,
+   "sources": 28
+  },
+  "hardware": {
+   "nature": "degradation",
+   "texts": 1659,
+   "sources": 19
+  },
+  "software-flaw": {
+   "nature": "vulnerability",
+   "texts": 2106,
+   "sources": 4
+  },
+  "down": {
+   "nature": "outage",
+   "texts": 3127,
+   "sources": 27
+  },
+  "intrusion": {
+   "nature": "security",
+   "texts": 4413,
+   "sources": 13
+  },
+  "slow": {
+   "nature": "degradation",
+   "texts": 5154,
+   "sources": 31
+  },
+  "errors": {
+   "nature": "degradation",
+   "texts": 9871,
+   "sources": 31
+  }
+ }
+}
