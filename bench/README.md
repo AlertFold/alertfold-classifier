@@ -36,18 +36,18 @@ repository says how to get it).
 
 ```sh
 cargo build --release
-python3 bench/speed.py --out results/speed/my-machine.json
+python3 bench/speed.py > results/speed/my-machine.json
 python3 bench/table.py
 ```
 
 If it says that the machine isn't quiet, close what is running. `--wait 3600` waits up to an hour
 for it. `--quiet 0` measures anyway, but don't compare those numbers.
 
-For a small machine that shouldn't compile, build there where you can and copy these to one
-folder: the program, `models/small`, `bench/speed.py` and `data/review.csv`. Then:
+For a small machine that shouldn't compile, build somewhere else and copy the program,
+`bench/speed.py`, `data/review.csv` and `models/small`, each to the same folder as here. Then:
 
 ```sh
-python3 speed.py --binary ./alertfold-classifier --model small --alerts review.csv --out my-machine.json
+python3 bench/speed.py --binary ./alertfold-classifier > my-machine.json
 ```
 
 The program has to be built for the same system: `docker build --platform linux/arm64` (or

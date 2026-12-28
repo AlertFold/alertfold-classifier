@@ -1,4 +1,4 @@
-"""How fast is the service here? speed.py [--runs 5] [--binary FILE] [--model FOLDER] [--out FILE]
+"""How fast is the service here? speed.py [--runs 5] [--binary FILE] [--model NAME] > FILE
 
 Only Python itself is needed. Every run starts the service anew, warms it up, and asks the
 alerts of data/review.csv one after the other, twice. On Linux the runs take turns: free to use
@@ -26,17 +26,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LINUX = sys.platform == "linux"
+MODELS = {folder.parent.name: folder.parent for folder in ROOT.glob("models/*/model.onnx")}
 PORT = 18093
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--binary", default=str(ROOT / "target/release/alertfold-classifier"))
-parser.add_argument("--model", default=str(ROOT / "models/small"))
-parser.add_argument("--alerts", default=str(ROOT / "data/review.csv"))
+parser.add_argument("--model", default="small", choices=MODELS, help="a folder in models/")
 parser.add_argument("--runs", type=int, default=5, help="of each kind")
 parser.add_argument("--wait", type=int, default=120, help="seconds to wait for a quiet machine, before each run")
 parser.add_argument("--quiet", type=float, default=0.9, help="share of the CPU that nobody else may use")
-parser.add_argument("--out")
 options = parser.parse_args()
+model = MODELS[options.model]
 command = options.binary.split()     # may be a loader, its options and the file
 
 
@@ -47,7 +47,7 @@ def run(*args: str) -> str:
 def machine() -> dict:
     if not LINUX:
         return {"cpu": run("sysctl", "-n", "machdep.cpu.brand_string"), "cores": os.cpu_count(), "system": f"macOS {platform.mac_ver()[0]}"}
-    fields = dict(re.findall(r"^\s*([^:\n]+?):\s+(.+)$", run("lscpu"), re.M))
+    fields = {name.strip(): value.strip() for name, _, value in (line.partition(":") for line in run("lscpu").splitlines())}
     board = Path("/proc/device-tree/model")
     system = re.search(r'PRETTY_NAME="(.+)"', Path("/etc/os-release").read_text())[1]
     return {"board": board.read_text().strip("\0") if board.exists() else None, "cpu": fields.get("Model name"),
@@ -108,7 +108,7 @@ def one_by_one(alerts: list[dict]) -> list[tuple[int, float]]:
 
 
 def measure(before: list[str]) -> dict:
-    environment = os.environ | {"CLASSIFIER_MODEL": options.model, "CLASSIFIER_LISTEN": f"127.0.0.1:{PORT}"}
+    environment = os.environ | {"CLASSIFIER_MODEL": str(model), "CLASSIFIER_LISTEN": f"127.0.0.1:{PORT}"}
     start = time.time()
     with tempfile.TemporaryFile() as log:
         service = subprocess.Popen(before + command, env=environment, stdout=log, stderr=subprocess.STDOUT)
@@ -148,7 +148,7 @@ def measure(before: list[str]) -> dict:
             service.wait(10)
 
 
-alerts = [{"title": r["title"], "summary": r["summary"]} for r in csv.DictReader(open(options.alerts, newline=""))]
+alerts = [{"title": r["title"], "summary": r["summary"]} for r in csv.DictReader(open(ROOT / "data/review.csv", newline=""))]
 kinds, limited = {"all_cores": []}, False
 if LINUX and shutil.which("taskset"):
     os.sched_setaffinity(0, {0})     # this script, away from the core of the service
@@ -176,8 +176,6 @@ while any(len(done) < options.runs for done in runs.values()):
 middle = {kind: {name: round(statistics.median(r[name] for r in done), 2) for name in done[0]}
           | {"median_ms_range": [min(r["median_ms"] for r in done), max(r["median_ms"] for r in done)]} for kind, done in runs.items()}
 result = {"machine": machine(), "date": time.strftime("%Y-%m-%d"), "alerts": len(alerts), "runs_of_each": options.runs,
-          "disturbed_runs": disturbed, "memory_limit": limited, "model_sha256": hashlib.sha256((Path(options.model) / "model.onnx").read_bytes()).hexdigest(),
+          "disturbed_runs": disturbed, "memory_limit": limited, "model_sha256": hashlib.sha256((model / "model.onnx").read_bytes()).hexdigest(),
           "result": middle, "runs": runs}
-print(json.dumps(result | {"runs": "..."}, indent=1))
-if options.out:
-    Path(options.out).write_text(json.dumps(result, indent=1) + "\n")
+print(json.dumps(result, indent=1))
