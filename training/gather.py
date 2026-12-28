@@ -320,7 +320,7 @@ def trivy(folder):
         except yaml.YAMLError:
             continue
         # A title like "Ensure that..." is how it should be, and that isn't an alert.
-        if isinstance(about, dict) and not re.search(r"^ensure|\bshould\b|\bmust\b", str(about.get("title")), re.I):
+        if isinstance(about, dict) and not re.search(r"(^ensure)|\b(should|must)\b", str(about.get("title")), re.I):
             yield str(about.get("title") or ""), str(about.get("description") or "")
 
 
