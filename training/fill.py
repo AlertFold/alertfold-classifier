@@ -106,4 +106,4 @@ def unfilled(text: str) -> bool:
 
     Nobody can tell what regsub() and the expressions of Zabbix, {?...}, stand for, so they always count.
     """
-    return bool(re.search(r"\.i?regsub\(|\{\{|\}\}|\{[$#%?]|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")
+    return bool(re.search(r"\.i?regsub\(|\{\{|\}\}|\{[$#%?\d]|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")

@@ -1,9 +1,11 @@
 """uv run python -m unittest discover training"""
 
+import ast
 import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
-from gather import clean, english, parameters, rule_texts, same, value
+from formats import MOST, tools, variations, written
+from gather import clean, english, message, parameters, rule_texts, same, value
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -182,6 +184,27 @@ class Clean(unittest.TestCase):
         for title, wanted in {"PortScan": "attack", "FailedLogin": "attack", "DDoS on edge-1": "attack", "MFADisabled": "sensitive-change"}.items():
             self.assertEqual(kind({"title": title, "summary": "", "source": "crowdsecurity/hub"})[0], wanted, title)
         self.assertEqual(kind({"title": "Certificate expires in 7 days", "summary": "", "source": ""})[0], "deadline")
+
+
+class Formats(unittest.TestCase):
+    def test_every_piece_has_to_be_in_the_code(self):
+        code = "$mail->subject(\"Coolify: Backup successfully done for {$this->database->name}\");"
+        self.assertTrue(written("Coolify: Backup successfully done for {database}", code))
+        self.assertFalse(written("Coolify: Backup finished for {database}", code))
+        self.assertTrue(written("Job ID: {job} Pruning failed: {error}", "Job ID:   {{jobname}}\nDatastore: {{store}}\n\nPruning failed: {{error}}"))
+
+    def test_variations(self):
+        for *_, format in tools():
+            made = variations(format)
+            self.assertEqual(made, variations(format))
+            self.assertEqual(len({tuple(texts) for texts in made}), len(made))
+            self.assertLessEqual(len(made), MOST)
+            self.assertNotRegex(" ".join(made[0]), r"[{}]|  ")
+
+    def test_message_of_python(self):
+        for code, wanted in {"f'User {user.name} has not signed in for {days_since} days.'": "User {{ user.name }} has not signed in for {{ count }} days.",
+                             "f'{len(keys)} keys in ' + 'use'": "{{ count }} keys in use", "f'Open: {\", \".join(ports)}'": "Open: {{ ports }}"}.items():
+            self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
 
 
 if __name__ == "__main__":

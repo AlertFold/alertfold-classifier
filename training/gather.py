@@ -1,10 +1,11 @@
 """Turns the raw sources into alerts, with a title and a summary: data/texts.jsonl
 
 Reads what training/raw.py downloaded. Then it removes what isn't in English, what repeats and
-what has no meaning, and marks as taken at most LIMIT texts of each source. Nothing gets a
-label here.
+what has no meaning, and marks as taken at most LIMIT texts of each source. Last, it adds the
+formats of data/formats.toml. Nothing gets a label here.
 """
 
+import ast
 import csv
 import hashlib
 import io
@@ -17,6 +18,7 @@ import yaml
 
 from common import ROOT
 from fill import fill, unfilled
+from formats import rows as formats
 from raw import SOURCES, is_there, place, sources_version
 
 LIMIT = 800
@@ -266,6 +268,62 @@ def systemd(folder):
             yield re.sub(r"@(\w+)@", r"{\1}", subject[1]), re.sub(r"@(\w+)@", r"{\1}", block.partition("\n\n")[2])
 
 
+def message(node: ast.expr) -> str:
+    """A text in Python, with the values that it puts inside as placeholders."""
+    if isinstance(node, ast.Constant):
+        return str(node.value)
+    if isinstance(node, ast.BinOp):
+        return message(node.left) + message(node.right)
+    if not isinstance(node, ast.JoinedStr):
+        return "{{ value }}"
+    text = ""
+    for part in node.values:
+        if isinstance(part, ast.Constant):
+            # "3" and not "3 days", when the unit is in the text.
+            text = re.sub(r"\{\{ [\w.]+ \}\}$", "{{ count }}", text) if re.match(r" (day|hour|minute|month)s?\b", part.value) else text
+            text += part.value
+        else:
+            called = [n.func for n in ast.walk(part.value) if isinstance(n, ast.Call)]
+            named = [ast.unparse(n) for n in ast.walk(part.value) if isinstance(n, (ast.Attribute, ast.Name)) and n not in called]
+            counts = isinstance(part.value, ast.Call) and ast.unparse(part.value.func) == "len"
+            text += "{{ " + ("count" if counts or not named else re.sub(r"[^\w.].*", "", named[0]) or "value") + " }}"
+    return text
+
+
+def prowler(folder):
+    """What each check says when it fails. Its title is how it should be, and that isn't an alert."""
+    for file in files(folder, ".py"):
+        about = file.with_name(file.stem + ".metadata.json")
+        if not about.exists():
+            continue
+        risk = json.loads(about.read_text()).get("Risk", "")
+        for node in ast.walk(ast.parse(file.read_text())):
+            for body in (getattr(node, "body", None), getattr(node, "orelse", None)):
+                said = {step.targets[0].attr: step.value for step in body if isinstance(step, ast.Assign) and isinstance(step.targets[0], ast.Attribute)} if isinstance(body, list) else {}
+                if "status_extended" in said and isinstance(said.get("status"), ast.Constant) and said["status"].value == "FAIL":
+                    yield message(said["status_extended"]), risk
+
+
+def kics(folder):
+    for file in files(folder, "metadata.json"):
+        if "openAPI" in file.parts:     # how the documentation of an API is written
+            continue
+        about = json.loads(file.read_text())
+        yield about.get("queryName", ""), about.get("descriptionText", "")
+
+
+def trivy(folder):
+    for file in files(folder, ".rego"):
+        lines = [line[2:] for line in file.read_text().split("# METADATA\n", 1)[-1].split("\npackage ")[0].split("\n") if line.startswith("# ")]
+        try:
+            about = yaml.load("\n".join(lines), LOADER)
+        except yaml.YAMLError:
+            continue
+        # A title like "Ensure that..." is how it should be, and that isn't an alert.
+        if isinstance(about, dict) and not re.search(r"^ensure|\bshould\b|\bmust\b", str(about.get("title")), re.I):
+            yield str(about.get("title") or ""), str(about.get("description") or "")
+
+
 def table(name, title, summary):
     def read(folder):
         with (folder / name).open() as opened:
@@ -303,6 +361,7 @@ OTHERS = {
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
+    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy,
 }
 
 
@@ -379,11 +438,13 @@ def main():
         # By the digest: the same ones each time, from anywhere in the source.
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
         counts[source["name"]]["taken"] = min(len(mine), LIMIT)
-    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    made = formats()
+    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made))
     (ROOT / "data/texts.version").write_text(sources_version() + "\n")
     for name, count in counts.items():
         print(f"{name:45} {count['found']:7} found {count['kept']:6} kept {count['taken']:5} taken")
     print(len(rows), "texts,", sum(r["taken"] for r in rows), "taken. Left out:", dict(reasons))
+    print("And", len(made), "texts from", len({r["format"] for r in made}), "formats of data/formats.toml")
 
 
 if __name__ == "__main__":
