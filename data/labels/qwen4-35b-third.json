@@ -1,0 +1,12 @@
+{
+ "gen-e7113d03a3c1": "update",
+ "gen-ba556700468c": "update",
+ "gen-b08b2d1fbccc": "none",
+ "falco-Change namespace privileges via unshare": "vulnerability",
+ "gen-81b94b6abdd4": "degradation",
+ "0c72fc0e79": "task",
+ "gen-45e764ef1973": "degradation",
+ "GitHub/3frb6d8ttxj6": "outage",
+ "gen-a9048cdc444b": "none",
+ "GitHub/clgx3d626whl": "outage"
+}

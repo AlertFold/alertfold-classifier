@@ -1,0 +1,602 @@
+[
+  {
+    "ghsa_id": "GHSA-hrpp-p4fc-wwf8",
+    "summary": "Traefik: ForwardAuth authentication-server connection reuse allows cross-client NTLM/Negotiate impersonation",
+    "package": "github.com/traefik/traefik/v2",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-7c2r-jhm9-43vf",
+    "summary": "Pion DTLS: DTLS handshake signature scheme confusion allows peer impersonation",
+    "package": "github.com/pion/dtls/v3",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-r73q-gwx2-fpxm",
+    "summary": "Hugo theme-defined module replacements bypass mount restrictions and widen the Node.js read sandbox",
+    "package": "github.com/gohugoio/hugo",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-3r7g-mq96-7hhc",
+    "summary": "PyTables: Remote code execution via auto-unpickled HDF5 attributes",
+    "package": "tables",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-3q6c-wfxw-7hj6",
+    "summary": "NukeViet CMS: Reflected XSS in news module search via double URL decoding of the q parameter",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-p7cw-whjw-crcm",
+    "summary": "NukeViet CMS: Stored XSS via internal marker injection in iframe srcdoc sanitization",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-2cvj-x8hg-6wcq",
+    "summary": "NukeViet CMS: Remote Code Execution via image-upload bypass chain (PHP short-tag detection bypass + double-extension filename)",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-cp55-wmv6-wxpp",
+    "summary": "NukeViet CMS: Stored XSS via internal DTD entities in SVG uploads",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-rfq9-vxwf-vmg8",
+    "summary": "TastyIgniter: Unrestricted outbound URL fetch in Media::addFromUrl() is a latent SSRF gadget",
+    "package": "tastyigniter/core",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-46f8-hgf3-9p6m",
+    "summary": "TastyIgniter: Password reset code comparison is not constant-time (timing side-channel)",
+    "package": "tastyigniter/ti-ext-user",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-w5x6-r6v9-m8mg",
+    "summary": "TastyIgniter: Password-reset request endpoint leaks account existence via response-time side channel",
+    "package": "tastyigniter/ti-ext-user",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-whc7-2g23-hfwj",
+    "summary": "TastyIgniter: Mollie payment confirmation does not verify payment-to-order binding or amount, allowing order status forgery",
+    "package": "tastyigniter/ti-ext-payregister",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-mf4q-589h-8gwx",
+    "summary": "PowerShell MCP: WinRM credentials exposed in spawned PowerShell command line",
+    "package": "@imrrd/powershell-mcp",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-f8rf-rcrx-h6r9",
+    "summary": "Jupyter MCP Server: Host-header spoof bypasses the CVE-2026-77359/GHSA-9x8x-crjq-g64h fix",
+    "package": "jupyter-mcp-server",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-7pv3-g7fw-7xhq",
+    "summary": "NukeViet CMS: Unauthenticated Stored XSS in the Contact Module via HTML Sanitizer Bypass",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-662q-v5rm-78gm",
+    "summary": "NukeViet CMS: Unauthenticated Stored XSS in the Contact Module",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-hjxg-4v29-j33c",
+    "summary": "NukeViet CMS: Remote Code Execution via unrestricted custom field validation callback in the `users` module",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-ccf2-6mf6-j78j",
+    "summary": "NukeViet: Login Lockout Bypass via Untrusted Forwarded-IP Headers",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-8xch-674f-grqr",
+    "summary": "NukeViet: Pre-authentication SSRF via incomplete X-Forwarded-Host fix",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-j79f-jrwm-2f2h",
+    "summary": "NukeViet CMS: Authenticated path traversal to arbitrary file write via S/MIME certificate CN in SMTP settings",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-qwwm-vrm9-4mw8",
+    "summary": "mcp-ssh-manager: Remote code execution (RCE) via command injection in the backup subsystem",
+    "package": "mcp-ssh-manager",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-pvh8-4vwp-j58p",
+    "summary": "isomorphic-git: Arbitrary File Write via Symlink",
+    "package": "isomorphic-git",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-9xfw-vx6g-wpmm",
+    "summary": "NukeViet CMS: PHP Object Injection to RCE in extension store via unverified HTTP response",
+    "package": "nukeviet/nukeviet",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-4jx9-2fwj-pg4j",
+    "summary": "mcp-ssh-manager: Command injection in database helpers (ssh_db_list / ssh_db_dump / ssh_db_import)",
+    "package": "mcp-ssh-manager",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-6fxm-h49m-4fg3",
+    "summary": "isomorphic-git: NTFS .git::$INDEX_ALLOCATION alias bypass writes into the active gitdir",
+    "package": "isomorphic-git",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-p83c-4wj9-p6w9",
+    "summary": "http4s: Ember Server Accepts Duplicate Content-Length Headers",
+    "package": "org.http4s:http4s-ember-core_2.12",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-fx9j-5664-pqx4",
+    "summary": "Duplicate Advisory: SQL injection in mysql2 under the server's NO_BACKSLASH_ESCAPES SQL mode",
+    "package": "mysql2",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-32c9-gh73-v4mq",
+    "summary": "Duplicate Advisory: Prototype-polluted unsubscribe causes an uncaught exception in fetch signal cleanup",
+    "package": "axios",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-2rgg-r783-mrx4",
+    "summary": "http4s: FollowRedirect exposes sensitive headers on same-authority HTTPS-to-HTTP redirects",
+    "package": "org.http4s:http4s-client_2.12",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-7qh7-rghh-698h",
+    "summary": "http4s: Set-Cookie rendering does not escape attribute delimiters",
+    "package": "org.http4s:http4s-core_2.12",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-3j86-pj9g-jchr",
+    "summary": "http4s WebSocket decoder accepts negative length, causing infinite decode loop",
+    "package": "org.http4s:http4s-core_2.12",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-vx8c-f5hh-c8pf",
+    "summary": "Tinyauth: Nginx authentication bypass via spoofed X-Original-URL header",
+    "package": "github.com/tinyauthapp/tinyauth",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-cv5q-7543-48q4",
+    "summary": "node-opcua-client is vulnerable to prototype pollution via fieldsToJson()",
+    "package": "node-opcua-client",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-5jqp-rc23-6528",
+    "summary": "Apache Struts: Cross-site scripting via doubleselect tag script context",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-c4ww-8wjx-7f4w",
+    "summary": "Apache Struts: HTTP method restriction on action's default method not enforced",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-3xhv-rg28-9w64",
+    "summary": "Apache Struts: Cross-site scripting via Javatemplates Plugin tag attributes",
+    "package": "org.apache.struts:struts2-javatemplates-plugin",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-mxcr-j5q5-7m98",
+    "summary": "Apache Struts: Path-based access control bypass via action path mapping",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-33cv-52c3-g6g9",
+    "summary": "Apache Struts: CSRF token bypass in Execute and Wait Interceptor",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-mq7h-p8jq-h3pp",
+    "summary": "Apache Struts: Denial of service via decimal request parameter conversion",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-2www-j5fx-7287",
+    "summary": "Apache Struts: Remote Code Execution via Bean Validation Plugin error messages",
+    "package": "org.apache.struts:struts2-bean-validation-plugin",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-6c5p-fc94-w7q4",
+    "summary": "Apache Struts: Denial of service via BigDecimal request parameter rendering and localized messages",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-pjj3-3jg9-6632",
+    "summary": "Apache Struts: HTTP method restriction on an action class is not enforced",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-482h-9v2m-w23f",
+    "summary": "Apache Struts: Fetch Metadata Interceptor allows bypass of resource isolation policy",
+    "package": "org.apache.struts:struts2-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-9fgc-pq3h-6vf8",
+    "summary": "Gokapi file request MaxSize limit bypass via apiChunkUploadRequestComplete",
+    "package": "github.com/forceu/gokapi",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-fvj4-9rvp-wvfc",
+    "summary": "Duplicate Advisory: svglib allows unbounded recursive fragment expansion through internal <image> references",
+    "package": "svglib",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-fmhg-jj2c-g77v",
+    "summary": "Duplicate Advisory: SIGFPE in ImageMath division and modulo on a mode-I image",
+    "package": "pillow",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-rxxp-22w8-2353",
+    "summary": "Drupal Core allows Exploiting Incorrectly Configured Access Control Security Levels",
+    "package": "drupal/core",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-qqvx-wc6h-6prm",
+    "summary": "Drupal core allows site takeover via the installer in unusual or incomplete install states",
+    "package": "drupal/core",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-rj59-9f77-mvg5",
+    "summary": "TastyIgniter permits Path Traversal in Media Upload",
+    "package": "tastyigniter/tastyigniter",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-7wwv-x6mc-pxqx",
+    "summary": "TastyIgniter allows Remote Code Execution (RCE) via Unrestricted file upload in Media Manager",
+    "package": "tastyigniter/tastyigniter",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-743w-g9pf-8p94",
+    "summary": "TastyIgniter mail template editor allows remote code execution via server-side template injection",
+    "package": "tastyigniter/tastyigniter",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-mqg7-fw3f-mhp7",
+    "summary": "TastyIgniter allows stored XSS via file upload",
+    "package": "tastyigniter/tastyigniter",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-r36q-8586-9vhq",
+    "summary": "Duplicate Advisory: cron-parser: Unbounded cron field expansion causes heap exhaustion (DoS) in `CronExpressionParser.parse()`",
+    "package": "cron-parser",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-vw2v-g4x7-xcqg",
+    "summary": "fulgur allows Unbounded string-set value accumulation causes memory/CPU exhaustion (denial of service)",
+    "package": "fulgur",
+    "ecosystem": "rust"
+  },
+  {
+    "ghsa_id": "GHSA-7fgc-3h6c-698r",
+    "summary": "livewire-powergrid: SQL injection via sortDirection in naturalSort queries",
+    "package": "power-components/livewire-powergrid",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-h746-qpxh-ph7g",
+    "summary": "laradocs  Command injection via unescaped Node.js binary path in KaTeX SSR",
+    "package": "petebishwhip/laradocs",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-crj3-q72p-ggqm",
+    "summary": "@waline/client vulnerable to stored XSS through unsanitized comment edit previews",
+    "package": "@waline/client",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-859w-52fx-hcm6",
+    "summary": "soapbar: verify_envelope_bsp accepts an unauthenticated embedded certificate (signature forgery / authentication bypass)",
+    "package": "soapbar",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-hq9r-72jq-2pxp",
+    "summary": "TwigView FileLoader may allow arbitrary file reads through user-controlled template paths",
+    "package": "cakephp/twig-view",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-8cg3-r6g9-fpg2",
+    "summary": "GitHub CLI gh codespace jupyter may allow code execution via unvalidated URLs from malicious Codespaces",
+    "package": "github.com/cli/cli/v2",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-4vv7-w5fq-6r65",
+    "summary": "browser-use: SecurityWatchdog allowed-domains bypass through raw URL prefix matching",
+    "package": "browser-use",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-jp3c-6v3g-mpxv",
+    "summary": "github.com/insomniacslk/dhcp permits denial of service through a malformed IPv4 payload length",
+    "package": "github.com/insomniacslk/dhcp",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-3wh4-j44w-pg92",
+    "summary": "etcd: CRL enforcement bypass on gRPC listener when `--listen-client-http-urls` is configured",
+    "package": "go.etcd.io/etcd/v3",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-c4hm-4h84-2cf3",
+    "summary": "ruflo MCP bridge allows unauthenticated remote code execution in default Docker Compose deployments",
+    "package": "ruflo",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-g9x9-q7qj-6mv5",
+    "summary": "AVideo API FFmpeg process permits OS command injection via notifyCode/callback",
+    "package": "wwbn/avideo",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-48qj-5wxh-m8hc",
+    "summary": "Cakephp twig-view unserialize Twig filter allows arbitrary object deserialization",
+    "package": "cakephp/twig-view",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-j44m-77cc-p3cc",
+    "summary": "AVideo API vulnerable to OS command injection through an unescaped FFmpeg process keyword",
+    "package": "wwbn/avideo",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-9x82-4j54-863h",
+    "summary": "isomorphic-git allows unbounded memory allocation from attacker-controlled delta target size (DoS)",
+    "package": "isomorphic-git",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-2v9w-34q6-wpqx",
+    "summary": "jline3 leads to ReDoS in Built-in Less Viewer Search",
+    "package": "org.jline:jline-builtins",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-vp2j-gqfm-r3cf",
+    "summary": "secp256k1-native has a compiler-induced timing side channel in scalar multiplication",
+    "package": "secp256k1-native",
+    "ecosystem": "rubygems"
+  },
+  {
+    "ghsa_id": "GHSA-f9h7-4mmq-vgcq",
+    "summary": "Klever Go counts bitmap padding bits toward BLS quorum, allowing blocks with insufficient signatures",
+    "package": "github.com/klever-io/klever-go",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-6jcc-5g8w-32mx",
+    "summary": "i18next deepExtend recurses into inherited built-ins, allowing corruption of shared built-in objects (DoS)",
+    "package": "i18next",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-2r3w-c2vx-fv5g",
+    "summary": "Xen Orchestra: Empty-object login token",
+    "package": "xo-server",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-mqwm-5m85-gmcv",
+    "summary": "Gradle resolves dependencies from the next repository when a repository does not answer",
+    "package": "org.gradle:gradle-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-w78c-w6vf-rw82",
+    "summary": "Gradle resolves dependencies from the next repository when a repository host is unknown",
+    "package": "org.gradle:gradle-core",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-4cx6-qfwr-9vfq",
+    "summary": "Gradio run-history endpoints can use the operator's Hugging Face token through a forged Host header",
+    "package": "gradio",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-xvh5-9754-xg8j",
+    "summary": "Duplicate Advisory: probe-image-size AVIF stream parser buffers an attacker-declared ftyp box without limit",
+    "package": "probe-image-size",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-9333-r9c6-36p6",
+    "summary": "Duplicate Advisory: probe-image-size WebP stream parser buffers an attacker-declared EXIF chunk without limit",
+    "package": "probe-image-size",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-mgwr-4754-f2x8",
+    "summary": "Duplicate Advisory: probe-image-size EXIF sub-IFD fan-out blocks the event loop (9.6 KB JPEG, 23 s)",
+    "package": "probe-image-size",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-25qc-m4pw-2w8r",
+    "summary": "Budibase: Unauthenticated global-admin & database creation via tenant-confusion bypass of the one-time init guard (`POST /api/global/users/init`)",
+    "package": "@budibase/server",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-r2q3-7m4h-63qg",
+    "summary": "Budibase: Cross-privilege Stored XSS in the Budibase Builder via broken HTML-escaping in `jsonFormatter.format()` rendered through `{@html}` in the CSP-less Builder origin",
+    "package": "@budibase/server",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-53pm-wgxf-c6qf",
+    "summary": "wcmatch: Polynomial-time ReDoS when matching untrusted names against multi-star patterns (default flags)",
+    "package": "wcmatch",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-q87h-c5m7-659j",
+    "summary": "Inscriptis: Quadratic memory growth from sibling <table> elements in get_text()",
+    "package": "inscriptis",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-555j-qj3j-c8jv",
+    "summary": "svglib: Exponential resource consumption via nested <use> references in svg2rlg",
+    "package": "svglib",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-h57j-5f5m-789v",
+    "summary": "contao/core-bundle: Cross-site scripting in the frontend search results",
+    "package": "contao/core-bundle",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-r9qp-pqx5-8369",
+    "summary": "contao/core-bundle: Non-admin users can self-grant permissions that implicitly make them administrators",
+    "package": "contao/core-bundle",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-23w9-4pg3-xwm3",
+    "summary": "contao/core-bundle: Improper access control in the CSV import wizard",
+    "package": "contao/core-bundle",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-3r9g-pfhv-3228",
+    "summary": "contao/newsletter-bundle: Contao newsletter custom actions bypass channel-scoped authorization",
+    "package": "contao/newsletter-bundle",
+    "ecosystem": "composer"
+  },
+  {
+    "ghsa_id": "GHSA-72jh-722p-rqr3",
+    "summary": "memtomem-stm: Concurrent LTM recovery can duplicate reconnects or reuse a cancelled transport session",
+    "package": "memtomem-stm",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-43hx-xm7w-3mhj",
+    "summary": "memtomem-stm: Surfaced memory data can escape the Markdown compatibility boundary",
+    "package": "memtomem-stm",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-jrjx-9jjw-747m",
+    "summary": "AIT-GUI route chain allows unauthenticated Python execution in server process",
+    "package": "ait-gui",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-qh76-45cr-8xrc",
+    "summary": "sevenz-rust2: decompress builds each output path as dest.join(entry.name()) with no traversal guard, allowing a crafted .7z to write files outside the destination (Zip-Slip)",
+    "package": "sevenz-rust2",
+    "ecosystem": "rust"
+  },
+  {
+    "ghsa_id": "GHSA-xxqp-5qx8-gj5q",
+    "summary": "Aedes has Uncaught Exception and Uncontrolled Resource Consumption",
+    "package": "aedes",
+    "ecosystem": "npm"
+  },
+  {
+    "ghsa_id": "GHSA-p3j5-5hrq-p75h",
+    "summary": "nats-server Leaf node connections bypass Nats-Trace-Dest permission check",
+    "package": "github.com/nats-io/nats-server/v2",
+    "ecosystem": "go"
+  },
+  {
+    "ghsa_id": "GHSA-9rv8-9hvg-92mq",
+    "summary": "chcon: recursive relabel not anchored to traversal dirfd (TOCTOU)",
+    "package": "uu_chcon",
+    "ecosystem": "rust"
+  },
+  {
+    "ghsa_id": "GHSA-xhrc-7f76-vh96",
+    "summary": " uu_env incorrectly rejects backslashes within single-quoted strings accepted by GNU env",
+    "package": "uu_env",
+    "ecosystem": "rust"
+  },
+  {
+    "ghsa_id": "GHSA-fjjq-8hw5-cf9f",
+    "summary": "split: TOCTOU output-open allows truncating a swapped file",
+    "package": "uu_split",
+    "ecosystem": "rust"
+  },
+  {
+    "ghsa_id": "GHSA-6499-jgj4-2wpf",
+    "summary": "CKAN: Session Fixation in Registration View",
+    "package": "ckan",
+    "ecosystem": "pip"
+  },
+  {
+    "ghsa_id": "GHSA-cg26-4c6j-2x8h",
+    "summary": "netty-incubator-codec-ohttp: OHTTP codecs retain consumed outer cumulation buffers after completed exchanges",
+    "package": "io.netty.incubator:netty-incubator-codec-ohttp",
+    "ecosystem": "maven"
+  },
+  {
+    "ghsa_id": "GHSA-x72p-hmqp-46hw",
+    "summary": "Git LFS may execute arbitrary commands via crafted Git LFS configurations",
+    "package": "github.com/git-lfs/git-lfs",
+    "ecosystem": "go"
+  }
+]

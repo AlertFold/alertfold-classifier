@@ -1,0 +1,320 @@
+{"id": "grafana/grafana@v13.4.1", "repo": "grafana/grafana", "tag": "v13.4.1", "name": "13.4.1", "date": "2026-12-22T14:37:00Z"}
+{"id": "grafana/grafana@v13.3.4", "repo": "grafana/grafana", "tag": "v13.3.4", "name": "13.3.4", "date": "2026-12-22T14:37:02Z"}
+{"id": "grafana/grafana@v13.2.9", "repo": "grafana/grafana", "tag": "v13.2.9", "name": "13.2.9", "date": "2026-12-22T14:36:49Z"}
+{"id": "grafana/grafana@v13.1.13", "repo": "grafana/grafana", "tag": "v13.1.13", "name": "13.1.13", "date": "2026-12-22T18:05:42Z"}
+{"id": "grafana/grafana@v13.0.16", "repo": "grafana/grafana", "tag": "v13.0.16", "name": "13.0.16", "date": "2026-12-22T14:33:15Z"}
+{"id": "grafana/grafana@v12.4.18", "repo": "grafana/grafana", "tag": "v12.4.18", "name": "12.4.18", "date": "2026-12-22T14:28:19Z"}
+{"id": "grafana/grafana@v13.4.0", "repo": "grafana/grafana", "tag": "v13.4.0", "name": "13.4.0", "date": "2026-12-08T15:30:18Z"}
+{"id": "grafana/grafana@v13.3.3", "repo": "grafana/grafana", "tag": "v13.3.3", "name": "13.3.3", "date": "2026-12-08T15:26:47Z"}
+{"id": "prometheus/prometheus@v3.17.0", "repo": "prometheus/prometheus", "tag": "v3.17.0", "name": "3.17.0 / 2026-12-10", "date": "2026-12-11T09:08:54Z"}
+{"id": "prometheus/prometheus@v3.13.7", "repo": "prometheus/prometheus", "tag": "v3.13.7", "name": "3.13.7 / 2026-12-09", "date": "2026-12-09T17:47:15Z"}
+{"id": "prometheus/prometheus@v3.17.0-rc.1", "repo": "prometheus/prometheus", "tag": "v3.17.0-rc.1", "name": "3.17.0-rc.1 / 2026-12-08", "date": "2026-12-08T16:29:04Z"}
+{"id": "prometheus/prometheus@v3.13.6", "repo": "prometheus/prometheus", "tag": "v3.13.6", "name": "3.13.6 / 2026-12-02", "date": "2026-12-03T09:50:22Z"}
+{"id": "prometheus/prometheus@v3.17.0-rc.0", "repo": "prometheus/prometheus", "tag": "v3.17.0-rc.0", "name": "3.17.0-rc.0 / 2026-11-30", "date": "2026-12-01T14:55:51Z"}
+{"id": "prometheus/prometheus@v3.16.0", "repo": "prometheus/prometheus", "tag": "v3.16.0", "name": "3.16.0 / 2026-11-04", "date": "2026-11-05T16:06:52Z"}
+{"id": "prometheus/prometheus@v3.16.0-rc.4", "repo": "prometheus/prometheus", "tag": "v3.16.0-rc.4", "name": "3.16.0-rc.4 / 2026-11-03", "date": "2026-11-03T19:23:03Z"}
+{"id": "prometheus/prometheus@v3.16.0-rc.2", "repo": "prometheus/prometheus", "tag": "v3.16.0-rc.2", "name": "3.16.0-rc.2 / 2026-10-27", "date": "2026-10-28T16:47:18Z"}
+{"id": "traefik/traefik@v3.8.3", "repo": "traefik/traefik", "tag": "v3.8.3", "name": "v3.8.3", "date": "2026-12-17T14:20:20Z"}
+{"id": "traefik/traefik@v3.7.23", "repo": "traefik/traefik", "tag": "v3.7.23", "name": "v3.7.23", "date": "2026-12-17T14:14:11Z"}
+{"id": "traefik/traefik@v2.11.67", "repo": "traefik/traefik", "tag": "v2.11.67", "name": "v2.11.67", "date": "2026-12-17T14:14:58Z"}
+{"id": "traefik/traefik@v3.8.2", "repo": "traefik/traefik", "tag": "v3.8.2", "name": "v3.8.2", "date": "2026-12-10T17:54:55Z"}
+{"id": "traefik/traefik@v3.7.22", "repo": "traefik/traefik", "tag": "v3.7.22", "name": "v3.7.22", "date": "2026-12-10T17:51:16Z"}
+{"id": "traefik/traefik@v2.11.66", "repo": "traefik/traefik", "tag": "v2.11.66", "name": "v2.11.66", "date": "2026-12-10T17:49:12Z"}
+{"id": "traefik/traefik@v3.8.1", "repo": "traefik/traefik", "tag": "v3.8.1", "name": "v3.8.1", "date": "2026-12-07T07:47:04Z"}
+{"id": "traefik/traefik@v3.7.21", "repo": "traefik/traefik", "tag": "v3.7.21", "name": "v3.7.21", "date": "2026-12-07T07:46:28Z"}
+{"id": "nextcloud/server@v35.0.4", "repo": "nextcloud/server", "tag": "v35.0.4", "name": "v35.0.4", "date": "2026-12-10T14:07:22Z"}
+{"id": "nextcloud/server@v34.0.7", "repo": "nextcloud/server", "tag": "v34.0.7", "name": "v34.0.7", "date": "2026-12-10T13:59:33Z"}
+{"id": "nextcloud/server@v33.0.12", "repo": "nextcloud/server", "tag": "v33.0.12", "name": "v33.0.12", "date": "2026-12-10T13:39:57Z"}
+{"id": "nextcloud/server@v35.0.4rc3", "repo": "nextcloud/server", "tag": "v35.0.4rc3", "name": "v35.0.4rc3", "date": "2026-12-08T15:58:06Z"}
+{"id": "nextcloud/server@v35.0.4rc2", "repo": "nextcloud/server", "tag": "v35.0.4rc2", "name": "v35.0.4rc2", "date": "2026-12-07T18:07:31Z"}
+{"id": "nextcloud/server@v34.0.7rc2", "repo": "nextcloud/server", "tag": "v34.0.7rc2", "name": "v34.0.7rc2", "date": "2026-12-07T17:47:07Z"}
+{"id": "nextcloud/server@v33.0.12rc2", "repo": "nextcloud/server", "tag": "v33.0.12rc2", "name": "v33.0.12rc2", "date": "2026-12-07T17:35:59Z"}
+{"id": "nextcloud/server@v35.0.4rc1", "repo": "nextcloud/server", "tag": "v35.0.4rc1", "name": "v35.0.4rc1", "date": "2026-12-03T18:11:00Z"}
+{"id": "go-gitea/gitea@v28.5.0", "repo": "go-gitea/gitea", "tag": "v28.5.0", "name": "v28.5.0", "date": "2026-12-17T22:56:55Z"}
+{"id": "go-gitea/gitea@v28.4.0", "repo": "go-gitea/gitea", "tag": "v28.4.0", "name": "v28.4.0", "date": "2026-11-15T19:39:47Z"}
+{"id": "go-gitea/gitea@v28.3.0", "repo": "go-gitea/gitea", "tag": "v28.3.0", "name": "v28.3.0", "date": "2026-11-01T09:55:07Z"}
+{"id": "go-gitea/gitea@v28.2.0", "repo": "go-gitea/gitea", "tag": "v28.2.0", "name": "v28.2.0", "date": "2026-10-18T18:25:03Z"}
+{"id": "go-gitea/gitea@v28.1.0", "repo": "go-gitea/gitea", "tag": "v28.1.0", "name": "v28.1.0", "date": "2026-10-06T20:14:45Z"}
+{"id": "go-gitea/gitea@v28.0.0", "repo": "go-gitea/gitea", "tag": "v28.0.0", "name": "v28.0.0", "date": "2026-09-29T23:25:53Z"}
+{"id": "go-gitea/gitea@v1.27.3", "repo": "go-gitea/gitea", "tag": "v1.27.3", "name": "v1.27.3", "date": "2026-08-29T17:42:17Z"}
+{"id": "go-gitea/gitea@v1.27.2", "repo": "go-gitea/gitea", "tag": "v1.27.2", "name": "v1.27.2", "date": "2026-08-13T19:26:43Z"}
+{"id": "immich-app/immich@v4.0.1", "repo": "immich-app/immich", "tag": "v4.0.1", "name": "v4.0.1", "date": "2026-12-21T18:21:58Z"}
+{"id": "immich-app/immich@v4.0.0", "repo": "immich-app/immich", "tag": "v4.0.0", "name": "v4.0.0", "date": "2026-12-18T14:12:14Z"}
+{"id": "immich-app/immich@v4.0.0-rc.3", "repo": "immich-app/immich", "tag": "v4.0.0-rc.3", "name": "v4.0.0-rc.3", "date": "2026-12-16T19:43:04Z"}
+{"id": "immich-app/immich@v3.4.3", "repo": "immich-app/immich", "tag": "v3.4.3", "name": "v3.4.3", "date": "2026-12-16T17:30:38Z"}
+{"id": "immich-app/immich@v4.0.0-rc.2", "repo": "immich-app/immich", "tag": "v4.0.0-rc.2", "name": "v4.0.0-rc.2", "date": "2026-12-15T05:41:21Z"}
+{"id": "immich-app/immich@v4.0.0-rc.1", "repo": "immich-app/immich", "tag": "v4.0.0-rc.1", "name": "v4.0.0-rc.1", "date": "2026-12-07T19:00:42Z"}
+{"id": "immich-app/immich@v4.0.0-rc.0", "repo": "immich-app/immich", "tag": "v4.0.0-rc.0", "name": "v4.0.0-rc.0", "date": "2026-12-04T20:10:26Z"}
+{"id": "immich-app/immich@v3.4.2", "repo": "immich-app/immich", "tag": "v3.4.2", "name": "v3.4.2", "date": "2026-11-18T20:14:51Z"}
+{"id": "home-assistant/core@2026.12.3", "repo": "home-assistant/core", "tag": "2026.12.3", "name": "2026.12.3", "date": "2026-12-19T21:13:25Z"}
+{"id": "home-assistant/core@2026.12.2", "repo": "home-assistant/core", "tag": "2026.12.2", "name": "2026.12.2", "date": "2026-12-10T20:30:43Z"}
+{"id": "home-assistant/core@2026.12.1", "repo": "home-assistant/core", "tag": "2026.12.1", "name": "2026.12.1", "date": "2026-12-07T18:38:25Z"}
+{"id": "home-assistant/core@2026.12.0", "repo": "home-assistant/core", "tag": "2026.12.0", "name": "2026.12.0", "date": "2026-12-02T18:57:16Z"}
+{"id": "home-assistant/core@2026.12.0b7", "repo": "home-assistant/core", "tag": "2026.12.0b7", "name": "2026.12.0b7", "date": "2026-12-02T16:16:15Z"}
+{"id": "home-assistant/core@2026.12.0b6", "repo": "home-assistant/core", "tag": "2026.12.0b6", "name": "2026.12.0b6", "date": "2026-12-02T11:49:44Z"}
+{"id": "home-assistant/core@2026.12.0b5", "repo": "home-assistant/core", "tag": "2026.12.0b5", "name": "2026.12.0b5", "date": "2026-12-02T00:35:39Z"}
+{"id": "home-assistant/core@2026.12.0b4", "repo": "home-assistant/core", "tag": "2026.12.0b4", "name": "2026.12.0b4", "date": "2026-12-01T23:54:35Z"}
+{"id": "louislam/uptime-kuma@3.0.0-beta.4", "repo": "louislam/uptime-kuma", "tag": "3.0.0-beta.4", "name": "3.0.0-beta.4", "date": "2026-12-01T06:59:38Z"}
+{"id": "louislam/uptime-kuma@2.5.13", "repo": "louislam/uptime-kuma", "tag": "2.5.13", "name": "2.5.13", "date": "2026-12-01T06:39:09Z"}
+{"id": "louislam/uptime-kuma@3.0.0-beta.3", "repo": "louislam/uptime-kuma", "tag": "3.0.0-beta.3", "name": "3.0.0-beta.3", "date": "2026-11-26T10:04:58Z"}
+{"id": "louislam/uptime-kuma@3.0.0-beta.2", "repo": "louislam/uptime-kuma", "tag": "3.0.0-beta.2", "name": "3.0.0-beta.2", "date": "2026-11-22T07:50:57Z"}
+{"id": "louislam/uptime-kuma@3.0.0-beta.1", "repo": "louislam/uptime-kuma", "tag": "3.0.0-beta.1", "name": "3.0.0-beta.1", "date": "2026-11-17T16:15:28Z"}
+{"id": "louislam/uptime-kuma@2.5.12", "repo": "louislam/uptime-kuma", "tag": "2.5.12", "name": "2.5.12", "date": "2026-11-17T15:26:08Z"}
+{"id": "louislam/uptime-kuma@2.5.11", "repo": "louislam/uptime-kuma", "tag": "2.5.11", "name": "2.5.11", "date": "2026-11-12T09:20:06Z"}
+{"id": "louislam/uptime-kuma@2.5.10", "repo": "louislam/uptime-kuma", "tag": "2.5.10", "name": "2.5.10", "date": "2026-11-12T03:53:19Z"}
+{"id": "dani-garcia/vaultwarden@1.38.0", "repo": "dani-garcia/vaultwarden", "tag": "1.38.0", "name": "1.38.0", "date": "2026-12-20T21:12:48Z"}
+{"id": "dani-garcia/vaultwarden@1.37.5", "repo": "dani-garcia/vaultwarden", "tag": "1.37.5", "name": "1.37.5", "date": "2026-11-01T22:16:50Z"}
+{"id": "dani-garcia/vaultwarden@1.37.4", "repo": "dani-garcia/vaultwarden", "tag": "1.37.4", "name": "1.37.4", "date": "2026-10-05T23:40:54Z"}
+{"id": "dani-garcia/vaultwarden@1.37.3", "repo": "dani-garcia/vaultwarden", "tag": "1.37.3", "name": "1.37.3", "date": "2026-09-13T15:03:37Z"}
+{"id": "dani-garcia/vaultwarden@1.37.2", "repo": "dani-garcia/vaultwarden", "tag": "1.37.2", "name": "1.37.2", "date": "2026-08-22T12:29:13Z"}
+{"id": "dani-garcia/vaultwarden@1.37.1", "repo": "dani-garcia/vaultwarden", "tag": "1.37.1", "name": "1.37.1", "date": "2026-07-29T13:40:10Z"}
+{"id": "dani-garcia/vaultwarden@1.37.0", "repo": "dani-garcia/vaultwarden", "tag": "1.37.0", "name": "1.37.0", "date": "2026-07-24T17:04:39Z"}
+{"id": "dani-garcia/vaultwarden@1.36.0", "repo": "dani-garcia/vaultwarden", "tag": "1.36.0", "name": "1.36.0", "date": "2026-05-03T12:54:52Z"}
+{"id": "jellyfin/jellyfin@v12.4", "repo": "jellyfin/jellyfin", "tag": "v12.4", "name": "12.4", "date": "2026-10-26T21:30:17Z"}
+{"id": "jellyfin/jellyfin@v12.3", "repo": "jellyfin/jellyfin", "tag": "v12.3", "name": "12.3", "date": "2026-10-23T00:30:06Z"}
+{"id": "jellyfin/jellyfin@v12.2", "repo": "jellyfin/jellyfin", "tag": "v12.2", "name": "12.2", "date": "2026-10-05T23:07:59Z"}
+{"id": "jellyfin/jellyfin@v12.1", "repo": "jellyfin/jellyfin", "tag": "v12.1", "name": "12.1", "date": "2026-09-15T01:23:53Z"}
+{"id": "jellyfin/jellyfin@v12.0", "repo": "jellyfin/jellyfin", "tag": "v12.0", "name": "12.0", "date": "2026-09-08T01:38:39Z"}
+{"id": "jellyfin/jellyfin@v12.0-rc7", "repo": "jellyfin/jellyfin", "tag": "v12.0-rc7", "name": "12.0 RC7", "date": "2026-08-31T23:18:53Z"}
+{"id": "jellyfin/jellyfin@v12.0-rc6", "repo": "jellyfin/jellyfin", "tag": "v12.0-rc6", "name": "12.0 RC6", "date": "2026-08-26T01:08:03Z"}
+{"id": "jellyfin/jellyfin@v12.0-rc5", "repo": "jellyfin/jellyfin", "tag": "v12.0-rc5", "name": "12.0 RC5", "date": "2026-08-11T00:33:56Z"}
+{"id": "authelia/authelia@v4.39.28", "repo": "authelia/authelia", "tag": "v4.39.28", "name": "v4.39.28", "date": "2026-09-17T12:13:30Z"}
+{"id": "authelia/authelia@v4.39.27", "repo": "authelia/authelia", "tag": "v4.39.27", "name": "v4.39.27", "date": "2026-09-15T09:49:03Z"}
+{"id": "authelia/authelia@v4.39.26", "repo": "authelia/authelia", "tag": "v4.39.26", "name": "v4.39.26", "date": "2026-09-12T14:00:10Z"}
+{"id": "authelia/authelia@v4.39.25", "repo": "authelia/authelia", "tag": "v4.39.25", "name": "v4.39.25", "date": "2026-09-10T12:44:03Z"}
+{"id": "authelia/authelia@v4.39.24", "repo": "authelia/authelia", "tag": "v4.39.24", "name": "v4.39.24", "date": "2026-09-09T11:52:31Z"}
+{"id": "authelia/authelia@v4.39.23", "repo": "authelia/authelia", "tag": "v4.39.23", "name": "v4.39.23", "date": "2026-09-08T11:22:50Z"}
+{"id": "authelia/authelia@v4.39.22", "repo": "authelia/authelia", "tag": "v4.39.22", "name": "v4.39.22", "date": "2026-09-03T08:28:58Z"}
+{"id": "authelia/authelia@v4.39.21", "repo": "authelia/authelia", "tag": "v4.39.21", "name": "v4.39.21", "date": "2026-09-03T01:54:43Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.6.3", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.6.3", "name": "Paperless-ngx v3.6.3", "date": "2026-12-21T19:31:36Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.6.2", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.6.2", "name": "Paperless-ngx v3.6.2", "date": "2026-12-17T06:55:42Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.6.1", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.6.1", "name": "Paperless-ngx v3.6.1", "date": "2026-12-15T01:07:18Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.6.0", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.6.0", "name": "Paperless-ngx v3.6.0", "date": "2026-12-11T02:26:09Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.5.1", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.5.1", "name": "Paperless-ngx v3.5.1", "date": "2026-11-18T05:22:01Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.5.0", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.5.0", "name": "Paperless-ngx v3.5.0", "date": "2026-11-17T03:36:20Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.4.2", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.4.2", "name": "Paperless-ngx v3.4.2", "date": "2026-11-03T21:57:15Z"}
+{"id": "paperless-ngx/paperless-ngx@v3.4.1", "repo": "paperless-ngx/paperless-ngx", "tag": "v3.4.1", "name": "Paperless-ngx v3.4.1", "date": "2026-10-31T05:39:11Z"}
+{"id": "pi-hole/pi-hole@v6.7", "repo": "pi-hole/pi-hole", "tag": "v6.7", "name": "v6.7", "date": "2026-12-20T15:51:07Z"}
+{"id": "pi-hole/pi-hole@v6.6", "repo": "pi-hole/pi-hole", "tag": "v6.6", "name": "v6.6", "date": "2026-11-11T19:20:58Z"}
+{"id": "pi-hole/pi-hole@v6.5", "repo": "pi-hole/pi-hole", "tag": "v6.5", "name": "v6.5", "date": "2026-10-17T11:28:24Z"}
+{"id": "pi-hole/pi-hole@v6.4.3", "repo": "pi-hole/pi-hole", "tag": "v6.4.3", "name": "v6.4.3", "date": "2026-07-06T20:42:05Z"}
+{"id": "pi-hole/pi-hole@v6.4.2", "repo": "pi-hole/pi-hole", "tag": "v6.4.2", "name": "v6.4.2", "date": "2026-04-24T21:56:33Z"}
+{"id": "pi-hole/pi-hole@v6.4.1", "repo": "pi-hole/pi-hole", "tag": "v6.4.1", "name": "v6.4.1", "date": "2026-04-03T16:54:32Z"}
+{"id": "pi-hole/pi-hole@v6.4", "repo": "pi-hole/pi-hole", "tag": "v6.4", "name": "v6.4", "date": "2026-02-17T20:27:27Z"}
+{"id": "pi-hole/pi-hole@v6.3", "repo": "pi-hole/pi-hole", "tag": "v6.3", "name": "v6.3", "date": "2025-11-27T18:12:22Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.1.0-b.3", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.1.0-b.3", "name": "AdGuard Home v1.1.0-b.3", "date": "2026-12-21T16:57:09Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.0.3", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.0.3", "name": "AdGuard Home v1.0.3", "date": "2026-12-21T14:03:28Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.1.0-b.2", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.1.0-b.2", "name": "AdGuard Home v1.1.0-b.2", "date": "2026-12-07T17:44:34Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.0.2", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.0.2", "name": "AdGuard Home v1.0.2", "date": "2026-12-07T16:07:49Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.0.1", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.0.1", "name": "AdGuard Home v1.0.1", "date": "2026-12-02T13:36:23Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.1.0-b.1", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.1.0-b.1", "name": "AdGuard Home v1.1.0-b.1", "date": "2026-11-23T16:03:16Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.0.0", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.0.0", "name": "AdGuard Home v1.0.0", "date": "2026-11-19T15:29:56Z"}
+{"id": "AdguardTeam/AdGuardHome@v1.0.0-b.2", "repo": "AdguardTeam/AdGuardHome", "tag": "v1.0.0-b.2", "name": "AdGuard Home v1.0.0-b.2", "date": "2026-11-05T11:06:34Z"}
+{"id": "caddyserver/caddy@v2.11.9", "repo": "caddyserver/caddy", "tag": "v2.11.9", "name": "v2.11.9", "date": "2026-11-05T01:30:24Z"}
+{"id": "caddyserver/caddy@v2.11.8", "repo": "caddyserver/caddy", "tag": "v2.11.8", "name": "v2.11.8", "date": "2026-11-04T01:16:09Z"}
+{"id": "caddyserver/caddy@v2.11.7", "repo": "caddyserver/caddy", "tag": "v2.11.7", "name": "v2.11.7", "date": "2026-10-03T05:58:33Z"}
+{"id": "caddyserver/caddy@v2.11.6", "repo": "caddyserver/caddy", "tag": "v2.11.6", "name": "v2.11.6", "date": "2026-10-01T15:21:21Z"}
+{"id": "caddyserver/caddy@v2.11.4", "repo": "caddyserver/caddy", "tag": "v2.11.4", "name": "v2.11.4", "date": "2026-06-03T06:52:22Z"}
+{"id": "caddyserver/caddy@v2.11.3", "repo": "caddyserver/caddy", "tag": "v2.11.3", "name": "v2.11.3", "date": "2026-05-12T15:18:58Z"}
+{"id": "caddyserver/caddy@v2.11.2", "repo": "caddyserver/caddy", "tag": "v2.11.2", "name": "v2.11.2", "date": "2026-03-06T02:43:43Z"}
+{"id": "caddyserver/caddy@v2.11.1", "repo": "caddyserver/caddy", "tag": "v2.11.1", "name": "v2.11.1", "date": "2026-02-23T04:21:44Z"}
+{"id": "minio/minio@RELEASE.2025-10-15T17-29-55Z", "repo": "minio/minio", "tag": "RELEASE.2025-10-15T17-29-55Z", "name": "Security/CVE RELEASE.2025-10-15T17-29-55Z", "date": "2025-10-16T19:33:51Z"}
+{"id": "minio/minio@RELEASE.2025-09-07T16-13-09Z", "repo": "minio/minio", "tag": "RELEASE.2025-09-07T16-13-09Z", "name": "RELEASE.2025-09-07T16-13-09Z", "date": "2025-09-07T18:53:04Z"}
+{"id": "minio/minio@RELEASE.2025-07-23T15-54-02Z", "repo": "minio/minio", "tag": "RELEASE.2025-07-23T15-54-02Z", "name": "RELEASE.2025-07-23T15-54-02Z", "date": "2025-07-23T20:35:39Z"}
+{"id": "minio/minio@RELEASE.2025-07-18T21-56-31Z", "repo": "minio/minio", "tag": "RELEASE.2025-07-18T21-56-31Z", "name": "Bugfix Release", "date": "2025-07-18T23:56:46Z"}
+{"id": "minio/minio@RELEASE.2025-06-13T11-33-47Z", "repo": "minio/minio", "tag": "RELEASE.2025-06-13T11-33-47Z", "name": "Bugfix Release", "date": "2025-06-23T20:58:42Z"}
+{"id": "minio/minio@RELEASE.2025-05-24T17-08-30Z", "repo": "minio/minio", "tag": "RELEASE.2025-05-24T17-08-30Z", "name": "Breaking Release", "date": "2025-05-24T21:42:19Z"}
+{"id": "minio/minio@RELEASE.2025-04-22T22-12-26Z", "repo": "minio/minio", "tag": "RELEASE.2025-04-22T22-12-26Z", "name": "Bugfix Release", "date": "2025-04-22T22:44:34Z"}
+{"id": "minio/minio@RELEASE.2025-04-08T15-41-24Z", "repo": "minio/minio", "tag": "RELEASE.2025-04-08T15-41-24Z", "name": "Bugfix Release", "date": "2025-04-08T19:51:06Z"}
+{"id": "redis/redis@8.12.2", "repo": "redis/redis", "tag": "8.12.2", "name": "8.12.2", "date": "2026-12-08T07:23:41Z"}
+{"id": "redis/redis@8.10.5", "repo": "redis/redis", "tag": "8.10.5", "name": "8.10.5", "date": "2026-12-08T07:23:03Z"}
+{"id": "redis/redis@8.8.6", "repo": "redis/redis", "tag": "8.8.6", "name": "8.8.6", "date": "2026-12-08T07:22:25Z"}
+{"id": "redis/redis@8.6.10", "repo": "redis/redis", "tag": "8.6.10", "name": "8.6.10", "date": "2026-12-08T07:21:11Z"}
+{"id": "redis/redis@8.4.10", "repo": "redis/redis", "tag": "8.4.10", "name": "8.4.10", "date": "2026-12-08T07:20:36Z"}
+{"id": "redis/redis@8.2.13", "repo": "redis/redis", "tag": "8.2.13", "name": "8.2.13", "date": "2026-12-08T07:19:26Z"}
+{"id": "redis/redis@8.12.1", "repo": "redis/redis", "tag": "8.12.1", "name": "8.12.1", "date": "2026-12-04T15:54:53Z"}
+{"id": "redis/redis@8.10.4", "repo": "redis/redis", "tag": "8.10.4", "name": "8.10.4", "date": "2026-12-04T15:53:39Z"}
+{"id": "argoproj/argo-cd@v3.7.0-rc1", "repo": "argoproj/argo-cd", "tag": "v3.7.0-rc1", "name": "v3.7.0-rc1", "date": "2026-12-16T16:10:28Z"}
+{"id": "argoproj/argo-cd@v3.6.7", "repo": "argoproj/argo-cd", "tag": "v3.6.7", "name": "v3.6.7", "date": "2026-12-15T17:59:32Z"}
+{"id": "argoproj/argo-cd@v3.5.13", "repo": "argoproj/argo-cd", "tag": "v3.5.13", "name": "v3.5.13", "date": "2026-12-15T18:09:44Z"}
+{"id": "argoproj/argo-cd@v3.4.19", "repo": "argoproj/argo-cd", "tag": "v3.4.19", "name": "v3.4.19", "date": "2026-12-15T18:00:04Z"}
+{"id": "argoproj/argo-cd@v3.6.6", "repo": "argoproj/argo-cd", "tag": "v3.6.6", "name": "v3.6.6", "date": "2026-12-10T00:04:47Z"}
+{"id": "argoproj/argo-cd@v3.5.12", "repo": "argoproj/argo-cd", "tag": "v3.5.12", "name": "v3.5.12", "date": "2026-12-09T23:45:46Z"}
+{"id": "argoproj/argo-cd@v3.4.18", "repo": "argoproj/argo-cd", "tag": "v3.4.18", "name": "v3.4.18", "date": "2026-12-09T23:50:14Z"}
+{"id": "argoproj/argo-cd@v3.6.4", "repo": "argoproj/argo-cd", "tag": "v3.6.4", "name": "v3.6.4", "date": "2026-12-02T02:45:06Z"}
+{"id": "cert-manager/cert-manager@v1.22.0", "repo": "cert-manager/cert-manager", "tag": "v1.22.0", "name": "v1.22.0", "date": "2026-12-17T16:31:26Z"}
+{"id": "cert-manager/cert-manager@v1.21.4", "repo": "cert-manager/cert-manager", "tag": "v1.21.4", "name": "v1.21.4", "date": "2026-12-17T15:43:40Z"}
+{"id": "cert-manager/cert-manager@v1.22.0-beta.0", "repo": "cert-manager/cert-manager", "tag": "v1.22.0-beta.0", "name": "v1.22.0-beta.0", "date": "2026-12-10T19:59:09Z"}
+{"id": "cert-manager/cert-manager@v1.22.0-alpha.0", "repo": "cert-manager/cert-manager", "tag": "v1.22.0-alpha.0", "name": "v1.22.0-alpha.0", "date": "2026-11-24T16:30:44Z"}
+{"id": "cert-manager/cert-manager@v1.20.5", "repo": "cert-manager/cert-manager", "tag": "v1.20.5", "name": "v1.20.5", "date": "2026-10-28T11:01:11Z"}
+{"id": "cert-manager/cert-manager@v1.21.3", "repo": "cert-manager/cert-manager", "tag": "v1.21.3", "name": "v1.21.3", "date": "2026-10-23T20:47:13Z"}
+{"id": "cert-manager/cert-manager@v1.20.4", "repo": "cert-manager/cert-manager", "tag": "v1.20.4", "name": "v1.20.4", "date": "2026-09-16T16:48:51Z"}
+{"id": "cert-manager/cert-manager@v1.21.2", "repo": "cert-manager/cert-manager", "tag": "v1.21.2", "name": "v1.21.2", "date": "2026-09-11T07:51:11Z"}
+{"id": "hashicorp/vault@v2.2.3", "repo": "hashicorp/vault", "tag": "v2.2.3", "name": "v2.2.3", "date": "2026-12-21T21:05:55Z"}
+{"id": "hashicorp/vault@v2.2.2", "repo": "hashicorp/vault", "tag": "v2.2.2", "name": "v2.2.2", "date": "2026-11-12T00:08:40Z"}
+{"id": "hashicorp/vault@v2.2.1", "repo": "hashicorp/vault", "tag": "v2.2.1", "name": "v2.2.1", "date": "2026-10-22T21:59:36Z"}
+{"id": "hashicorp/vault@v2.2.0", "repo": "hashicorp/vault", "tag": "v2.2.0", "name": "v2.2.0", "date": "2026-10-15T16:17:18Z"}
+{"id": "hashicorp/vault@v2.2.0-rc1", "repo": "hashicorp/vault", "tag": "v2.2.0-rc1", "name": "v2.2.0-rc1", "date": "2026-10-08T03:23:30Z"}
+{"id": "hashicorp/vault@v2.1.2", "repo": "hashicorp/vault", "tag": "v2.1.2", "name": "v2.1.2", "date": "2026-10-07T13:31:18Z"}
+{"id": "hashicorp/vault@v2.1.1", "repo": "hashicorp/vault", "tag": "v2.1.1", "name": "v2.1.1", "date": "2026-09-16T21:04:32Z"}
+{"id": "hashicorp/vault@v2.1.0", "repo": "hashicorp/vault", "tag": "v2.1.0", "name": "v2.1.0", "date": "2026-09-01T14:37:47Z"}
+{"id": "restic/restic@v0.20.0", "repo": "restic/restic", "tag": "v0.20.0", "name": "restic 0.20.0", "date": "2026-11-19T12:11:52Z"}
+{"id": "restic/restic@v0.19.1", "repo": "restic/restic", "tag": "v0.19.1", "name": "restic 0.19.1", "date": "2026-07-05T08:13:33Z"}
+{"id": "restic/restic@v0.19.0", "repo": "restic/restic", "tag": "v0.19.0", "name": "restic 0.19.0", "date": "2026-06-09T17:06:16Z"}
+{"id": "restic/restic@v0.18.1", "repo": "restic/restic", "tag": "v0.18.1", "name": "restic 0.18.1", "date": "2025-09-21T18:24:38Z"}
+{"id": "restic/restic@v0.18.0", "repo": "restic/restic", "tag": "v0.18.0", "name": "restic 0.18.0", "date": "2025-03-27T19:34:28Z"}
+{"id": "restic/restic@v0.17.3", "repo": "restic/restic", "tag": "v0.17.3", "name": "restic 0.17.3", "date": "2024-11-08T19:52:25Z"}
+{"id": "restic/restic@v0.17.2", "repo": "restic/restic", "tag": "v0.17.2", "name": "restic 0.17.2", "date": "2024-10-27T15:55:08Z"}
+{"id": "restic/restic@v0.17.1", "repo": "restic/restic", "tag": "v0.17.1", "name": "restic 0.17.1", "date": "2024-09-05T19:41:28Z"}
+{"id": "netbirdio/netbird@v0.86.1", "repo": "netbirdio/netbird", "tag": "v0.86.1", "name": "v0.86.1", "date": "2026-12-28T08:46:32Z"}
+{"id": "netbirdio/netbird@v0.86.0", "repo": "netbirdio/netbird", "tag": "v0.86.0", "name": "v0.86.0", "date": "2026-12-24T10:39:13Z"}
+{"id": "netbirdio/netbird@v0.86.0-rc.3", "repo": "netbirdio/netbird", "tag": "v0.86.0-rc.3", "name": "v0.86.0-rc.3", "date": "2026-12-24T09:35:16Z"}
+{"id": "netbirdio/netbird@v0.86.0-rc.2", "repo": "netbirdio/netbird", "tag": "v0.86.0-rc.2", "name": "v0.86.0-rc.2", "date": "2026-12-23T10:20:39Z"}
+{"id": "netbirdio/netbird@v0.86.0-rc.1", "repo": "netbirdio/netbird", "tag": "v0.86.0-rc.1", "name": "v0.86.0-rc.1", "date": "2026-12-21T16:14:17Z"}
+{"id": "netbirdio/netbird@v0.86.0-canary.pr-9062.1", "repo": "netbirdio/netbird", "tag": "v0.86.0-canary.pr-9062.1", "name": "v0.86.0-canary.pr-9062.1", "date": "2026-12-21T18:31:12Z"}
+{"id": "netbirdio/netbird@v0.85.2", "repo": "netbirdio/netbird", "tag": "v0.85.2", "name": "v0.85.2", "date": "2026-12-17T18:13:05Z"}
+{"id": "netbirdio/netbird@v0.85.1", "repo": "netbirdio/netbird", "tag": "v0.85.1", "name": "v0.85.1", "date": "2026-12-11T20:20:37Z"}
+{"id": "k3s-io/k3s@v1.38.0-rc3+k3s1", "repo": "k3s-io/k3s", "tag": "v1.38.0-rc3+k3s1", "name": "v1.38.0-rc3+k3s1", "date": "2026-12-21T15:53:01Z"}
+{"id": "k3s-io/k3s@v1.38.0-rc2+k3s1", "repo": "k3s-io/k3s", "tag": "v1.38.0-rc2+k3s1", "name": "v1.38.0-rc2+k3s1", "date": "2026-12-21T14:52:37Z"}
+{"id": "k3s-io/k3s@v1.38.0-rc1+k3s1", "repo": "k3s-io/k3s", "tag": "v1.38.0-rc1+k3s1", "name": "v1.38.0-rc1+k3s1", "date": "2026-12-17T20:01:48Z"}
+{"id": "k3s-io/k3s@v1.37.4+k3s1", "repo": "k3s-io/k3s", "tag": "v1.37.4+k3s1", "name": "v1.37.4+k3s1", "date": "2026-12-16T18:11:43Z"}
+{"id": "k3s-io/k3s@v1.37.4-rc3+k3s1", "repo": "k3s-io/k3s", "tag": "v1.37.4-rc3+k3s1", "name": "v1.37.4-rc3+k3s1", "date": "2026-12-11T12:58:37Z"}
+{"id": "k3s-io/k3s@v1.37.4-rc2+k3s1", "repo": "k3s-io/k3s", "tag": "v1.37.4-rc2+k3s1", "name": "v1.37.4-rc2+k3s1", "date": "2026-12-10T16:23:37Z"}
+{"id": "k3s-io/k3s@v1.36.8+k3s1", "repo": "k3s-io/k3s", "tag": "v1.36.8+k3s1", "name": "v1.36.8+k3s1", "date": "2026-12-16T18:09:27Z"}
+{"id": "k3s-io/k3s@v1.36.8-rc3+k3s1", "repo": "k3s-io/k3s", "tag": "v1.36.8-rc3+k3s1", "name": "v1.36.8-rc3+k3s1", "date": "2026-12-11T12:57:21Z"}
+{"id": "helm/helm@v4.3.3", "repo": "helm/helm", "tag": "v4.3.3", "name": "Helm v4.3.3", "date": "2026-12-06T22:37:48Z"}
+{"id": "helm/helm@v3.22.2", "repo": "helm/helm", "tag": "v3.22.2", "name": "Helm v3.22.2", "date": "2026-12-06T22:46:42Z"}
+{"id": "helm/helm@v4.3.2", "repo": "helm/helm", "tag": "v4.3.2", "name": "Helm v4.3.2", "date": "2026-11-13T04:53:35Z"}
+{"id": "helm/helm@v4.3.1", "repo": "helm/helm", "tag": "v4.3.1", "name": "Helm v4.3.1", "date": "2026-10-15T01:08:37Z"}
+{"id": "helm/helm@v3.22.1", "repo": "helm/helm", "tag": "v3.22.1", "name": "Helm v3.22.1", "date": "2026-10-15T17:02:01Z"}
+{"id": "helm/helm@v4.3.0", "repo": "helm/helm", "tag": "v4.3.0", "name": "Helm v4.3.0", "date": "2026-09-09T23:51:48Z"}
+{"id": "helm/helm@v3.22.0", "repo": "helm/helm", "tag": "v3.22.0", "name": "Helm v3.22.0", "date": "2026-09-10T00:08:41Z"}
+{"id": "helm/helm@v4.3.0-rc.1", "repo": "helm/helm", "tag": "v4.3.0-rc.1", "name": "Helm v4.3.0-rc.1", "date": "2026-08-31T22:09:46Z"}
+{"id": "aquasecurity/trivy@v0.77.0", "repo": "aquasecurity/trivy", "tag": "v0.77.0", "name": "v0.77.0", "date": "2026-12-01T10:54:41Z"}
+{"id": "aquasecurity/trivy@v0.76.2", "repo": "aquasecurity/trivy", "tag": "v0.76.2", "name": "v0.76.2", "date": "2026-11-05T12:50:25Z"}
+{"id": "aquasecurity/trivy@v0.76.1", "repo": "aquasecurity/trivy", "tag": "v0.76.1", "name": "v0.76.1", "date": "2026-10-21T11:18:34Z"}
+{"id": "aquasecurity/trivy@v0.76.0", "repo": "aquasecurity/trivy", "tag": "v0.76.0", "name": "v0.76.0", "date": "2026-10-14T11:45:44Z"}
+{"id": "aquasecurity/trivy@v0.75.0", "repo": "aquasecurity/trivy", "tag": "v0.75.0", "name": "v0.75.0", "date": "2026-10-01T13:34:13Z"}
+{"id": "aquasecurity/trivy@v0.74.0", "repo": "aquasecurity/trivy", "tag": "v0.74.0", "name": "v0.74.0", "date": "2026-08-14T11:29:11Z"}
+{"id": "aquasecurity/trivy@v0.73.0", "repo": "aquasecurity/trivy", "tag": "v0.73.0", "name": "v0.73.0", "date": "2026-08-03T10:47:14Z"}
+{"id": "aquasecurity/trivy@v0.72.0", "repo": "aquasecurity/trivy", "tag": "v0.72.0", "name": "v0.72.0", "date": "2026-06-30T09:34:06Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.3", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.3", "name": "v1.8.3", "date": "2026-12-07T12:21:53Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.3-rc2", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.3-rc2", "name": "v1.8.3-rc2", "date": "2026-12-02T16:34:37Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.3-rc1", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.3-rc1", "name": "v1.8.3-rc1", "date": "2026-11-25T15:56:32Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.2", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.2", "name": "v1.8.2", "date": "2026-10-26T14:16:43Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.2-rc2", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.2-rc2", "name": "v1.8.2-rc2", "date": "2026-10-22T08:51:06Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.2-rc1", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.2-rc1", "name": "v1.8.2-rc1", "date": "2026-10-13T14:40:36Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.1", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.1", "name": "v1.8.1", "date": "2026-09-03T09:08:57Z"}
+{"id": "crowdsecurity/crowdsec@v1.8.0", "repo": "crowdsecurity/crowdsec", "tag": "v1.8.0", "name": "v1.8.0", "date": "2026-08-31T11:09:08Z"}
+{"id": "portainer/portainer@2.45.6", "repo": "portainer/portainer", "tag": "2.45.6", "name": "Release 2.45.6 LTS", "date": "2026-12-17T01:57:52Z"}
+{"id": "portainer/portainer@2.45.5", "repo": "portainer/portainer", "tag": "2.45.5", "name": "Release 2.45.5 LTS", "date": "2026-12-09T22:56:14Z"}
+{"id": "portainer/portainer@2.45.4", "repo": "portainer/portainer", "tag": "2.45.4", "name": "Release 2.45.4 LTS", "date": "2026-11-18T20:13:36Z"}
+{"id": "portainer/portainer@2.39.9", "repo": "portainer/portainer", "tag": "2.39.9", "name": "Release 2.39.9 LTS", "date": "2026-11-18T19:55:28Z"}
+{"id": "portainer/portainer@2.45.3", "repo": "portainer/portainer", "tag": "2.45.3", "name": "Release 2.45.3 LTS", "date": "2026-10-21T23:20:29Z"}
+{"id": "portainer/portainer@2.45.2", "repo": "portainer/portainer", "tag": "2.45.2", "name": "Release 2.45.2 LTS", "date": "2026-10-08T00:23:15Z"}
+{"id": "portainer/portainer@2.45.1", "repo": "portainer/portainer", "tag": "2.45.1", "name": "Release 2.45.1 LTS", "date": "2026-09-17T00:21:24Z"}
+{"id": "portainer/portainer@2.39.8", "repo": "portainer/portainer", "tag": "2.39.8", "name": "Release 2.39.8 LTS", "date": "2026-09-16T22:02:15Z"}
+{"id": "syncthing/syncthing@v2.2.1-rc.2", "repo": "syncthing/syncthing", "tag": "v2.2.1-rc.2", "name": "v2.2.1-rc.2", "date": "2026-12-27T08:38:35Z"}
+{"id": "syncthing/syncthing@v2.2.1-rc.1", "repo": "syncthing/syncthing", "tag": "v2.2.1-rc.1", "name": "v2.2.1-rc.1", "date": "2026-12-19T12:52:49Z"}
+{"id": "syncthing/syncthing@v2.2.0", "repo": "syncthing/syncthing", "tag": "v2.2.0", "name": "v2.2.0", "date": "2026-12-08T10:17:33Z"}
+{"id": "syncthing/syncthing@v2.2.0-rc.1", "repo": "syncthing/syncthing", "tag": "v2.2.0-rc.1", "name": "v2.2.0-rc.1", "date": "2026-12-06T09:49:14Z"}
+{"id": "syncthing/syncthing@v2.1.7", "repo": "syncthing/syncthing", "tag": "v2.1.7", "name": "v2.1.7", "date": "2026-10-21T06:09:14Z"}
+{"id": "syncthing/syncthing@v2.1.7-rc.4", "repo": "syncthing/syncthing", "tag": "v2.1.7-rc.4", "name": "v2.1.7-rc.4", "date": "2026-10-21T05:46:04Z"}
+{"id": "syncthing/syncthing@v2.1.7-rc.3", "repo": "syncthing/syncthing", "tag": "v2.1.7-rc.3", "name": "v2.1.7-rc.3", "date": "2026-10-18T10:12:08Z"}
+{"id": "syncthing/syncthing@v2.1.7-rc.2", "repo": "syncthing/syncthing", "tag": "v2.1.7-rc.2", "name": "v2.1.7-rc.2", "date": "2026-10-13T07:31:50Z"}
+{"id": "mattermost/mattermost@v11.7.18", "repo": "mattermost/mattermost", "tag": "v11.7.18", "name": "v11.7.18", "date": "2026-12-24T15:32:59Z"}
+{"id": "mattermost/mattermost@v12.2.1", "repo": "mattermost/mattermost", "tag": "v12.2.1", "name": "v12.2.1", "date": "2026-12-16T09:40:07Z"}
+{"id": "mattermost/mattermost@v12.1.2", "repo": "mattermost/mattermost", "tag": "v12.1.2", "name": "v12.1.2", "date": "2026-12-17T11:05:26Z"}
+{"id": "mattermost/mattermost@v12.0.4", "repo": "mattermost/mattermost", "tag": "v12.0.4", "name": "v12.0.4", "date": "2026-12-17T09:37:05Z"}
+{"id": "mattermost/mattermost@v11.7.17", "repo": "mattermost/mattermost", "tag": "v11.7.17", "name": "v11.7.17", "date": "2026-12-17T06:37:29Z"}
+{"id": "mattermost/mattermost@v11.11.6", "repo": "mattermost/mattermost", "tag": "v11.11.6", "name": "v11.11.6", "date": "2026-12-17T08:10:30Z"}
+{"id": "mattermost/mattermost@v12.0.4-rc1", "repo": "mattermost/mattermost", "tag": "v12.0.4-rc1", "name": "v12.0.4-rc1", "date": "2026-12-14T06:19:02Z"}
+{"id": "mattermost/mattermost@v10.11.27", "repo": "mattermost/mattermost", "tag": "v10.11.27", "name": "v10.11.27", "date": "2026-12-17T06:15:53Z"}
+{"id": "n8n-io/n8n@v2", "repo": "n8n-io/n8n", "tag": "v2", "name": "v2", "date": "2026-12-24T08:18:58Z"}
+{"id": "n8n-io/n8n@stable", "repo": "n8n-io/n8n", "tag": "stable", "name": "stable", "date": "2026-12-24T08:27:23Z"}
+{"id": "n8n-io/n8n@n8n@3.7.6", "repo": "n8n-io/n8n", "tag": "n8n@3.7.6", "name": "n8n@3.7.6", "date": "2026-12-24T08:27:21Z"}
+{"id": "n8n-io/n8n@n8n@2.50.20", "repo": "n8n-io/n8n", "tag": "n8n@2.50.20", "name": "n8n@2.50.20", "date": "2026-12-24T08:18:56Z"}
+{"id": "n8n-io/n8n@n8n@3.8.2", "repo": "n8n-io/n8n", "tag": "n8n@3.8.2", "name": "n8n@3.8.2", "date": "2026-12-24T08:19:23Z"}
+{"id": "n8n-io/n8n@beta", "repo": "n8n-io/n8n", "tag": "beta", "name": "beta", "date": "2026-12-24T08:19:25Z"}
+{"id": "n8n-io/n8n@n8n@3.7.5", "repo": "n8n-io/n8n", "tag": "n8n@3.7.5", "name": "n8n@3.7.5", "date": "2026-12-23T09:36:22Z"}
+{"id": "n8n-io/n8n@n8n@2.50.19", "repo": "n8n-io/n8n", "tag": "n8n@2.50.19", "name": "n8n@2.50.19", "date": "2026-12-23T09:27:43Z"}
+{"id": "keycloak/keycloak@nightly", "repo": "keycloak/keycloak", "tag": "nightly", "name": "nightly", "date": "2022-09-27T02:22:00Z"}
+{"id": "keycloak/keycloak@26.8.4", "repo": "keycloak/keycloak", "tag": "26.8.4", "name": "26.8.4", "date": "2026-12-21T08:32:23Z"}
+{"id": "keycloak/keycloak@26.8.3", "repo": "keycloak/keycloak", "tag": "26.8.3", "name": "26.8.3", "date": "2026-12-15T15:53:20Z"}
+{"id": "keycloak/keycloak@26.8.2", "repo": "keycloak/keycloak", "tag": "26.8.2", "name": "26.8.2", "date": "2026-11-05T16:00:19Z"}
+{"id": "keycloak/keycloak@26.8.1", "repo": "keycloak/keycloak", "tag": "26.8.1", "name": "26.8.1", "date": "2026-10-13T08:58:15Z"}
+{"id": "keycloak/keycloak@26.8.0", "repo": "keycloak/keycloak", "tag": "26.8.0", "name": "26.8.0", "date": "2026-10-01T05:57:20Z"}
+{"id": "keycloak/keycloak@26.7.5", "repo": "keycloak/keycloak", "tag": "26.7.5", "name": "26.7.5", "date": "2026-09-30T17:44:19Z"}
+{"id": "keycloak/keycloak@26.7.4", "repo": "keycloak/keycloak", "tag": "26.7.4", "name": "26.7.4", "date": "2026-09-16T14:44:06Z"}
+{"id": "etcd-io/etcd@v3.7.5", "repo": "etcd-io/etcd", "tag": "v3.7.5", "name": "v3.7.5", "date": "2026-12-16T00:38:52Z"}
+{"id": "etcd-io/etcd@v3.6.18", "repo": "etcd-io/etcd", "tag": "v3.6.18", "name": "v3.6.18", "date": "2026-12-16T00:19:28Z"}
+{"id": "etcd-io/etcd@v3.5.37", "repo": "etcd-io/etcd", "tag": "v3.5.37", "name": "v3.5.37", "date": "2026-12-16T00:06:34Z"}
+{"id": "etcd-io/etcd@v3.7.4", "repo": "etcd-io/etcd", "tag": "v3.7.4", "name": "v3.7.4", "date": "2026-11-19T00:06:43Z"}
+{"id": "etcd-io/etcd@v3.6.17", "repo": "etcd-io/etcd", "tag": "v3.6.17", "name": "v3.6.17", "date": "2026-11-18T23:03:50Z"}
+{"id": "etcd-io/etcd@v3.5.36", "repo": "etcd-io/etcd", "tag": "v3.5.36", "name": "v3.5.36", "date": "2026-11-18T20:45:15Z"}
+{"id": "etcd-io/etcd@v3.7.3", "repo": "etcd-io/etcd", "tag": "v3.7.3", "name": "v3.7.3", "date": "2026-10-22T23:12:51Z"}
+{"id": "etcd-io/etcd@v3.6.16", "repo": "etcd-io/etcd", "tag": "v3.6.16", "name": "v3.6.16", "date": "2026-10-22T23:00:22Z"}
+{"id": "containerd/containerd@v2.4.4", "repo": "containerd/containerd", "tag": "v2.4.4", "name": "containerd 2.4.4", "date": "2026-12-22T21:31:15Z"}
+{"id": "containerd/containerd@v2.3.9", "repo": "containerd/containerd", "tag": "v2.3.9", "name": "containerd 2.3.9", "date": "2026-12-22T21:32:23Z"}
+{"id": "containerd/containerd@v2.0.15", "repo": "containerd/containerd", "tag": "v2.0.15", "name": "containerd 2.0.15", "date": "2026-12-22T21:39:18Z"}
+{"id": "containerd/containerd@v2.4.3", "repo": "containerd/containerd", "tag": "v2.4.3", "name": "containerd 2.4.3", "date": "2026-12-03T05:42:43Z"}
+{"id": "containerd/containerd@v2.3.8", "repo": "containerd/containerd", "tag": "v2.3.8", "name": "containerd 2.3.8", "date": "2026-12-03T05:39:33Z"}
+{"id": "containerd/containerd@v2.4.2", "repo": "containerd/containerd", "tag": "v2.4.2", "name": "containerd 2.4.2", "date": "2026-10-13T22:35:06Z"}
+{"id": "containerd/containerd@v2.3.7", "repo": "containerd/containerd", "tag": "v2.3.7", "name": "containerd 2.3.7", "date": "2026-10-13T22:46:58Z"}
+{"id": "containerd/containerd@v2.2.10", "repo": "containerd/containerd", "tag": "v2.2.10", "name": "containerd 2.2.10", "date": "2026-10-13T22:45:01Z"}
+{"id": "longhorn/longhorn@v1.13.1", "repo": "longhorn/longhorn", "tag": "v1.13.1", "name": "Longhorn v1.13.1", "date": "2026-12-15T00:31:54Z"}
+{"id": "longhorn/longhorn@v1.10.5", "repo": "longhorn/longhorn", "tag": "v1.10.5", "name": "Longhorn v1.10.5", "date": "2026-11-27T07:36:17Z"}
+{"id": "longhorn/longhorn@v1.10.5-rc1", "repo": "longhorn/longhorn", "tag": "v1.10.5-rc1", "name": "Longhorn v1.10.5-rc1", "date": "2026-11-24T07:12:25Z"}
+{"id": "longhorn/longhorn@v1.12.2", "repo": "longhorn/longhorn", "tag": "v1.12.2", "name": "Longhorn v1.12.2", "date": "2026-11-09T07:02:16Z"}
+{"id": "longhorn/longhorn@v1.12.2-rc4", "repo": "longhorn/longhorn", "tag": "v1.12.2-rc4", "name": "Longhorn v1.12.2-rc4", "date": "2026-11-05T11:58:05Z"}
+{"id": "longhorn/longhorn@v1.12.2-rc3", "repo": "longhorn/longhorn", "tag": "v1.12.2-rc3", "name": "Longhorn v1.12.2-rc3", "date": "2026-11-04T00:53:36Z"}
+{"id": "longhorn/longhorn@v1.12.2-rc2", "repo": "longhorn/longhorn", "tag": "v1.12.2-rc2", "name": "Longhorn v1.12.2-rc2", "date": "2026-10-29T06:53:52Z"}
+{"id": "longhorn/longhorn@v1.12.2-rc1", "repo": "longhorn/longhorn", "tag": "v1.12.2-rc1", "name": "Longhorn v1.12.2-rc1", "date": "2026-10-15T03:36:02Z"}
+{"id": "velero-io/velero@v1.18.5", "repo": "velero-io/velero", "tag": "v1.18.5", "name": "v1.18.5", "date": "2026-11-30T06:26:55Z"}
+{"id": "velero-io/velero@v1.18.5-rc.1", "repo": "velero-io/velero", "tag": "v1.18.5-rc.1", "name": "v1.18.5-rc.1", "date": "2026-11-26T06:02:06Z"}
+{"id": "velero-io/velero@v1.19.0", "repo": "velero-io/velero", "tag": "v1.19.0", "name": "v1.19.0", "date": "2026-11-23T07:02:35Z"}
+{"id": "velero-io/velero@v1.19.0-rc.2", "repo": "velero-io/velero", "tag": "v1.19.0-rc.2", "name": "v1.19.0-rc.2", "date": "2026-11-18T07:11:45Z"}
+{"id": "velero-io/velero@v1.19.0-rc.1", "repo": "velero-io/velero", "tag": "v1.19.0-rc.1", "name": "v1.19.0-rc.1", "date": "2026-11-06T11:36:41Z"}
+{"id": "velero-io/velero@v1.18.4", "repo": "velero-io/velero", "tag": "v1.18.4", "name": "v1.18.4", "date": "2026-09-28T06:20:12Z"}
+{"id": "velero-io/velero@v1.18.4-rc.1", "repo": "velero-io/velero", "tag": "v1.18.4-rc.1", "name": "v1.18.4-rc.1", "date": "2026-09-24T09:30:49Z"}
+{"id": "velero-io/velero@v1.18.3", "repo": "velero-io/velero", "tag": "v1.18.3", "name": "v1.18.3", "date": "2026-09-21T08:14:28Z"}
+{"id": "TwiN/gatus@v5.38.0", "repo": "TwiN/gatus", "tag": "v5.38.0", "name": "v5.38.0", "date": "2026-10-28T20:44:28Z"}
+{"id": "TwiN/gatus@v5.37.0", "repo": "TwiN/gatus", "tag": "v5.37.0", "name": "v5.37.0", "date": "2026-09-24T00:00:21Z"}
+{"id": "TwiN/gatus@v5.36.0", "repo": "TwiN/gatus", "tag": "v5.36.0", "name": "v5.36.0", "date": "2026-05-19T23:53:05Z"}
+{"id": "TwiN/gatus@v5.35.0", "repo": "TwiN/gatus", "tag": "v5.35.0", "name": "v5.35.0", "date": "2026-02-20T20:58:03Z"}
+{"id": "TwiN/gatus@v5.34.0", "repo": "TwiN/gatus", "tag": "v5.34.0", "name": "v5.34.0", "date": "2026-01-03T03:12:12Z"}
+{"id": "TwiN/gatus@v5.33.1", "repo": "TwiN/gatus", "tag": "v5.33.1", "name": "v5.33.1", "date": "2025-12-11T01:59:13Z"}
+{"id": "TwiN/gatus@v5.33.0", "repo": "TwiN/gatus", "tag": "v5.33.0", "name": "v5.33.0", "date": "2025-11-21T22:54:49Z"}
+{"id": "TwiN/gatus@v5.32.0", "repo": "TwiN/gatus", "tag": "v5.32.0", "name": "v5.32.0", "date": "2025-11-16T21:08:56Z"}
+{"id": "henrygd/beszel@v0.21.2", "repo": "henrygd/beszel", "tag": "v0.21.2", "name": "v0.21.2", "date": "2026-11-12T18:44:44Z"}
+{"id": "henrygd/beszel@v0.21.1", "repo": "henrygd/beszel", "tag": "v0.21.1", "name": "v0.21.1", "date": "2026-10-22T17:24:08Z"}
+{"id": "henrygd/beszel@v0.21.0", "repo": "henrygd/beszel", "tag": "v0.21.0", "name": "v0.21.0", "date": "2026-10-02T17:34:33Z"}
+{"id": "henrygd/beszel@v0.20.0", "repo": "henrygd/beszel", "tag": "v0.20.0", "name": "v0.20.0", "date": "2026-09-19T15:33:25Z"}
+{"id": "henrygd/beszel@v0.19.0", "repo": "henrygd/beszel", "tag": "v0.19.0", "name": "v0.19.0", "date": "2026-09-03T15:34:30Z"}
+{"id": "henrygd/beszel@v0.18.8", "repo": "henrygd/beszel", "tag": "v0.18.8", "name": "v0.18.8", "date": "2026-08-17T21:31:00Z"}
+{"id": "henrygd/beszel@v0.18.7", "repo": "henrygd/beszel", "tag": "v0.18.7", "name": "v0.18.7", "date": "2026-04-05T20:31:06Z"}
+{"id": "henrygd/beszel@v0.18.6", "repo": "henrygd/beszel", "tag": "v0.18.6", "name": "v0.18.6", "date": "2026-03-29T17:16:52Z"}
+{"id": "gotify/server@v3.2.0", "repo": "gotify/server", "tag": "v3.2.0", "name": "v3.2.0", "date": "2026-12-04T20:38:31Z"}
+{"id": "gotify/server@v3.1.1", "repo": "gotify/server", "tag": "v3.1.1", "name": "v3.1.1", "date": "2026-09-15T18:20:20Z"}
+{"id": "gotify/server@v3.1.0", "repo": "gotify/server", "tag": "v3.1.0", "name": "v3.1.0", "date": "2026-08-27T16:41:11Z"}
+{"id": "gotify/server@v3.0.0", "repo": "gotify/server", "tag": "v3.0.0", "name": "v3.0.0", "date": "2026-07-18T12:35:17Z"}
+{"id": "gotify/server@v2.9.1", "repo": "gotify/server", "tag": "v2.9.1", "name": "v2.9.1", "date": "2026-02-28T19:07:07Z"}
+{"id": "gotify/server@v2.9.0", "repo": "gotify/server", "tag": "v2.9.0", "name": "v2.9.0", "date": "2026-02-13T15:22:31Z"}
+{"id": "gotify/server@v2.8.0", "repo": "gotify/server", "tag": "v2.8.0", "name": "v2.8.0", "date": "2026-01-02T11:56:16Z"}
+{"id": "gotify/server@v2.7.3", "repo": "gotify/server", "tag": "v2.7.3", "name": "v2.7.3", "date": "2025-09-21T12:07:19Z"}
+{"id": "binwiederhier/ntfy@v2.39.0", "repo": "binwiederhier/ntfy", "tag": "v2.39.0", "name": "v2.39.0", "date": "2026-12-22T22:01:27Z"}
+{"id": "binwiederhier/ntfy@v2.38.4", "repo": "binwiederhier/ntfy", "tag": "v2.38.4", "name": "v2.38.4", "date": "2026-12-08T15:50:52Z"}
+{"id": "binwiederhier/ntfy@v2.38.3", "repo": "binwiederhier/ntfy", "tag": "v2.38.3", "name": "v2.38.3", "date": "2026-11-27T17:08:58Z"}
+{"id": "binwiederhier/ntfy@v2.38.2", "repo": "binwiederhier/ntfy", "tag": "v2.38.2", "name": "v2.38.2", "date": "2026-11-24T13:21:40Z"}
+{"id": "binwiederhier/ntfy@v2.38.1", "repo": "binwiederhier/ntfy", "tag": "v2.38.1", "name": "v2.38.1", "date": "2026-11-16T11:10:43Z"}
+{"id": "binwiederhier/ntfy@v2.38.0", "repo": "binwiederhier/ntfy", "tag": "v2.38.0", "name": "v2.38.0", "date": "2026-11-14T08:01:39Z"}
+{"id": "binwiederhier/ntfy@v2.37.2", "repo": "binwiederhier/ntfy", "tag": "v2.37.2", "name": "v2.37.2", "date": "2026-11-04T01:45:20Z"}
+{"id": "binwiederhier/ntfy@v2.37.1", "repo": "binwiederhier/ntfy", "tag": "v2.37.1", "name": "v2.37.1", "date": "2026-11-02T18:12:44Z"}
+{"id": "sonarr/sonarr@v5.0.0.3190", "repo": "sonarr/sonarr", "tag": "v5.0.0.3190", "name": "5.0.0.3190", "date": "2026-12-20T05:51:46Z"}
+{"id": "sonarr/sonarr@v5.0.0.3119", "repo": "sonarr/sonarr", "tag": "v5.0.0.3119", "name": "5.0.0.3119", "date": "2026-12-07T14:33:26Z"}
+{"id": "sonarr/sonarr@v5.0.0.3041", "repo": "sonarr/sonarr", "tag": "v5.0.0.3041", "name": "5.0.0.3041", "date": "2026-11-22T16:09:21Z"}
+{"id": "sonarr/sonarr@v5.0.0.2997", "repo": "sonarr/sonarr", "tag": "v5.0.0.2997", "name": "5.0.0.2997", "date": "2026-11-17T19:18:22Z"}
+{"id": "sonarr/sonarr@v5.0.0.2941", "repo": "sonarr/sonarr", "tag": "v5.0.0.2941", "name": "5.0.0.2941", "date": "2026-11-03T04:10:44Z"}
+{"id": "sonarr/sonarr@v5.0.0.2907", "repo": "sonarr/sonarr", "tag": "v5.0.0.2907", "name": "5.0.0.2907", "date": "2026-10-31T20:36:24Z"}
+{"id": "sonarr/sonarr@v5.0.0.2870", "repo": "sonarr/sonarr", "tag": "v5.0.0.2870", "name": "5.0.0.2870", "date": "2026-10-30T03:36:35Z"}
+{"id": "sonarr/sonarr@v5.0.0.2838", "repo": "sonarr/sonarr", "tag": "v5.0.0.2838", "name": "5.0.0.2838", "date": "2026-10-28T02:58:45Z"}
