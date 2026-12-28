@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 import yaml
 
 from common import ROOT
-from fill import fill
+from fill import fill, unfilled
 from raw import SOURCES, place
 
 LIMIT = 800
@@ -29,60 +29,153 @@ def files(folder, *endings):
     return sorted(f for f in folder.rglob("*") if f.is_file() and f.name.endswith(endings))
 
 
-def value(block: str, *names: str) -> str:
-    """A field of a rule, without a YAML reader: many files are templates, or Jsonnet."""
+def value(block: str, *names: str, plain: bool = False) -> str:
+    """A field of a rule in a file that isn't valid YAML: a template, or Jsonnet.
+
+    With plain, a text without quotes goes on in the next lines that are further to the right.
+    """
     for name in names:
-        found = re.search(rf"^(?P<i>[ \t]*)(?:- )?['\"]?{name}['\"]?:[ \t]*(?P<v>.*)$", block, re.M)
+        found = re.search(rf"^(?P<i>[ \t]*)(?P<item>- )?['\"]?{name}['\"]?[ \t]*:[ \t]*(?P<v>.*)$", block, re.M) or re.search(
+            rf"(?<=[{{,\s])(?P<i>)(?P<item>)['\"]?{name}['\"]?[ \t]*:[ \t]*(?P<v>.*)$", block, re.M)
         if not found:
             continue
-        text = found["v"].strip()
-        if re.match(r"(\|\|\||[|>][-+]?\d?)(\s|$)", text) or not text:
-            lines = []
-            for line in block[found.end():].lstrip("\n").split("\n"):
-                if line.strip() and len(line) - len(line.lstrip()) <= len(found["i"]):
-                    break
-                lines.append(line.strip())
-            text = " ".join(lines)
+        text, rest = found["v"].strip(), block[found.start("v"):].lstrip()
+        after = block[found.end():].removeprefix("\n").split("\n")
+        if text.startswith("|||"):
+            text = rest[3:].partition("|||")[0]
+        elif re.match(r"[|>][-+]?\d?(\s|$)", text) or not text:
+            text = " ".join(further(after, len(found["i"]) + len(found["item"] or "")))
         elif text[0] in "'\"":
-            closed = re.match(r"(['\"])((?:\\.|(?!\1).)*)\1", block[found.start("v"):].lstrip(), re.S)
-            text = closed[2] if closed else text.strip("'\", ")
+            # Jsonnet joins texts with +.
+            parts = re.match(STRING + rf"(?:\s*\+\s*{STRING})*", rest)
+            text = "".join(unquote(m[0]) for m in re.finditer(STRING, parts[0])) if parts else text.strip("'\", ")
+        elif plain:
+            text = " ".join([text, *further(after, len(found["i"]) + len(found["item"] or ""))])
         else:
             text = text.rstrip(", ")
-        return text.replace('\\"', '"').replace("\\n", " ").replace("\\'", "'")
+        if text.strip():
+            return text.strip()
     return ""
+
+
+STRING = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|''|[^'\\])*')"""
+
+
+def unquote(text: str) -> str:
+    return text[1:-1].replace('\\"', '"').replace("\\n", " ").replace("\\'", "'").replace("''", "'")
+
+
+def further(lines: list[str], indent: int) -> list[str]:
+    """The first lines that are further to the right than indent."""
+    inside = []
+    for line in lines:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            break
+        inside.append(line.strip())
+    return inside
+
+
+def items(text: str) -> list[str]:
+    """Each item of a YAML list with an alert, from its dash to the next line that isn't inside."""
+    lines, found = text.split("\n"), []
+    for number, line in enumerate(lines):
+        if not re.match(r"\s*(- )?['\"]?alert['\"]?\s*:", line):
+            continue
+        start = number
+        indent = len(line) - len(line.lstrip())
+        while start >= 0 and not (re.match(r"\s*- ", lines[start]) and len(lines[start]) - len(lines[start].lstrip()) < indent + (start == number)):
+            start -= 1
+        if start < 0:
+            continue
+        dash = len(lines[start]) - len(lines[start].lstrip())
+        end = start + 1
+        while end < len(lines) and (not lines[end].strip() or lines[end].lstrip().startswith("{{") or len(lines[end]) - len(lines[end].lstrip()) > dash):
+            end += 1
+        # The dash is part of the indentation, so that the fields are all in one column.
+        found.append("\n".join([lines[start].replace("- ", "  ", 1), *lines[start + 1:end]]))
+    return found
+
+
+def objects(text: str) -> list[str]:
+    """Each object of Jsonnet with an alert as its own field, without the objects inside but annotations."""
+    # Braces inside of texts and comments don't count.
+    blank = re.sub(rf"\|\|\|.*?\|\|\||{STRING}|//[^\n]*|(?m:^\s*#[^\n]*)|/\*.*?\*/", lambda m: re.sub(r"[{}]", "_", m[0]), text, flags=re.S)
+    opened, found = [], []
+    for match in re.finditer(r"[{}]|(?<=[{,\s])['\"]?alert['\"]?\s*:(?!:)", blank):
+        if match[0] == "{":
+            opened.append([match.start(), False])
+        elif match[0] == "}":
+            if opened:
+                start, alert = opened.pop()
+                if alert:
+                    found.append(text[start:match.end()])
+        elif opened:
+            opened[-1][1] = True
+    return found
+
+
+def rules(node):
+    """Every rule with an alert in what a YAML file holds."""
+    if isinstance(node, dict):
+        if isinstance(node.get("alert"), str):
+            yield node
+        else:
+            for inside in node.values():
+                yield from rules(inside)
+    elif isinstance(node, list):
+        for inside in node:
+            yield from rules(inside)
+
+
+def rule_texts(name: str, text: str):
+    """The name, the summary and the description of each alert in a file of rules."""
+    if name.endswith(("sonnet", "libsonnet")):
+        for block in objects(text):
+            yield value(block, "alert"), value(block, "summary"), value(block, "description", "message")
+        return
+    # In a page of documentation, the rules are in blocks of code.
+    parts = re.findall(r"^```\w*\n(.*?)^```", text, re.M | re.S) if name.endswith(".md") else [text]
+    for part in parts:
+        try:
+            for rule in rules(list(yaml.load_all(part, LOADER))):
+                notes = rule.get("annotations")
+                notes = notes if isinstance(notes, dict) else {}
+                yield rule["alert"], str(notes.get("summary") or ""), str(notes.get("description") or notes.get("message") or "")
+        except yaml.YAMLError:
+            for block in items(part):
+                yield value(block, "alert", plain=True), value(block, "summary", plain=True), value(block, "description", "message", plain=True)
 
 
 def prometheus(folder):
     for file in files(folder, ".yaml", ".yml", ".alerts", ".tpl", ".libsonnet", ".jsonnet", ".md"):
-        parts = re.split(r"^(?=[ \t]*(?:- )?['\"]?alert['\"]?:)", file.read_text(errors="ignore"), flags=re.M)
-        for block in parts[1:]:
-            yield value(block, "alert"), value(block, "summary", "description", "message")
-            if value(block, "summary") and value(block, "description"):
-                yield value(block, "summary"), value(block, "description")
+        for name, summary, description in rule_texts(file.name, file.read_text(errors="ignore")):
+            yield name, summary or description
+            if summary and description:
+                yield summary, description
 
 
 def netdata(folder):
     for file in files(folder, ".conf"):
-        for block in re.split(r"\n(?=\s*(?:template|alarm):)", file.read_text().replace("\\\n", " ")):
+        for block in re.split(r"^(?=\s*(?:template|alarm):)", file.read_text(errors="ignore").replace("\\\n", " "), flags=re.M)[1:]:
             yield value(block, "summary"), value(block, "info")
 
 
 def zabbix(folder):
-    def triggers(node, product):
+    def triggers(node):
         if isinstance(node, dict):
             for name, inside in node.items():
                 if name in ("triggers", "trigger_prototypes"):
                     for trigger in inside or []:
                         yield str(trigger.get("name", "")), str(trigger.get("description", ""))
                 else:
-                    yield from triggers(inside, product)
+                    yield from triggers(inside)
         elif isinstance(node, list):
             for inside in node:
-                yield from triggers(inside, product)
+                yield from triggers(inside)
 
     for file in files(folder, ".yaml"):
         try:
-            yield from triggers(yaml.load(file.read_text(errors="ignore"), LOADER), file.stem)
+            yield from triggers(yaml.load(file.read_text(errors="ignore"), LOADER))
         except yaml.YAMLError:
             continue
 
@@ -165,7 +258,7 @@ def reports(folder):
             for row in csv.DictReader(io.TextIOWrapper(archive.open(f"2_clean_data/{name}.csv"), "utf-8")):
                 text = row.get("external_description") or row["description"]
                 heading = re.search(r"<h3[^>]*>(.*?)</h3>", text, re.S)
-                title = re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else ""))
+                title = re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else "")).strip()
                 first = re.sub(r"<[^>]+>|&nbsp;", " ", text[heading.end():] if heading else text)
                 yield title or first, row.get("service") or row.get("service_name") or "Azure"
 
@@ -185,8 +278,8 @@ OTHERS = {
 def english(text: str) -> bool:
     if sum(ord(c) > 0x24F and c.isalpha() for c in text) > 2:
         return False
-    foreign = r"\b(de|da|do|em|está|esta|não|para|los|las|del|por|una|der|die|und|ist|nicht|auf|le|les|des|sur|est|il|che|di|na|jest)\b"
-    return len(re.findall(foreign, text, re.I)) < 2 and not re.search(r"[ãõçñßąęłżş]", text, re.I)
+    foreign = r"\b(de|da|em|está|esta|não|para|los|las|del|por|una|der|und|ist|nicht|auf|le|les|des|sur|il|che|di|na|jest)\b"
+    return len(set(re.findall(foreign, text.lower()))) < 2 and not re.search(r"[ãõçñßąęłżş]", text, re.I)
 
 
 # How a rule describes itself. The alert that it sends doesn't say this.
@@ -194,11 +287,13 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
                    r"| (detects?|identifies|monitors for|looks for|alerts (on|when)|generically detects)|^(Detects?|Identifies|Finds))( when)? ", re.I)
 
 
-def clean(text: str, key: str) -> str:
+def clean(text: str, key: str, template: bool = True) -> str:
+    text = text.replace("\\n", " ")
     text = re.sub(r"<[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
-    text = re.sub(r"https?://\S+", "", fill(text.replace("\\n", " "), key)).replace("`", "").replace("**", "").strip(" -:|'")
-    text = ABOUT.sub("", text)
-    text = text[:1].upper() + text[1:]
+    text = re.sub(r"https?://\S+", "", fill(text, key) if template else " ".join(text.split())).replace("`", "").replace("**", "").strip(" -:|'")
+    if about := ABOUT.match(text):
+        text = text[about.end():]
+        text = text[:1].upper() + text[1:]
     if len(text) <= LENGTH:
         return text
     cut = text[:LENGTH]
@@ -210,15 +305,16 @@ def main():
     for source in SOURCES["repository"] + SOURCES["dataset"]:
         if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or (prometheus if source["group"] == "Prometheus rules" else None)):
             continue
-        mine = []
+        # Detections and incidents have no placeholders: what looks like one is part of the text.
+        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities"), []
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
             key = f"{source['name']}/{title}/{summary}"
-            title, summary = clean(title, key), clean(summary, key)
+            title, summary = clean(title, key, template), clean(summary, key, template)
             whole = f"{title} {summary}"
             same = re.sub(r"[\W\d_]+", "", re.sub(r"\b[\w-]*\d[\w.:-]*\b", "", whole)).lower()
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
-            why = ("no title" if not title else "no meaning" if len(set(words)) < 2 else "placeholders" if re.search(r"[{}]|\[%key|%\(|<%|\$\w", whole)
+            why = ("no title" if not title else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
                    else "not English" if not english(whole) else "repeated" if same in seen else None)
             if why:
                 reasons[why] += 1

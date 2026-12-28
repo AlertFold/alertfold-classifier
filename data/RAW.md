@@ -29,34 +29,34 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 43,368 alerts, without what repeats. `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 43,735 alerts, without what repeats. `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,785 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,943 texts fit no words. We want at least 500 of each kind, from several sources.
 
 | Kind | Nature | Texts, roughly | Sources | |
 |---|---|---|---|---|
 | `success` | none | 17 | 6 | **Look for more** |
-| `installed` | update | 83 | 8 | **Look for more** |
+| `installed` | update | 84 | 8 | **Look for more** |
 | `available` | update | 96 | 11 | **Look for more** |
-| `action-needed` | task | 124 | 17 | **Look for more** |
-| `end-of-support` | update | 162 | 10 | **Look for more** |
+| `action-needed` | task | 127 | 17 | **Look for more** |
+| `end-of-support` | update | 163 | 10 | **Look for more** |
 | `other` | none | 174 | 5 | **Look for more** |
-| `misconfiguration` | vulnerability | 229 | 19 | **Look for more** |
-| `redundancy` | degradation | 286 | 20 | **Look for more** |
-| `no-data` | outage | 341 | 24 | **Look for more** |
-| `job-failed` | task | 418 | 29 | **Look for more** |
-| `deadline` | task | 419 | 19 | **Look for more** |
-| `deploy-failed` | task | 472 | 25 | **Look for more** |
-| `attack` | security | 480 | 11 | **Look for more** |
-| `sensitive-change` | security | 1,416 | 9 | Enough |
-| `unreachable` | outage | 1,583 | 23 | Enough |
-| `hardware` | degradation | 1,674 | 19 | Enough |
-| `capacity` | degradation | 1,710 | 28 | Enough |
-| `software-flaw` | vulnerability | 2,104 | 4 | Enough |
-| `down` | outage | 3,183 | 28 | Enough |
-| `intrusion` | security | 4,415 | 14 | Enough |
-| `slow` | degradation | 5,247 | 32 | Enough |
-| `errors` | degradation | 9,950 | 31 | Enough |
+| `misconfiguration` | vulnerability | 227 | 19 | **Look for more** |
+| `redundancy` | degradation | 292 | 20 | **Look for more** |
+| `deadline` | task | 307 | 18 | **Look for more** |
+| `no-data` | outage | 343 | 24 | **Look for more** |
+| `job-failed` | task | 400 | 29 | **Look for more** |
+| `deploy-failed` | task | 476 | 25 | **Look for more** |
+| `attack` | security | 484 | 12 | **Look for more** |
+| `sensitive-change` | security | 1,417 | 9 | Enough |
+| `unreachable` | outage | 1,610 | 23 | Enough |
+| `capacity` | degradation | 1,716 | 28 | Enough |
+| `hardware` | degradation | 1,779 | 19 | Enough |
+| `software-flaw` | vulnerability | 2,106 | 4 | Enough |
+| `down` | outage | 3,205 | 28 | Enough |
+| `intrusion` | security | 4,414 | 13 | Enough |
+| `slow` | degradation | 5,288 | 32 | Enough |
+| `errors` | degradation | 10,067 | 31 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -177,4 +177,4 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 
 1. Read its license, and check that it allows any use.
 2. Add it to `data/sources.toml`, with a commit or the checksum of each file.
-3. Run `uv run python training/raw.py all --page`. It stops if the license of a repository isn't the one you wrote.
+3. Run `raw.py all`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote.

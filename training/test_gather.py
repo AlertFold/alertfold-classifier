@@ -1,0 +1,136 @@
+"""uv run python -m unittest discover training"""
+
+import unittest
+
+from fill import APPS, WORDS, fill, unfilled, values
+from gather import clean, english, rule_texts, value
+from rough import kind
+
+YAML_AFTER = """
+groups:
+- name: shop
+  rules:
+  - alert: First
+    expr: up == 0
+    annotations:
+      summary: The first summary
+      description: Instances within the shop cluster have
+        different configurations.
+  - alert: Second
+    annotations: {summary: The second summary}
+"""
+YAML_BEFORE = """
+- annotations:
+    summary: The first summary
+  alert: First
+- annotations:
+    summary: The second summary
+  alert: Second
+"""
+TEMPLATE = """
+rules:
+{{- if .Values.enabled }}
+- annotations:
+    summary: The first summary
+    description: It goes on
+      in the next line.
+  alert: First
+{{- end }}
+- alert: Second
+  annotations:
+    description: 'It''s the second'
+"""
+JSONNET = """
+{ prometheusAlerts+:: { groups+: [ { name: 'shop', rules: [
+  {
+    expr: 'a{job="x"} > 1',
+    annotations: {
+      description: 'Pod {{ $labels.pod }} is ' +
+                   'crashing.',
+      summary: 'The first summary',
+    },
+    alert: 'First',
+  },
+  {
+    alert: 'Second',
+    annotations: {
+      description: |||
+        A brace } inside of a text.
+      ||| % $._config,
+      summary: "The second summary",
+    },
+  },
+  { alert: 'Third', expr: 'up' },
+] } ] } }
+"""
+
+
+class Rules(unittest.TestCase):
+    def test_annotations_after_and_a_text_of_two_lines(self):
+        self.assertEqual(list(rule_texts("a.yaml", YAML_AFTER)), [
+            ("First", "The first summary", "Instances within the shop cluster have different configurations."), ("Second", "The second summary", "")])
+
+    def test_annotations_before(self):
+        self.assertEqual(list(rule_texts("a.yaml", YAML_BEFORE)), [("First", "The first summary", ""), ("Second", "The second summary", "")])
+
+    def test_template_that_is_not_yaml(self):
+        self.assertEqual(list(rule_texts("a.yaml", TEMPLATE)), [
+            ("First", "The first summary", "It goes on in the next line."), ("Second", "", "It's the second")])
+
+    def test_jsonnet_in_both_orders(self):
+        found = [tuple(" ".join(text.split()) for text in rule) for rule in rule_texts("a.libsonnet", JSONNET)]
+        self.assertEqual(found, [("First", "The first summary", "Pod {{ $labels.pod }} is crashing."),
+                                 ("Second", "The second summary", "A brace } inside of a text."), ("Third", "", "")])
+
+    def test_page_of_documentation(self):
+        self.assertEqual(list(rule_texts("a.md", f"# Rules\n```yaml{YAML_BEFORE}```\nMore")), [("First", "The first summary", ""), ("Second", "The second summary", "")])
+
+
+class Fill(unittest.TestCase):
+    def test_no_placeholder_is_left(self):
+        for text in ("{{`Pod {{ $labels.pod }} is down`}}", "Interface {#IFNAME} of {HOST.NAME} down", 'Job "%(name)s" failed', "${label:node} is slow"):
+            self.assertFalse(unfilled(fill(text)), fill(text))
+        host, _, again = fill("{{ $labels.instance }} is {{ $labels.instance }}").partition(" is ")
+        self.assertEqual(host, again)
+
+    def test_the_value_fits_the_name(self):
+        for group, names in {"usage": ["usage", "cpu_usage", "disk_usage", "disk_percentage", "memUsage"], "host": ["instance", "db_host", "HOST.NAME", "nodename"],
+                            "port": ["value", "db_port", "load_average", "error_count", "ITEM.LASTVALUE"], "error": ["db_error", "message"],
+                            "device": ["device", "disk"], "interface": ["IFNAME", "nic"], "age": ["age", "uptime"]}.items():
+            for name in names:
+                self.assertIs(values(name), WORDS[group], name)
+        for name in ("image", "package", "panic", "export", "report"):
+            self.assertIs(values(name), APPS, name)
+
+    def test_functions_are_not_names(self):
+        for text in ("{{ $value | humanize }}", "{{ $value | humanize1024 }}", '{{ printf "%.2f" $value }}'):
+            self.assertRegex(fill(text), r"^\d+$")
+
+    def test_commands_stay(self):
+        text = 'Set $LD_PRELOAD and {"error": 1}'
+        self.assertEqual(fill(text), text)
+        self.assertFalse(unfilled(text))
+
+
+class Clean(unittest.TestCase):
+    def test_english(self):
+        for text in ("Do not restart; do check the logs", "Pod will die if you do not raise the limit", "Backup window 02:00 EST to 03:00 EST failed"):
+            self.assertTrue(english(text), text)
+        for text in ("Temperatura da bateria em app-1 está acima de 40", "Каждый trap создаёт проблему", "Le disque de la base est plein sur les serveurs"):
+            self.assertFalse(english(text), text)
+
+    def test_names_of_servers_stay_as_they_are(self):
+        self.assertEqual(clean("app-1 is down", ""), "app-1 is down")
+        self.assertEqual(clean("This alert is triggered when a disk is full", ""), "A disk is full")
+
+    def test_empty_summary_gives_way(self):
+        self.assertEqual(value('  summary: ""\n  description: It is down', "summary", "description", plain=True), "It is down")
+
+    def test_kinds(self):
+        for title, wanted in {"PortScan": "attack", "FailedLogin": "attack", "DDoS on edge-1": "attack", "MFADisabled": "sensitive-change"}.items():
+            self.assertEqual(kind({"title": title, "summary": "", "source": "crowdsecurity/hub"})[0], wanted, title)
+        self.assertEqual(kind({"title": "Certificate expires in 7 days", "summary": "", "source": ""})[0], "deadline")
+
+
+if __name__ == "__main__":
+    unittest.main()

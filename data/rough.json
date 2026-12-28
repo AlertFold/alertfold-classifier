@@ -1,8 +1,9 @@
 {
- "texts": 43368,
- "taken": 14983,
+ "sources": "0c6a197da921",
+ "texts": 43735,
+ "taken": 14753,
  "right": 0.57,
- "unknown": 8785,
+ "unknown": 8943,
  "kinds": {
   "success": {
    "nature": "none",
@@ -11,7 +12,7 @@
   },
   "installed": {
    "nature": "update",
-   "texts": 83,
+   "texts": 84,
    "sources": 8
   },
   "available": {
@@ -21,12 +22,12 @@
   },
   "action-needed": {
    "nature": "task",
-   "texts": 124,
+   "texts": 127,
    "sources": 17
   },
   "end-of-support": {
    "nature": "update",
-   "texts": 162,
+   "texts": 163,
    "sources": 10
   },
   "other": {
@@ -36,82 +37,82 @@
   },
   "misconfiguration": {
    "nature": "vulnerability",
-   "texts": 229,
+   "texts": 227,
    "sources": 19
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 286,
+   "texts": 292,
    "sources": 20
+  },
+  "deadline": {
+   "nature": "task",
+   "texts": 307,
+   "sources": 18
   },
   "no-data": {
    "nature": "outage",
-   "texts": 341,
+   "texts": 343,
    "sources": 24
   },
   "job-failed": {
    "nature": "task",
-   "texts": 418,
+   "texts": 400,
    "sources": 29
-  },
-  "deadline": {
-   "nature": "task",
-   "texts": 419,
-   "sources": 19
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 472,
+   "texts": 476,
    "sources": 25
   },
   "attack": {
    "nature": "security",
-   "texts": 480,
-   "sources": 11
+   "texts": 484,
+   "sources": 12
   },
   "sensitive-change": {
    "nature": "security",
-   "texts": 1416,
+   "texts": 1417,
    "sources": 9
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1583,
+   "texts": 1610,
    "sources": 23
-  },
-  "hardware": {
-   "nature": "degradation",
-   "texts": 1674,
-   "sources": 19
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 1710,
+   "texts": 1716,
    "sources": 28
+  },
+  "hardware": {
+   "nature": "degradation",
+   "texts": 1779,
+   "sources": 19
   },
   "software-flaw": {
    "nature": "vulnerability",
-   "texts": 2104,
+   "texts": 2106,
    "sources": 4
   },
   "down": {
    "nature": "outage",
-   "texts": 3183,
+   "texts": 3205,
    "sources": 28
   },
   "intrusion": {
    "nature": "security",
-   "texts": 4415,
-   "sources": 14
+   "texts": 4414,
+   "sources": 13
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5247,
+   "texts": 5288,
    "sources": 32
   },
   "errors": {
    "nature": "degradation",
-   "texts": 9950,
+   "texts": 10067,
    "sources": 31
   }
  }

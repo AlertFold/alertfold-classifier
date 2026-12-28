@@ -146,6 +146,8 @@ def page(sources: list[dict]) -> str:
         these = [r for r in labels if r["nature"] == nature]
         out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
     rough = json.loads((ROOT / "data/rough.json").read_text())
+    if rough["sources"] != hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12]:
+        raise SystemExit("data/sources.toml changed: run gather.py and rough.py before --page")
     out += ["", "## Kinds", "",
             f"`training/gather.py` turns these sources into {rough['texts']:,} alerts, without what repeats. `training/rough.py` counts the kinds",
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
@@ -164,7 +166,7 @@ def page(sources: list[dict]) -> str:
             out.append(f"| [{s['name']}]({link}) | {s['what']} | {s['license']} | {version} | {len(files):,} | {size(sum(f.stat().st_size for f in files))} |")
     out += ["", "## Add one", "", "1. Read its license, and check that it allows any use.",
             "2. Add it to `data/sources.toml`, with a commit or the checksum of each file.",
-            "3. Run `uv run python training/raw.py all --page`. It stops if the license of a repository isn't the one you wrote."]
+            "3. Run `raw.py all`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote."]
     return "\n".join(out) + "\n"
 
 

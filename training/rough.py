@@ -5,6 +5,7 @@ Writes data/rough.json, for the table of data/RAW.md.
 It only shows where texts are missing. It isn't a label, and nothing learns from it.
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -18,7 +19,7 @@ KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     ("other", "none", r"\btest (message|notification|alert)\b|\bwatchdog\b|dead ?man|(scheduled|planned|upcoming|emergency) .{0,25}maintenance|^maintenance\b"),
     ("software-flaw", "vulnerability", r"^CVE-|vulnerabilit(y|ies)\b.{0,60}(allow|found|in )|\bCVEs?\b(?!.*(exploit|attempt|attack))|^GHSA-"),
     ("end-of-support", "update", r"end.of.(life|support)|\beol\b|no longer (be )?(supported|maintained)|deprecat|unsupported version|(is|will be|being|been) removed"),
-    ("deadline", "task", r"certificate|\bcerts?\b.{0,30}(expir|valid)|(licen[sc]e|domain|token|password|secret|key|subscription).{0,30}(expir|valid|renew)|expir(es|ing|ed|y|ation)\b"),
+    ("deadline", "task", r"(certificate|\bcerts?\b|\btls\b|\bssl\b).{0,40}(expir|valid|revoked|renew|days)|(licen[sc]e|domain|token|password|secret|key|subscription).{0,30}(expir|valid|renew)|expir(es|ing|ed|y|ation)\b"),
     ("deploy-failed", "task", r"(deploy|build|rollout|pipeline|upgrade|update|migration|helm ?release|config\w*|reload|provision\w*|reconcil\w*).{0,40}(fail|stuck|error|not (been )?(ready|loaded|applied|progress|success)|unsuccessful|mismatch|invalid)|(fail|unable|could not|error).{0,40}\b(deploy|build|roll ?out|upgrade|update|migrat|reload|provision|reconcil|sync application|config)"),
     ("job-failed", "task", r"(backup|snapshot|cron ?job|\bjobs?\b|\btask|replication task|scrub|compaction|archiv|restore|\bsync\b|cleanup|vacuum).{0,45}(fail|error|not (been )?(run|complet|success|finish|start|execut)|too old|missing|skipped|unsuccessful|overdue|hasn't|has not|never)|(fail|unable|no recent|no successful|missing|missed).{0,40}(backup|snapshot|cron|\bjobs?\b|archiv|compact|scrub)"),
     ("available", "update", r"(update|upgrade|new (version|release|image)|firmware|patch(es)?).{0,25}(available|required|pending|recommended|released)|outdated|out.of.date|can be upgraded"),
@@ -46,7 +47,8 @@ def kind(row: dict) -> tuple[str, str]:
     if row["source"] in SECURITY or re.search(r"attack|malware|intrusion|brute.?force|suspicious|unauthori[sz]ed (access|login)", text, re.I):
         if WEAK.search(text):
             return "misconfiguration", "vulnerability"
-        name = "attack" if ATTACK.search(row["title"]) else "sensitive-change" if CHANGE.search(re.sub(r"([a-z])([A-Z])", r"\1 \2", row["title"])) else "intrusion"
+        title = f"{row['title']} | {text.split(' | ')[0]}"     # as it is too: DDoS isn't two words
+        name = "attack" if ATTACK.search(title) else "sensitive-change" if CHANGE.search(title) else "intrusion"
         return name, "security"
     if WEAK.search(text):
         return "misconfiguration", "vulnerability"
@@ -74,7 +76,8 @@ if __name__ == "__main__":
         examples[found].append(row)
     print()
     right = sum(g in (a, b) for g, a, b in guesses) / len(gold)
-    summary = {"texts": len(rows), "taken": sum(r["taken"] for r in rows), "right": round(right, 2), "unknown": counts.pop(("?", "?")),
+    # raw.py compares it, so that the page doesn't show the counts of other sources.
+    summary = {"sources": hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12], "texts": len(rows), "taken": sum(r["taken"] for r in rows), "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
                "kinds": {k: {"nature": n, "texts": c, "sources": len(sources[k, n])} for (k, n), c in sorted(counts.items(), key=lambda c: (c[1], c[0]))}}
     (ROOT / "data/rough.json").write_text(json.dumps(summary, indent=1) + "\n")
     for found, count in sorted(counts.items(), key=lambda c: (c[0][1], -c[1])):
