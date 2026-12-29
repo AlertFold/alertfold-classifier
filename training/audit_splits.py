@@ -21,6 +21,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from taxonomy import canonical_nature
+
 SPLITS = ("train", "val", "test")
 RARE_8_KINDS = (
     "success",
@@ -259,6 +264,16 @@ def audit_splits(
             kind = extract_kind(row)
             if kind:
                 kind_counts[split][kind] += 1
+                try:
+                    exp_nat = canonical_nature(kind)
+                except ValueError:
+                    failures.append(f"{split}_templates: unknown kind {kind!r}")
+                else:
+                    row_nat = row.get("nature")
+                    if row_nat is not None and row_nat != exp_nat:
+                        failures.append(
+                            f"{split}_templates: nature mismatch for kind={kind!r}: got {row_nat!r}, expected {exp_nat!r}"
+                        )
             else:
                 warnings.append(f"{split}_templates contains row missing kind/label")
 

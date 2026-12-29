@@ -20,42 +20,9 @@ from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModel, AutoTokenizer, get_cosine_schedule_with_warmup
 
 from log_preprocessor import LogPreprocessor
+from taxonomy import KIND_LABELS, KIND_TO_NATURE, NATURE_LABELS
 
 # Matches data/KINDS.md verbatim: 20 kinds roll up to 6 natures; `success` + `other` roll up to `none`.
-NATURE_LABELS = [
-    "outage",
-    "degradation",
-    "security",
-    "vulnerability",
-    "update",
-    "task",
-    "none",
-]
-KIND_TO_NATURE: dict[str, str] = {
-    "down": "outage",
-    "unreachable": "outage",
-    "no-data": "outage",
-    "capacity": "degradation",
-    "slow": "degradation",
-    "errors": "degradation",
-    "redundancy": "degradation",
-    "hardware": "degradation",
-    "attack": "security",
-    "intrusion": "security",
-    "sensitive-change": "security",
-    "software-flaw": "vulnerability",
-    "misconfiguration": "vulnerability",
-    "available": "update",
-    "installed": "update",
-    "end-of-support": "update",
-    "job-failed": "task",
-    "deploy-failed": "task",
-    "deadline": "task",
-    "action-needed": "task",
-    "success": "none",
-    "other": "none",
-}
-KIND_LABELS = list(KIND_TO_NATURE.keys())
 NATURE_TO_ID = {k: i for i, k in enumerate(NATURE_LABELS)}
 KIND_TO_ID = {k: i for i, k in enumerate(KIND_LABELS)}
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from log_preprocessor import LogPreprocessor, template_hash
+from taxonomy import sync_row_nature
 
 
 class _UnionFind:
@@ -188,6 +189,213 @@ def _encoder_defaults() -> dict[str, Any]:
         return {}
 
 
+def load_frozen_splits(
+    freeze_dir: Path,
+) -> tuple[dict[str, str], dict[str, str], dict[str, dict[str, dict[str, Any]]]]:
+    """Load frozen train/val/test membership across templates, dedup_pairs, and issue_pairs.
+
+    Returns (frozen_template_to_split, frozen_incident_to_split, frozen_templates_by_split).
+    Raises ValueError on any cross-split conflict inside `freeze_dir`.
+    """
+    pp = LogPreprocessor()
+    t2s: dict[str, str] = {}
+    i2s: dict[str, str] = {}
+    tpl_by_split: dict[str, dict[str, dict[str, Any]]] = {s: {} for s in ("train", "val", "test")}
+
+    def _lock(mapping: dict[str, str], key: str, split: str, label: str) -> None:
+        prev = mapping.get(key)
+        if prev is not None and prev != split:
+            raise ValueError(f"Frozen split conflict in {freeze_dir}: {label}={key!r} in both {prev!r} and {split!r}")
+        mapping[key] = split
+
+    for split in ("train", "val", "test"):
+        tpl_path = freeze_dir / f"{split}_templates.jsonl"
+        if tpl_path.exists():
+            for row in _load_jsonl(tpl_path):
+                th = _template_id(row, pp)
+                row_copy = dict(row, template_hash=th)
+                _lock(t2s, th, split, "template_hash")
+                tpl_by_split[split][th] = row_copy
+                if inc := row.get("incident_id"):
+                    _lock(i2s, str(inc), split, "incident_id")
+        for fname in (f"{split}_dedup_pairs.jsonl", f"{split}_issue_pairs.jsonl"):
+            ppath = freeze_dir / fname
+            if ppath.exists():
+                for pr in _load_jsonl(ppath):
+                    inc = pr.get("incident_id")
+                    if inc and not str(inc).startswith("xneg_"):
+                        _lock(i2s, str(inc), split, "incident_id")
+                    for side, hkey in (("a", "template_hash_a"), ("b", "template_hash_b")):
+                        th = str(pr.get(hkey) or _template_id(pr[side], pp))
+                        _lock(t2s, th, split, "template_hash")
+    return t2s, i2s, tpl_by_split
+
+
+def apply_frozen_splits(
+    rows: list[dict[str, Any]],
+    pair_data: dict[str, list[dict[str, Any]]],
+    freeze_dir: Path,
+    *,
+    new_items_split: str = "train",
+    allow_eval_updates: bool = False,
+    val_ratio: float = 0.10,
+    test_ratio: float = 0.10,
+    holdout_services: set[str] | None = None,
+    holdout_sources: set[str] | None = None,
+    max_pairs_per_template: int = 8,
+    seed: int = 42,
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, dict[str, list[dict[str, Any]]]], dict[str, Any]]:
+    """Apply frozen train/val/test membership, protecting val/test verbatim unless allow_eval_updates=True."""
+    pp = LogPreprocessor()
+    frozen_t2s, frozen_i2s, frozen_tpl_by_split = load_frozen_splits(freeze_dir)
+    t2s = dict(frozen_t2s)
+
+    nature_resynced = 0
+    eval_updates_skipped = 0
+    train_updated = 0
+    new_templates_routed: Counter[str] = Counter()
+
+    out_tpl: dict[str, dict[str, dict[str, Any]]] = {
+        s: {th: dict(r) for th, r in frozen_tpl_by_split[s].items()}
+        for s in ("train", "val", "test")
+    }
+    new_tpl_rows: list[dict[str, Any]] = []
+
+    for row in rows:
+        th = _template_id(row, pp)
+        rc = dict(row, template_hash=th)
+        if rc.get("kind") is not None and sync_row_nature(rc):
+            nature_resynced += 1
+
+        locked = frozen_t2s.get(th)
+        if locked is None and (inc := rc.get("incident_id")):
+            locked = frozen_i2s.get(str(inc))
+            if locked is not None:
+                t2s[th] = locked
+
+        if locked in ("val", "test"):
+            if allow_eval_updates:
+                out_tpl[locked][th] = rc
+            else:
+                prev = out_tpl[locked].get(th)
+                if prev is not None and (
+                    prev.get("kind") != rc.get("kind")
+                    or prev.get("nature") != rc.get("nature")
+                    or prev.get("soft_probs") != rc.get("soft_probs")
+                ):
+                    eval_updates_skipped += 1
+                elif prev is None:
+                    out_tpl[locked][th] = rc
+        elif locked == "train":
+            prev = out_tpl["train"].get(th)
+            if prev is not None and (
+                prev.get("kind") != rc.get("kind")
+                or prev.get("nature") != rc.get("nature")
+                or prev.get("soft_probs") != rc.get("soft_probs")
+                or prev.get("label_source") != rc.get("label_source")
+            ):
+                train_updated += 1
+            out_tpl["train"][th] = rc
+        else:
+            new_tpl_rows.append(rc)
+
+    # Route brand-new templates according to --new-items-split (default: train)
+    if new_tpl_rows:
+        if new_items_split == "train":
+            for rc in new_tpl_rows:
+                th = rc["template_hash"]
+                t2s[th] = "train"
+                out_tpl["train"][th] = rc
+                new_templates_routed["train"] += 1
+        else:
+            auto_sp = split_templates(
+                new_tpl_rows, val_ratio, test_ratio, holdout_services, holdout_sources, seed
+            )
+            for sname, srows in auto_sp.items():
+                for rc in srows:
+                    th = rc["template_hash"]
+                    t2s[th] = sname
+                    out_tpl[sname][th] = rc
+                    new_templates_routed[sname] += 1
+
+    # Sync canonical nature on every emitted template row (including frozen retained rows)
+    final_splits: dict[str, list[dict[str, Any]]] = {}
+    for s in ("train", "val", "test"):
+        srows = []
+        for th in sorted(out_tpl[s]):
+            r = out_tpl[s][th]
+            if r.get("kind") is not None and sync_row_nature(r):
+                nature_resynced += 1
+            srows.append(r)
+        final_splits[s] = srows
+
+    assert_zero_leakage(final_splits)
+
+    # Route any unindexed pair-only templates strictly by connected components
+    unindexed: dict[str, dict[str, Any]] = {}
+    for prows in pair_data.values():
+        for pr in prows:
+            inc = pr.get("incident_id")
+            if inc and str(inc).startswith("xneg_"):
+                inc = None
+            for side, hkey in (("a", "template_hash_a"), ("b", "template_hash_b")):
+                th = str(pr.get(hkey) or _template_id(pr[side], pp))
+                if th not in t2s and th not in unindexed:
+                    locked_inc = frozen_i2s.get(str(inc)) if inc else None
+                    if locked_inc is not None:
+                        t2s[th] = locked_inc
+                    else:
+                        unindexed[th] = {
+                            "raw_message": _text_of(pr[side]),
+                            "template_hash": th,
+                            "incident_id": inc,
+                            "source_system": str(pr.get("source_system", "synth")),
+                        }
+    new_pair_tpl_routed: Counter[str] = Counter()
+    if unindexed:
+        if new_items_split == "train":
+            for th in unindexed:
+                t2s[th] = "train"
+                new_pair_tpl_routed["train"] += 1
+        else:
+            auto_p = split_templates(
+                list(unindexed.values()), val_ratio, test_ratio, holdout_services, holdout_sources, seed
+            )
+            for sname, srows in auto_p.items():
+                for r in srows:
+                    t2s[r["template_hash"]] = sname
+                    new_pair_tpl_routed[sname] += 1
+
+    # Split and cap pairs (always protecting frozen eval pairs verbatim when allow_eval_updates=False)
+    final_pairs: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    cross_dropped: dict[str, int] = {}
+    for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
+        if key not in pair_data:
+            continue
+        ps = split_and_cap_pairs(pair_data[key], t2s, max_pairs_per_template, seed, label=key)
+        # Preserve frozen val/test pairs verbatim if incoming eval updates are disallowed
+        if not allow_eval_updates:
+            for eval_split in ("val", "test"):
+                fp = freeze_dir / f"{eval_split}_{fname}"
+                if fp.exists():
+                    ps[eval_split] = _load_jsonl(fp)
+        final_pairs[key] = ps
+        kept_tot = sum(len(v) for v in ps.values())
+        cross_dropped[key] = max(0, len(pair_data[key]) - kept_tot)
+
+    summary = {
+        "frozen_retained": {s: len(frozen_tpl_by_split[s]) for s in ("train", "val", "test")},
+        "final_counts": {s: len(final_splits[s]) for s in ("train", "val", "test")},
+        "train_updated": train_updated,
+        "nature_resynced": nature_resynced,
+        "eval_updates_skipped": eval_updates_skipped,
+        "new_templates_routed": dict(new_templates_routed),
+        "new_pair_templates_routed": dict(new_pair_tpl_routed),
+        "pairs_dropped_or_capped": cross_dropped,
+    }
+    return final_splits, final_pairs, summary
+
+
 def main() -> None:
     cfg = _encoder_defaults()
     p = argparse.ArgumentParser()
@@ -200,6 +408,9 @@ def main() -> None:
     p.add_argument("--holdout-services", default="")
     p.add_argument("--holdout-sources", default="")
     p.add_argument("--max-pairs-per-template", type=int, default=int(cfg.get("max_pairs_per_template", 8)))
+    p.add_argument("--freeze-splits-from", default=None, help="Freeze train/val/test membership from an existing split dir (e.g. data/splits/v1).")
+    p.add_argument("--new-items-split", choices=["train", "auto"], default="train", help="Where to route brand-new items when --freeze-splits-from is set (default: train).")
+    p.add_argument("--allow-eval-updates", action="store_true", help="Permit incoming label overrides on frozen val/test hashes.")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--check-only", action="store_true")
     p.add_argument("--self-test", action="store_true")
@@ -246,18 +457,46 @@ def main() -> None:
     holdout_svc = {s.strip() for s in args.holdout_services.split(",") if s.strip()}
     holdout_src = {s.strip() for s in args.holdout_sources.split(",") if s.strip()}
     rows = _load_jsonl(Path(args.templates))
-    splits = split_templates(rows, args.val_ratio, args.test_ratio, holdout_svc, holdout_src, args.seed)
-    for name, srows in splits.items():
-        _write_jsonl(out / f"{name}_templates.jsonl", srows)
-    print(f"Wrote splits: { {k: len(v) for k, v in splits.items()} }")
-
-    t2s = {r["template_hash"]: name for name, srows in splits.items() for r in srows}
-    pp = LogPreprocessor()
     pair_data: dict[str, list[dict[str, Any]]] = {}
-    for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
+    for key in ("dedup_pairs", "issue_pairs"):
         pair_path = getattr(args, key)
         if pair_path and Path(pair_path).exists():
             pair_data[key] = _load_jsonl(Path(pair_path))
+
+    if args.freeze_splits_from:
+        splits, final_pairs, summary = apply_frozen_splits(
+            rows,
+            pair_data,
+            Path(args.freeze_splits_from),
+            new_items_split=args.new_items_split,
+            allow_eval_updates=args.allow_eval_updates,
+            val_ratio=args.val_ratio,
+            test_ratio=args.test_ratio,
+            holdout_services=holdout_svc,
+            holdout_sources=holdout_src,
+            max_pairs_per_template=args.max_pairs_per_template,
+            seed=args.seed,
+        )
+        for name, srows in splits.items():
+            _write_jsonl(out / f"{name}_templates.jsonl", srows)
+        for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
+            if key in final_pairs:
+                for name, prows in final_pairs[key].items():
+                    _write_jsonl(out / f"{name}_{fname}", prows)
+        print(f"Frozen split summary: {json.dumps(summary, indent=2)}")
+        return
+
+    nature_resynced = 0
+    for r in rows:
+        if r.get("kind") is not None and sync_row_nature(r):
+            nature_resynced += 1
+    splits = split_templates(rows, args.val_ratio, args.test_ratio, holdout_svc, holdout_src, args.seed)
+    for name, srows in splits.items():
+        _write_jsonl(out / f"{name}_templates.jsonl", srows)
+    print(f"Wrote splits: { {k: len(v) for k, v in splits.items()} } (nature_resynced={nature_resynced})")
+
+    t2s = {r["template_hash"]: name for name, srows in splits.items() for r in srows}
+    pp = LogPreprocessor()
 
     # Assign pair-only synthetic endpoints (absent from templates) cleanly by (incident_id, template_hash)
     # connected components so synthetic pairs aren't silently dropped as cross-split.
