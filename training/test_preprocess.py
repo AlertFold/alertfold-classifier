@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
-import random
 import unittest
 from pathlib import Path
+
+from tokenizers import Tokenizer
+from tokenizers.models import WordLevel
+from tokenizers.pre_tokenizers import Whitespace
+from tokenizers.processors import TemplateProcessing
 
 from log_preprocessor import DrainTemplateExtractor, LogPreprocessor, LogRecord
 
@@ -48,27 +52,36 @@ class TestLogPreprocessor(unittest.TestCase):
     def test_drain_mines_body_only_and_scrubs_examples(self) -> None:
         miner = _StubMiner()
         extractor = DrainTemplateExtractor(preprocessor=self.pp, miner=miner)
-        rec = LogRecord(
-            raw_message="auth failed for ops@example.com password=secretval from 10.0.0.9:5432",
-            source="openssh",
-            severity="warn",
-            service="auth",
-        )
+        rec = LogRecord(raw_message="auth failed for ops@example.com password=secretval from 10.0.0.9:5432")
         templates = extractor.ingest([rec])
-        self.assertFalse(miner.seen[0].startswith("[SRC:"))
         self.assertNotIn("ops@example.com", templates[0].raw_examples[0])
         self.assertNotIn("secretval", templates[0].raw_examples[0])
-        self.assertEqual(templates[0].sources, {"openssh": 1})
-
-    def test_metadata_dropout_and_drop_all(self) -> None:
-        rng = random.Random(0)
-        dropped = self.pp.format_with_metadata("boom", "nginx", "error", "api", drop_all_prob=1.0, rng=rng)
-        self.assertEqual(dropped, "[SRC: unk] [SEV: unk] [SVC: unk] boom")
+        self.assertIn("<EMAIL>", miner.seen[0])
+        self.assertIn("<SECRET>", miner.seen[0])
 
     def test_smart_tokenize_head_tail_hf_stub(self) -> None:
         pp = LogPreprocessor(max_length=12, head_tokens=6, tail_tokens=4)
         text = " ".join(f"w{i}" for i in range(30))
         out = pp.smart_tokenize(text, _StubHfTokenizer())
+        self.assertEqual(len(out["input_ids"]), 12)
+        self.assertEqual(out["input_ids"][0], 1)
+        self.assertEqual(out["input_ids"][-1], 2)
+        self.assertEqual(out["input_ids"][1:7], [10, 11, 12, 13, 14, 15])
+        self.assertEqual(out["input_ids"][7:11], [36, 37, 38, 39])
+
+    def test_smart_tokenize_real_rust_tokenizer(self) -> None:
+        vocab = {"[UNK]": 0, "[CLS]": 1, "[SEP]": 2, "a": 3}
+        for i in range(30):
+            vocab[f"w{i}"] = 10 + i
+        tok = Tokenizer(WordLevel(vocab, unk_token="[UNK]"))
+        tok.pre_tokenizer = Whitespace()
+        tok.post_processor = TemplateProcessing(
+            single="[CLS] $A [SEP]",
+            special_tokens=[("[CLS]", 1), ("[SEP]", 2)],
+        )
+        pp = LogPreprocessor(max_length=12, head_tokens=6, tail_tokens=4)
+        text = " ".join(f"w{i}" for i in range(30))
+        out = pp.smart_tokenize(text, tok)
         self.assertEqual(len(out["input_ids"]), 12)
         self.assertEqual(out["input_ids"][0], 1)
         self.assertEqual(out["input_ids"][-1], 2)

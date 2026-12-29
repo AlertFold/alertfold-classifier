@@ -1,4 +1,4 @@
-"""Multi-output ONNX export, 4-step quantization ladder, drift/latency checks, and manifest.json."""
+"""Multi-output ONNX export (dedup_emb, issue_emb, nature_logits, kind_logits) + quantization ladder."""
 
 from __future__ import annotations
 
@@ -18,17 +18,19 @@ from onnxruntime.quantization import (
     quantize_dynamic,
     quantize_static,
 )
-from sklearn.metrics import f1_score
+from onnxruntime.quantization.shape_inference import quant_pre_process
+from sklearn.metrics import f1_score, roc_auc_score
 from transformers import AutoTokenizer
 
 from log_preprocessor import LogPreprocessor, preprocessor_sha256
 from train_multitask import (
-    DOMAIN_TO_ID,
-    SEVERITY_TO_ID,
-    MultiTaskLogEncoder,
+    NATURE_TO_ID,
+    AlertFoldMultiTaskEncoder,
     _TinyDummyBackbone,
-    to_record,
+    _text_of,
 )
+
+OUTPUT_NAMES = ["dedup_emb", "issue_emb", "nature_logits", "kind_logits"]
 
 
 class LogCalibrationReader(CalibrationDataReader):
@@ -59,26 +61,61 @@ def run_dataset(
     sess: ort.InferenceSession,
     encoded: list[dict[str, np.ndarray]],
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    embs, doms, sevs, noises = [], [], [], []
+    dedups, issues, natures, kinds = [], [], [], []
     for item in encoded:
-        e, d, s, n = sess.run(None, item)
-        embs.append(e[0])
-        doms.append(d[0])
-        sevs.append(s[0])
-        noises.append(float(n[0]))
-    return np.stack(embs), np.stack(doms), np.stack(sevs), np.array(noises)
+        d, i, n, k = sess.run(OUTPUT_NAMES, item)
+        dedups.append(d[0])
+        issues.append(i[0])
+        natures.append(n[0])
+        kinds.append(k[0])
+    return np.stack(dedups), np.stack(issues), np.stack(natures), np.stack(kinds)
+
+
+def _cosine_stats(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
+    na = np.linalg.norm(a, axis=-1)
+    nb = np.linalg.norm(b, axis=-1)
+    cos = (a * b).sum(axis=-1) / (na * nb + 1e-12)
+    norm_err = float(np.max(np.abs(na - 1.0)))
+    return float(cos.mean()), float(np.percentile(cos, 1)), norm_err
+
+
+def _pair_auc_for_sess(
+    sess: ort.InferenceSession,
+    pairs: list[dict],
+    head_idx: int,
+    preprocessor: LogPreprocessor,
+    tokenizer: AutoTokenizer,
+) -> float:
+    sims, labels = [], []
+    for row in pairs:
+        ta = preprocessor.smart_tokenize(preprocessor.mask_message(_text_of(row["a"])), tokenizer)
+        tb = preprocessor.smart_tokenize(preprocessor.mask_message(_text_of(row["b"])), tokenizer)
+        ea = sess.run(
+            [OUTPUT_NAMES[head_idx]],
+            {"input_ids": np.array([ta["input_ids"]], dtype=np.int64), "attention_mask": np.array([ta["attention_mask"]], dtype=np.int64)},
+        )[0][0]
+        eb = sess.run(
+            [OUTPUT_NAMES[head_idx]],
+            {"input_ids": np.array([tb["input_ids"]], dtype=np.int64), "attention_mask": np.array([tb["attention_mask"]], dtype=np.int64)},
+        )[0][0]
+        sims.append(float(np.dot(ea, eb) / (np.linalg.norm(ea) * np.linalg.norm(eb) + 1e-12)))
+        labels.append(1 if float(row["score"]) >= 0.5 else 0)
+    arr = np.array(labels)
+    if len(arr) == 0 or len(np.unique(arr)) < 2:
+        return 0.0
+    return float(roc_auc_score(arr, sims))
 
 
 def benchmark_buckets(
     sess: ort.InferenceSession,
-    pad_id: int,
+    token_id: int = 10,
     buckets: tuple[int, ...] = (64, 128, 256),
     n_runs: int = 100,
 ) -> dict[str, dict[str, float]]:
     results = {}
     for seq_len in buckets:
         feed = {
-            "input_ids": np.full((1, seq_len), pad_id if pad_id > 0 else 10, dtype=np.int64),
+            "input_ids": np.full((1, seq_len), token_id, dtype=np.int64),
             "attention_mask": np.ones((1, seq_len), dtype=np.int64),
         }
         for _ in range(10):
@@ -97,7 +134,7 @@ def benchmark_buckets(
 
 
 def export_fp32_graph(
-    model: MultiTaskLogEncoder,
+    model: AlertFoldMultiTaskEncoder,
     fp32_path: Path,
     dummy_ids: torch.Tensor,
     dummy_mask: torch.Tensor,
@@ -111,20 +148,22 @@ def export_fp32_graph(
         dynamo=False,
         do_constant_folding=True,
         input_names=["input_ids", "attention_mask"],
-        output_names=["embedding", "domain_logits", "severity_logits", "noise_logit"],
+        output_names=OUTPUT_NAMES,
         dynamic_axes={
             "input_ids": {0: "batch", 1: "seq"},
             "attention_mask": {0: "batch", 1: "seq"},
-            "embedding": {0: "batch"},
-            "domain_logits": {0: "batch"},
-            "severity_logits": {0: "batch"},
-            "noise_logit": {0: "batch"},
+            "dedup_emb": {0: "batch"},
+            "issue_emb": {0: "batch"},
+            "nature_logits": {0: "batch"},
+            "kind_logits": {0: "batch"},
         },
     )
 
 
 def _smoke_export() -> None:
-    model = MultiTaskLogEncoder("tiny-dummy", pooling="mean", dropout=0.0, backbone=_TinyDummyBackbone()).eval()
+    model = AlertFoldMultiTaskEncoder(
+        "tiny-dummy", num_kinds=22, pooling="mean", proj_dim=128, dropout=0.0, backbone=_TinyDummyBackbone()
+    ).eval()
     dummy_ids = torch.tensor([[1, 2, 3, 4, 0, 0], [1, 5, 6, 7, 8, 9]], dtype=torch.long)
     dummy_mask = torch.tensor([[1, 1, 1, 1, 0, 0], [1, 1, 1, 1, 1, 1]], dtype=torch.long)
     with tempfile.TemporaryDirectory() as tmp:
@@ -133,26 +172,27 @@ def _smoke_export() -> None:
         export_fp32_graph(model, fp32, dummy_ids, dummy_mask, opset=17)
         quantize_dynamic(fp32, dyn, weight_type=QuantType.QInt8)
         sess = make_ort_session(dyn)
-        outs = sess.run(
-            ["embedding", "domain_logits", "severity_logits", "noise_logit"],
+        d, i, n, k = sess.run(
+            OUTPUT_NAMES,
             {"input_ids": np.array([[1, 2, 3, 4]], dtype=np.int64), "attention_mask": np.ones((1, 4), dtype=np.int64)},
         )
-        assert outs[0].shape == (1, 64)
-        assert outs[1].shape == (1, 8)
-        assert outs[2].shape == (1, 4)
-        assert outs[3].shape == (1,)
-        norm = float(np.linalg.norm(outs[0][0]))
-        assert abs(norm - 1.0) < 1e-4, f"Expected unit norm, got {norm}"
-    print("smoke_export OK: multi-output FP32 -> dynamic INT8 -> ORT verified")
+        assert d.shape == (1, 128) and i.shape == (1, 128)
+        assert n.shape == (1, 7) and k.shape == (1, 22)
+        assert abs(float(np.linalg.norm(d[0])) - 1.0) < 1e-4
+        assert abs(float(np.linalg.norm(i[0])) - 1.0) < 1e-4
+    print("smoke_export OK: dual 128d + nature(7) + kind(22) FP32 -> dynamic INT8 -> ORT verified")
 
 
 def export_and_evaluate(args: argparse.Namespace) -> None:
     ckpt_dir = Path(args.checkpoint_dir)
     ckpt = torch.load(ckpt_dir / "best_model.pt", map_location="cpu", weights_only=True)
 
-    model = MultiTaskLogEncoder(
+    # Always reload with eager attention for clean ONNX opset-17 export.
+    model = AlertFoldMultiTaskEncoder(
         model_name=ckpt["model_name"],
+        num_kinds=len(ckpt["kind_labels"]),
         pooling=ckpt["pooling"],
+        proj_dim=ckpt["proj_dim"],
         revision=ckpt.get("revision"),
         dropout=0.0,
         attn_implementation="eager",
@@ -166,24 +206,24 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
         head_tokens=ckpt["head_tokens"],
         tail_tokens=ckpt["tail_tokens"],
     )
-    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
+    bench_tok = 10 if (tokenizer.pad_token_id or 0) != 10 else 11
 
     out = Path(args.onnx_dir)
     out.mkdir(parents=True, exist_ok=True)
     fp32_path = out / "model-fp32.onnx"
+    prep_path = out / "model-fp32-prep.onnx"
     gather_path = out / "model-gather-i8.onnx"
     dyn_path = out / "model-dynamic-i8.onnx"
     static_path = out / "model-static-i8.onnx"
 
-    ex = ["short log message", "a longer log message with extra context for dynamic padding verification"]
+    ex = ["short alert text", "a longer alert message with extra tokens for dynamic padding verification"]
     tok_dummy = tokenizer(ex, padding=True, truncation=True, max_length=64, return_tensors="pt")
     export_fp32_graph(model, fp32_path, tok_dummy["input_ids"], tok_dummy["attention_mask"], opset=args.opset)
 
     val_rows = [json.loads(line) for line in Path(args.val_templates).open(encoding="utf-8") if line.strip()]
     encoded_val = []
     for r in val_rows:
-        txt = preprocessor.preprocess_text(to_record(r), metadata_dropout=0.0, drop_all_prob=0.0)
-        tok = preprocessor.smart_tokenize(txt, tokenizer)
+        tok = preprocessor.smart_tokenize(preprocessor.mask_message(r["raw_message"]), tokenizer)
         encoded_val.append({
             "input_ids": np.array([tok["input_ids"]], dtype=np.int64),
             "attention_mask": np.array([tok["attention_mask"]], dtype=np.int64),
@@ -191,63 +231,109 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
 
     quantize_dynamic(fp32_path, gather_path, weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])
     quantize_dynamic(fp32_path, dyn_path, weight_type=QuantType.QInt8)
-    cal_subset = encoded_val[: min(500, len(encoded_val))]
-    quantize_static(
-        fp32_path,
-        static_path,
-        LogCalibrationReader(cal_subset),
-        quant_format=QuantFormat.QDQ,
-        activation_type=QuantType.QUInt8,
-        weight_type=QuantType.QInt8,
+
+    static_ok = False
+    try:
+        quant_pre_process(str(fp32_path), str(prep_path))
+        src_for_static = prep_path
+    except Exception:
+        src_for_static = fp32_path
+    try:
+        cal_subset = encoded_val[: min(500, len(encoded_val))]
+        quantize_static(
+            src_for_static,
+            static_path,
+            LogCalibrationReader(cal_subset),
+            quant_format=QuantFormat.QDQ,
+            activation_type=QuantType.QUInt8,
+            weight_type=QuantType.QInt8,
+        )
+        static_ok = True
+    except Exception as err:
+        print(f"WARN: static quantization skipped ({err})", flush=True)
+    if prep_path.exists():
+        prep_path.unlink()
+
+    kind_to_id = {k: i for i, k in enumerate(ckpt["kind_labels"])}
+    nat_truth = np.array([NATURE_TO_ID[r["nature"]] for r in val_rows])
+    kind_truth = np.array([kind_to_id[r["kind"]] for r in val_rows])
+    issue_pairs = (
+        [json.loads(line) for line in Path(args.val_issue_pairs).open(encoding="utf-8") if line.strip()]
+        if args.val_issue_pairs and Path(args.val_issue_pairs).exists()
+        else []
     )
 
-    dom_truth = np.array([DOMAIN_TO_ID[r["domain"]] for r in val_rows])
-    sev_truth = np.array([SEVERITY_TO_ID[r["severity_inferred"]] for r in val_rows])
-    noise_truth = np.array([int(r["is_noise"]) for r in val_rows])
+    fp32_dedup, fp32_issue, fp32_nat, fp32_kind = run_dataset(make_ort_session(fp32_path), encoded_val)
+    fp32_nat_p = softmax(fp32_nat)
+    fp32_kind_p = softmax(fp32_kind)
 
-    fp32_emb, fp32_dom, _, _ = run_dataset(make_ort_session(fp32_path), encoded_val)
-    fp32_dom_p = softmax(fp32_dom)
+    candidates = [fp32_path, gather_path, dyn_path] + ([static_path] if static_ok else [])
     report: dict[str, dict] = {}
-
-    for path in (fp32_path, gather_path, dyn_path, static_path):
+    for path in candidates:
         sess = make_ort_session(path)
-        emb, dom, sev, noise = run_dataset(sess, encoded_val)
-        dom_p = softmax(dom)
-        cos = (emb * fp32_emb).sum(axis=-1) / (
-            np.linalg.norm(emb, axis=-1) * np.linalg.norm(fp32_emb, axis=-1) + 1e-12
-        )
-        max_norm_err = float(np.max(np.abs(np.linalg.norm(emb, axis=-1) - 1.0)))
-        dp_drift = np.max(np.abs(dom_p - fp32_dom_p), axis=-1)
-        entry = {
+        dedup, issue, nat, kind = run_dataset(sess, encoded_val)
+        d_mean, d_p01, d_norm_err = _cosine_stats(dedup, fp32_dedup)
+        i_mean, i_p01, i_norm_err = _cosine_stats(issue, fp32_issue)
+        nat_drift = float(np.percentile(np.max(np.abs(softmax(nat) - fp32_nat_p), axis=-1), 99))
+        kind_drift = float(np.percentile(np.max(np.abs(softmax(kind) - fp32_kind_p), axis=-1), 99))
+        entry: dict = {
             "size_mb": round(path.stat().st_size / 1e6, 2),
-            "cos_mean": round(float(cos.mean()), 5),
-            "cos_p01": round(float(np.percentile(cos, 1)), 5),
-            "max_norm_err": round(max_norm_err, 6),
-            "dom_prob_drift_p99": round(float(np.percentile(dp_drift, 99)), 5),
-            "domain_macro_f1": round(float(f1_score(dom_truth, dom.argmax(axis=-1), average="macro")), 4),
-            "severity_macro_f1": round(float(f1_score(sev_truth, sev.argmax(axis=-1), average="macro")), 4),
-            "noise_f1": round(float(f1_score(noise_truth, (noise >= 0.0).astype(int), zero_division=0)), 4),
-            "latency": benchmark_buckets(sess, pad_id),
+            "dedup_cos_mean": round(d_mean, 5),
+            "dedup_cos_p01": round(d_p01, 5),
+            "dedup_norm_err": round(d_norm_err, 6),
+            "issue_cos_mean": round(i_mean, 5),
+            "issue_cos_p01": round(i_p01, 5),
+            "issue_norm_err": round(i_norm_err, 6),
+            "nature_prob_drift_p99": round(nat_drift, 5),
+            "kind_prob_drift_p99": round(kind_drift, 5),
+            "nature_macro_f1": round(float(f1_score(nat_truth, nat.argmax(axis=-1), average="macro", zero_division=0)), 4),
+            "kind_macro_f1": round(float(f1_score(kind_truth, kind.argmax(axis=-1), average="macro", zero_division=0)), 4),
+            "latency": benchmark_buckets(sess, token_id=bench_tok),
         }
+        if issue_pairs:
+            entry["issue_pair_roc_auc"] = round(_pair_auc_for_sess(sess, issue_pairs, 1, preprocessor, tokenizer), 4)
         report[path.name] = entry
         print(path.name, json.dumps(entry), flush=True)
+
+    # Emit expected.json for Python <-> Rust ort parity tests (up to 40 samples).
+    stride = max(len(val_rows) // 40, 1)
+    parity_sess = make_ort_session(gather_path)
+    expected = []
+    for r in val_rows[::stride][:40]:
+        masked = preprocessor.mask_message(r["raw_message"])
+        tok = preprocessor.smart_tokenize(masked, tokenizer)
+        d, i, n, k = parity_sess.run(
+            OUTPUT_NAMES,
+            {"input_ids": np.array([tok["input_ids"]], dtype=np.int64), "attention_mask": np.array([tok["attention_mask"]], dtype=np.int64)},
+        )
+        expected.append({
+            "text": masked,
+            "dedup_emb": np.round(d[0].astype(float), 5).tolist(),
+            "issue_emb": np.round(i[0].astype(float), 5).tolist(),
+            "nature_probs": np.round(softmax(n[0]).astype(float), 5).tolist(),
+            "kind_probs": np.round(softmax(k[0]).astype(float), 5).tolist(),
+        })
+    (out / "expected.json").write_text(json.dumps(expected, ensure_ascii=False), encoding="utf-8")
 
     manifest = {
         "model_name": ckpt["model_name"],
         "revision": ckpt.get("revision"),
         "pooling": ckpt["pooling"],
-        "domain_labels": ckpt["domain_labels"],
-        "severity_labels": ckpt["severity_labels"],
-        "pair_optimal_threshold": None,
-        "noise_threshold": 0.5,
-        "preprocessor_version": preprocessor_sha256(),
+        "proj_dim": ckpt["proj_dim"],
+        "output_names": OUTPUT_NAMES,
+        "nature_labels": ckpt["nature_labels"],
+        "kind_labels": ckpt["kind_labels"],
+        "dedup_threshold": None,
+        "issue_threshold": None,
+        "preprocessor_sha256": preprocessor_sha256(),
         "preprocess": {
             "max_length": ckpt["max_length"],
             "head_tokens": ckpt["head_tokens"],
             "tail_tokens": ckpt["tail_tokens"],
         },
         "train_templates_sha256": ckpt["train_templates_sha256"],
-        "train_pairs_sha256": ckpt["train_pairs_sha256"],
+        "train_dedup_pairs_sha256": ckpt["train_dedup_pairs_sha256"],
+        "train_issue_pairs_sha256": ckpt["train_issue_pairs_sha256"],
         "val_fp32_pt": ckpt["val_metrics"],
         "quantization_report": report,
     }
@@ -258,9 +344,10 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--smoke-export", action="store_true")
-    p.add_argument("--checkpoint-dir", default="checkpoints/granite_r2_multitask")
+    p.add_argument("--checkpoint-dir", default="checkpoints/alertfold_multitask")
     p.add_argument("--val-templates", default="data/val_templates.jsonl")
-    p.add_argument("--onnx-dir", default="onnx_artifacts/granite_r2")
+    p.add_argument("--val-issue-pairs", default="data/val_issue_pairs.jsonl")
+    p.add_argument("--onnx-dir", default="onnx_artifacts/alertfold_v1")
     p.add_argument("--opset", type=int, default=17)
     args = p.parse_args()
     if args.smoke_export:

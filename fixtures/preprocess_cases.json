@@ -5,6 +5,11 @@
     "expected": "upstream: <URL>, status=503"
   },
   {
+    "name": "url_in_angle_brackets",
+    "input": "see <https://example.com/a/b>",
+    "expected": "see <<URL>>"
+  },
+  {
     "name": "url_with_userinfo_and_uuid",
     "input": "http://user:pass@10.0.0.1:5432/db?id=550e8400-e29b-41d4-a716-446655440000",
     "expected": "<URL>"
@@ -13,6 +18,11 @@
     "name": "ipv6_bracket_port_and_nginx_errno",
     "input": "upstream timed out (110: Connection timed out) to [::1]:8080",
     "expected": "upstream timed out (110: Connection timed out) to <IP>:<PORT>"
+  },
+  {
+    "name": "nginx_error_timestamp",
+    "input": "2026/03/14 12:34:56 [error] 123#0: upstream timed out",
+    "expected": "<TS> [error] <NUM>#<NUM>: upstream timed out"
   },
   {
     "name": "cve_and_exit_code_preserved",
@@ -30,9 +40,14 @@
     "expected": "<TS> db-host error opening <PATH>"
   },
   {
-    "name": "hex_and_numbers",
+    "name": "hex_and_numbers_with_units",
     "input": "segfault at 0x7fff5fbff8c0 commit deadbeef1234567890abcdef latency=42.5ms",
     "expected": "segfault at <HEX> commit <HEX> latency=<NUM>ms"
+  },
+  {
+    "name": "zero_and_hundred_percent_preserved",
+    "input": "0/3 replicas ready vs 2/3 replicas ready; 100% errors vs 5% errors; 0% free",
+    "expected": "0/<NUM> replicas ready vs <NUM>/<NUM> replicas ready; 100% errors vs <NUM>% errors; 0% free"
   },
   {
     "name": "jwt_and_bearer_scrubbed",
@@ -40,9 +55,14 @@
     "expected": "Authorization: <TOKEN> token=<TOKEN>"
   },
   {
-    "name": "aws_and_api_keys_and_email_scrubbed",
+    "name": "aws_api_keys_email_and_kv_secret_scrubbed",
     "input": "user ops@example.com failed with AKIAIOSFODNN7EXAMPLE and sk-abcdefghijklmnopqrstuvwxyz1234 password=hunter2",
     "expected": "user <EMAIL> failed with <SECRET> and <SECRET> password=<SECRET>"
+  },
+  {
+    "name": "json_quoted_secrets_scrubbed",
+    "input": "{\"password\": \"hunter2_json\", \"api_key\":\"sk-shortsecret\", \"user\": \"bob\"}",
+    "expected": "{\"password\": \"<SECRET>\", \"api_key\":\"<SECRET>\", \"user\": \"bob\"}"
   },
   {
     "name": "ansi_escape_stripped",

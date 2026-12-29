@@ -1,4 +1,4 @@
-"""Batched INT8 ONNX evaluation harness reading manifest.json and enforcing commercial-safe gates."""
+"""Batched ONNX evaluation harness for dual-head (dedup/issue) + nature(also)/kind models."""
 
 from __future__ import annotations
 
@@ -16,8 +16,10 @@ from scipy.stats import spearmanr
 from sklearn.metrics import adjusted_rand_score, f1_score, precision_recall_curve, roc_auc_score
 from transformers import AutoTokenizer
 
-from log_preprocessor import DrainTemplateExtractor, LogPreprocessor, LogRecord
-from train_multitask import DOMAIN_LABELS, DOMAIN_TO_ID, SEVERITY_LABELS, SEVERITY_TO_ID, to_record
+from log_preprocessor import DrainTemplateExtractor, LogPreprocessor
+from train_multitask import NATURE_LABELS, NATURE_TO_ID, _text_of
+
+OUTPUT_NAMES = ["dedup_emb", "issue_emb", "nature_logits", "kind_logits"]
 
 
 def softmax(logits: np.ndarray) -> np.ndarray:
@@ -41,7 +43,7 @@ def compute_ece_brier(probs: np.ndarray, truth: np.ndarray, n_bins: int = 15) ->
     return float(ece), brier
 
 
-class OnnxLogEvaluator:
+class OnnxAlertFoldEvaluator:
     def __init__(
         self,
         onnx_path: str | Path,
@@ -54,6 +56,8 @@ class OnnxLogEvaluator:
         if not meta_path.exists():
             meta_path = onnx_path.parent / "card.json"
 
+        self.nature_labels = NATURE_LABELS
+        self.kind_labels: list[str] = []
         if meta_path.exists():
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             pp = meta.get("preprocess", {})
@@ -62,10 +66,10 @@ class OnnxLogEvaluator:
                 head_tokens=int(pp.get("head_tokens", 180)),
                 tail_tokens=int(pp.get("tail_tokens", 74)),
             )
-            self.noise_threshold = float(meta.get("noise_threshold", 0.5))
+            self.nature_labels = list(meta.get("nature_labels", NATURE_LABELS))
+            self.kind_labels = list(meta.get("kind_labels", []))
         else:
             self.preprocessor = LogPreprocessor(max_length=256, head_tokens=180, tail_tokens=74)
-            self.noise_threshold = 0.5
 
         self.tokenizer = AutoTokenizer.from_pretrained(str(tok_dir))
         self.pad_id = self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else 0
@@ -78,23 +82,13 @@ class OnnxLogEvaluator:
         opts.log_severity_level = 3
         self.session = ort.InferenceSession(str(onnx_path), opts, providers=["CPUExecutionProvider"])
 
-    def predict_batch(
-        self,
-        records: list[LogRecord],
-        batch_size: int = 64,
-        drop_all_metadata: bool = False,
-    ) -> dict[str, np.ndarray]:
-        all_emb, all_dom, all_sev, all_noise = [], [], [], []
-        drop_p = 1.0 if drop_all_metadata else 0.0
-
-        for i in range(0, len(records), batch_size):
-            chunk = records[i : i + batch_size]
+    def predict_batch(self, texts: list[str], batch_size: int = 64) -> dict[str, np.ndarray]:
+        all_d, all_i, all_n, all_k = [], [], [], []
+        for idx in range(0, len(texts), batch_size):
+            chunk = texts[idx : idx + batch_size]
             encoded = [
-                self.preprocessor.smart_tokenize(
-                    self.preprocessor.preprocess_text(r, metadata_dropout=0.0, drop_all_prob=drop_p),
-                    self.tokenizer,
-                )
-                for r in chunk
+                self.preprocessor.smart_tokenize(self.preprocessor.mask_message(t), self.tokenizer)
+                for t in chunk
             ]
             max_len = max(len(x["input_ids"]) for x in encoded)
             input_ids = np.full((len(chunk), max_len), self.pad_id, dtype=np.int64)
@@ -104,95 +98,85 @@ class OnnxLogEvaluator:
                 input_ids[row_idx, :n] = x["input_ids"]
                 attn_mask[row_idx, :n] = x["attention_mask"]
 
-            emb, dom_logits, sev_logits, noise_logit = self.session.run(
-                ["embedding", "domain_logits", "severity_logits", "noise_logit"],
-                {"input_ids": input_ids, "attention_mask": attn_mask},
+            d, i, nl, kl = self.session.run(
+                OUTPUT_NAMES, {"input_ids": input_ids, "attention_mask": attn_mask}
             )
-            all_emb.append(emb)
-            all_dom.append(dom_logits)
-            all_sev.append(sev_logits)
-            all_noise.append(noise_logit)
+            all_d.append(d)
+            all_i.append(i)
+            all_n.append(nl)
+            all_k.append(kl)
 
         return {
-            "embedding": np.concatenate(all_emb, axis=0),
-            "domain_logits": np.concatenate(all_dom, axis=0),
-            "severity_logits": np.concatenate(all_sev, axis=0),
-            "noise_logit": np.concatenate(all_noise, axis=0),
+            "dedup_emb": np.concatenate(all_d, axis=0),
+            "issue_emb": np.concatenate(all_i, axis=0),
+            "nature_logits": np.concatenate(all_n, axis=0),
+            "kind_logits": np.concatenate(all_k, axis=0),
         }
 
 
-def eval_categorization(
-    evaluator: OnnxLogEvaluator,
-    templates_jsonl: str | Path,
-    drop_all_metadata: bool = False,
-) -> dict[str, Any]:
+def eval_categorization(evaluator: OnnxAlertFoldEvaluator, templates_jsonl: str | Path) -> dict[str, Any]:
     rows = [json.loads(line) for line in Path(templates_jsonl).open(encoding="utf-8") if line.strip()]
-    records = [to_record(r) for r in rows]
-    preds = evaluator.predict_batch(records, drop_all_metadata=drop_all_metadata)
+    preds = evaluator.predict_batch([r["raw_message"] for r in rows])
+    nat_map = {k: i for i, k in enumerate(evaluator.nature_labels)} or NATURE_TO_ID
+    kind_labels = evaluator.kind_labels or sorted({r["kind"] for r in rows})
+    kind_map = {k: i for i, k in enumerate(kind_labels)}
 
-    y_dom_true = np.array([DOMAIN_TO_ID[r["domain"]] for r in rows])
-    y_sev_true = np.array([SEVERITY_TO_ID[r["severity_inferred"]] for r in rows])
-    y_noise_true = np.array([int(r["is_noise"]) for r in rows])
+    y_nat = np.array([nat_map[r["nature"]] for r in rows])
+    y_also = np.array([nat_map[r["also"]] if (r.get("also") and r["also"] in nat_map) else -1 for r in rows])
+    y_kind = np.array([kind_map[r["kind"]] for r in rows])
 
-    dom_probs = softmax(preds["domain_logits"])
-    sev_probs = softmax(preds["severity_logits"])
-    y_dom_pred = dom_probs.argmax(axis=-1)
-    y_sev_pred = sev_probs.argmax(axis=-1)
-    noise_logit_thr = float(np.log(evaluator.noise_threshold / (1.0 - evaluator.noise_threshold)))
-    y_noise_pred = (preds["noise_logit"] >= noise_logit_thr).astype(int)
+    nat_probs = softmax(preds["nature_logits"])
+    nat_pred = nat_probs.argmax(axis=-1)
+    kind_pred = preds["kind_logits"].argmax(axis=-1)
+    lenient_truth = np.where(nat_pred == y_also, y_also, y_nat)
 
-    dom_ece, dom_brier = compute_ece_brier(dom_probs, y_dom_true)
-    dom_conf = dom_probs.max(axis=-1)
-    sel80 = dom_conf >= 0.80
-    dom_per_class = f1_score(
-        y_dom_true, y_dom_pred, labels=list(range(len(DOMAIN_LABELS))), average=None, zero_division=0
-    )
-    sev_per_class = f1_score(
-        y_sev_true, y_sev_pred, labels=list(range(len(SEVERITY_LABELS))), average=None, zero_division=0
-    )
+    ece, brier = compute_ece_brier(nat_probs, y_nat)
+    conf = nat_probs.max(axis=-1)
+    sel80 = conf >= 0.80
+    ok_lenient = (nat_pred == y_nat) | (nat_pred == y_also)
 
     return {
-        "domain_macro_f1": float(f1_score(y_dom_true, y_dom_pred, average="macro")),
-        "severity_macro_f1": float(f1_score(y_sev_true, y_sev_pred, average="macro")),
-        "noise_f1": float(f1_score(y_noise_true, y_noise_pred, average="binary", zero_division=0)),
-        "domain_ece": dom_ece,
-        "domain_brier": dom_brier,
-        "domain_cov_80": float(sel80.mean()),
-        "domain_acc_80": float((y_dom_pred[sel80] == y_dom_true[sel80]).mean()) if sel80.any() else 0.0,
-        "domain_per_class_f1": {lbl: round(float(v), 4) for lbl, v in zip(DOMAIN_LABELS, dom_per_class)},
-        "severity_per_class_f1": {lbl: round(float(v), 4) for lbl, v in zip(SEVERITY_LABELS, sev_per_class)},
+        "nature_strict_macro_f1": float(f1_score(y_nat, nat_pred, average="macro", zero_division=0)),
+        "nature_lenient_macro_f1": float(f1_score(lenient_truth, nat_pred, average="macro", zero_division=0)),
+        "kind_macro_f1": float(f1_score(y_kind, kind_pred, average="macro", zero_division=0)),
+        "nature_ece": ece,
+        "nature_brier": brier,
+        "nature_cov_80": float(sel80.mean()),
+        "nature_lenient_acc_80": float(ok_lenient[sel80].mean()) if sel80.any() else 0.0,
     }
 
 
-def _pair_cosines(evaluator: OnnxLogEvaluator, rows: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray, float]:
-    emb_a = evaluator.predict_batch([to_record(r["a"]) for r in rows])["embedding"]
-    emb_b = evaluator.predict_batch([to_record(r["b"]) for r in rows])["embedding"]
-    norm_a = np.linalg.norm(emb_a, axis=-1)
-    norm_b = np.linalg.norm(emb_b, axis=-1)
-    max_norm_err = float(max(np.max(np.abs(norm_a - 1.0)), np.max(np.abs(norm_b - 1.0))))
-    cos = np.sum(emb_a * emb_b, axis=-1) / (norm_a * norm_b + 1e-12)
+def _pair_cosines(evaluator: OnnxAlertFoldEvaluator, rows: list[dict[str, Any]], key: str) -> tuple[np.ndarray, np.ndarray, float]:
+    ea = evaluator.predict_batch([_text_of(r["a"]) for r in rows])[key]
+    eb = evaluator.predict_batch([_text_of(r["b"]) for r in rows])[key]
+    na, nb = np.linalg.norm(ea, axis=-1), np.linalg.norm(eb, axis=-1)
+    norm_err = float(max(np.max(np.abs(na - 1.0)), np.max(np.abs(nb - 1.0))))
+    cos = np.sum(ea * eb, axis=-1) / (na * nb + 1e-12)
     scores = np.array([float(r["score"]) for r in rows])
-    return cos, scores, max_norm_err
+    return cos, scores, norm_err
 
 
-def calibrate_pair_threshold(evaluator: OnnxLogEvaluator, val_pairs_jsonl: str | Path) -> float:
+def calibrate_threshold(evaluator: OnnxAlertFoldEvaluator, val_pairs_jsonl: str | Path, key: str) -> float:
     rows = [json.loads(line) for line in Path(val_pairs_jsonl).open(encoding="utf-8") if line.strip()]
-    cos, scores, _ = _pair_cosines(evaluator, rows)
-    y_true = (scores >= 0.5).astype(int)
-    prec, rec, thr = precision_recall_curve(y_true, cos)
+    cos, scores, _ = _pair_cosines(evaluator, rows, key)
+    y = (scores >= 0.5).astype(int)
+    prec, rec, thr = precision_recall_curve(y, cos)
+    if len(thr) == 0:
+        return 0.5
     f1s = (2 * prec[:-1] * rec[:-1]) / np.clip(prec[:-1] + rec[:-1], 1e-9, None)
     return float(thr[int(np.argmax(f1s))])
 
 
-def eval_incident_pairs(
-    evaluator: OnnxLogEvaluator,
-    test_pairs_jsonl: str | Path,
+def eval_pairs(
+    evaluator: OnnxAlertFoldEvaluator,
+    pairs_jsonl: str | Path,
+    key: str,
     locked_threshold: float,
 ) -> dict[str, float]:
-    rows = [json.loads(line) for line in Path(test_pairs_jsonl).open(encoding="utf-8") if line.strip()]
-    cos, scores, max_norm_err = _pair_cosines(evaluator, rows)
+    rows = [json.loads(line) for line in Path(pairs_jsonl).open(encoding="utf-8") if line.strip()]
+    cos, scores, norm_err = _pair_cosines(evaluator, rows, key)
     y_all = (scores >= 0.5).astype(int)
-    overall_auc = float(roc_auc_score(y_all, cos))
+    overall_auc = float(roc_auc_score(y_all, cos)) if len(np.unique(y_all)) == 2 else 0.0
     locked_f1 = float(f1_score(y_all, (cos >= locked_threshold).astype(int), zero_division=0))
 
     hard_mask = np.isclose(scores, 0.75) | np.isclose(scores, 0.15)
@@ -203,15 +187,15 @@ def eval_incident_pairs(
     else:
         hard_auc, hard_f1 = 0.0, 0.0
 
-    rho = float(spearmanr(scores, cos).statistic)
+    rho = float(spearmanr(scores, cos).statistic) if len(scores) > 1 else 0.0
     return {
-        "pair_roc_auc": overall_auc,
-        "pair_hard_roc_auc": hard_auc,
-        "pair_hard_f1_at_val_thr": hard_f1,
-        "pair_f1_at_val_thr": locked_f1,
-        "pair_val_threshold": locked_threshold,
-        "pair_spearman": rho,
-        "embedding_max_norm_err": max_norm_err,
+        "roc_auc": overall_auc,
+        "hard_roc_auc": hard_auc,
+        "f1_at_val_thr": locked_f1,
+        "hard_f1_at_val_thr": hard_f1,
+        "val_threshold": locked_threshold,
+        "spearman": rho,
+        "max_norm_err": norm_err,
     }
 
 
@@ -257,67 +241,62 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--onnx", required=True)
     p.add_argument("--tokenizer-dir", default=None)
-    p.add_argument("--val-pairs", required=True, help="Calibrate cosine threshold on Val (never Test).")
+    p.add_argument("--val-dedup-pairs", required=True)
+    p.add_argument("--val-issue-pairs", required=True)
     p.add_argument("--test-templates", required=True)
-    p.add_argument("--test-pairs", required=True)
-    p.add_argument("--write-manifest", action="store_true", help="Write Val-calibrated threshold to manifest.json.")
+    p.add_argument("--test-dedup-pairs", required=True)
+    p.add_argument("--test-issue-pairs", required=True)
+    p.add_argument("--write-manifest", action="store_true")
     p.add_argument("--loghub-dir", default=None, help="Optional research-only diagnostic directory (not gated).")
     p.add_argument("--out", default="eval_report.json")
     args = p.parse_args()
 
-    ev = OnnxLogEvaluator(args.onnx, args.tokenizer_dir, intra_op_threads=1)
-    thr = calibrate_pair_threshold(ev, args.val_pairs)
+    ev = OnnxAlertFoldEvaluator(args.onnx, args.tokenizer_dir, intra_op_threads=1)
+    dedup_thr = calibrate_threshold(ev, args.val_dedup_pairs, "dedup_emb")
+    issue_thr = calibrate_threshold(ev, args.val_issue_pairs, "issue_emb")
+
     if args.write_manifest:
         mpath = Path(args.onnx).parent / "manifest.json"
         if mpath.exists():
             manifest = json.loads(mpath.read_text(encoding="utf-8"))
-            manifest["pair_optimal_threshold"] = round(thr, 4)
+            manifest["dedup_threshold"] = round(dedup_thr, 4)
+            manifest["issue_threshold"] = round(issue_thr, 4)
             mpath.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    cat_meta = eval_categorization(ev, args.test_templates, drop_all_metadata=False)
-    cat_text_only = eval_categorization(ev, args.test_templates, drop_all_metadata=True)
-    pairs = eval_incident_pairs(ev, args.test_pairs, locked_threshold=thr)
+    cat = eval_categorization(ev, args.test_templates)
+    dedup = eval_pairs(ev, args.test_dedup_pairs, "dedup_emb", dedup_thr)
+    issue = eval_pairs(ev, args.test_issue_pairs, "issue_emb", issue_thr)
 
-    report: dict[str, Any] = {
-        "with_metadata": cat_meta,
-        "text_only": cat_text_only,
-        "pairs": pairs,
-    }
+    report: dict[str, Any] = {"classification": cat, "dedup": dedup, "issue": issue}
     if args.loghub_dir and Path(args.loghub_dir).exists():
         report["research_only_loghub_2k"] = eval_loghub_2k_dir(args.loghub_dir)
 
     gates = [
-        ("Domain Macro F1 (meta)", cat_meta["domain_macro_f1"], 0.88),
-        ("Severity Macro F1 (meta)", cat_meta["severity_macro_f1"], 0.85),
-        ("Noise Detection F1 (meta)", cat_meta["noise_f1"], 0.94),
-        ("Cross-Service ROC-AUC (all)", pairs["pair_roc_auc"], 0.90),
-        ("Cross-Service ROC-AUC (0.75 vs 0.15)", pairs["pair_hard_roc_auc"], 0.85),
+        ("Nature Strict Macro F1", cat["nature_strict_macro_f1"], 0.85),
+        ("Kind Macro F1", cat["kind_macro_f1"], 0.78),
+        ("Dedup ROC-AUC", dedup["roc_auc"], 0.95),
+        ("Issue ROC-AUC (all)", issue["roc_auc"], 0.90),
+        ("Issue ROC-AUC (0.75 vs 0.15)", issue["hard_roc_auc"], 0.85),
     ]
-
     all_ok = True
-    print("\n=== Commercial-Safe Release Gate Summary ===")
+    print("\n=== AlertFold ONNX Evaluation Summary ===")
     for name, val, target in gates:
         ok = val >= target
         all_ok = all_ok and ok
-        print(f"  [{'PASS' if ok else 'FAIL'}] {name:<38} {val:.4f}  (gate >= {target:.2f})")
+        print(f"  [{'PASS' if ok else 'FAIL'}] {name:<32} {val:.4f}  (gate >= {target:.2f})")
 
     print(
-        f"  [INFO] Text-only Domain/Sev/Noise F1      "
-        f"{cat_text_only['domain_macro_f1']:.4f} / {cat_text_only['severity_macro_f1']:.4f} / {cat_text_only['noise_f1']:.4f}"
+        f"  [INFO] Nature Lenient F1 / Acc@0.80  {cat['nature_lenient_macro_f1']:.4f} / "
+        f"{cat['nature_lenient_acc_80']:.4f} (cov {cat['nature_cov_80']:.1%})"
     )
+    print(f"  [INFO] Dedup F1@val_thr({dedup_thr:.3f})       {dedup['f1_at_val_thr']:.4f}")
     print(
-        f"  [INFO] Domain ECE / Brier / Acc@0.80      "
-        f"{cat_meta['domain_ece']:.4f} / {cat_meta['domain_brier']:.4f} / "
-        f"{cat_meta['domain_acc_80']:.4f} (cov {cat_meta['domain_cov_80']:.1%})"
-    )
-    print(
-        f"  [INFO] Pair Spearman / F1@val_thr({thr:.3f})  "
-        f"{pairs['pair_spearman']:.4f} / {pairs['pair_f1_at_val_thr']:.4f} "
-        f"(hard F1 {pairs['pair_hard_f1_at_val_thr']:.4f})"
+        f"  [INFO] Issue F1@val_thr({issue_thr:.3f})       {issue['f1_at_val_thr']:.4f} "
+        f"(hard F1 {issue['hard_f1_at_val_thr']:.4f}, spearman {issue['spearman']:.4f})"
     )
     if "research_only_loghub_2k" in report:
         lh = report["research_only_loghub_2k"]
-        print(f"  [DIAGNOSTIC / RESEARCH-ONLY] Loghub-2k    {lh['systems']} systems | GA={lh['macro_ga']:.4f} | ARI={lh['macro_ari']:.4f}")
+        print(f"  [DIAGNOSTIC / RESEARCH-ONLY] Loghub-2k  {lh['systems']} systems | GA={lh['macro_ga']:.4f} | ARI={lh['macro_ari']:.4f}")
 
     Path(args.out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     sys.exit(0 if all_ok else 1)
