@@ -50,11 +50,12 @@ ROOT = Path(__file__).resolve().parent.parent
 KINDS_GUIDE_PATH = ROOT / "data/KINDS.md"
 PROMPTS_DIR = ROOT / "training/prompts"
 
-PROMPT_TAG = str(SHARED.get("encoder", {}).get("prompt_tag", "kinds-v2"))
+PROMPT_TAG = str(SHARED.get("encoder", {}).get("prompt_tag", "kinds-v3"))
 PROMPT_TIGHTENINGS = (
     "Use other ONLY as a last resort when the text is clearly not an operational problem, update, "
     "vulnerability, security event, or actionable task. If any specific kind fits, always choose "
     "the specific kind over other.\n"
+    "misconfiguration, end-of-support, hardware, and errors are never other.\n"
     "The word 'deployment' alone does not make an alert deploy-failed: 0/N replicas ready is down, "
     "fewer than wanted (e.g. 2/3) is redundancy, and deploy-failed is only for a failed build, "
     "rollout, upgrade, or config load.\n"
@@ -487,7 +488,7 @@ def build_system_prompt(guide: str) -> str:
         "You are a senior SRE labeling normalized alerts and logs for AlertFold.\n"
         "Label strictly from what the text says happened; source, severity, and query are not used.\n\n"
         f"{guide.strip()}\n\n"
-        "### Extra Tie-Breaking Rules (v2)\n"
+        "### Extra Tie-Breaking Rules (v3)\n"
         f"{PROMPT_TIGHTENINGS}\n\n"
         "Output ONLY valid JSON matching the provided schema. Keep rationale concise."
     )
