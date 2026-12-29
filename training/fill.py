@@ -128,7 +128,7 @@ def beyond(number: str, key: str, rests: list[str], turn: int = 0) -> str:
     if less and not more and float(number) >= min(less) > 0:
         limit = min(less)
         # Fewer than one node is none, but less than 1% or 1 GB can be 0.8.
-        if limit == 1 and not re.fullmatch(r"%|percent|[a-z]{1,2}|[kmgt]i?b\w*|\w*bytes?|\w*sec\w*|min\w*|hours?|days?|weeks?|cores?", unit, re.I):
+        if limit == 1 and not re.match(r"(%|percent|[a-z][a-z]?|[kmgt]ib|(kilo|mega|giga|tera)?bytes?|(milli|micro)?sec(ond)?s?|min(ute)?s?|hours?|days?|weeks?|cores?)$", unit, re.I):
             return "0"
         return f"{max(min(limit - 1, round(limit * 0.8)) - turn, 0) if limit.is_integer() and limit > 1 else limit * 0.8 / (turn + 1):.6g}"
     return number
