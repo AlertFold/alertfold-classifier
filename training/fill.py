@@ -94,6 +94,34 @@ def percents(key: str, rests: list[str], of_a_limit: bool) -> list[str] | None:
     return (["80", "75"] if of_a_limit else ["96", "98"]) if high else (["10", "15"] if of_a_limit else ["3", "4"])
 
 
+MORE = r"above|over|exceed\w*|(?:more|greater|higher|larger|longer|older) than|>=?"
+LESS = r"below|under|(?:less|fewer|lower|smaller|shorter) than|<=?"
+
+
+def beyond(number: str, key: str, rests: list[str]) -> str:
+    """The number, or another one when it contradicts a limit that the alert says in the same unit: 180% is above 150%."""
+    unit = next((found[1] for rest in rests if (found := re.match(r"\s?(%|[A-Za-z]+\b)", rest)) and found[1].lower() not in ("of", "in", "for", "on", "is", "and", "or", "at", "to", "from")), None)
+    if not unit:
+        return number
+    alert = re.sub(r"\{\{.*?\}\}", " ", HELM.sub("", key), flags=re.S)
+
+    def limits(words):
+        # "above the defined threshold of 600secs", but not "over the last 5 minutes"
+        found = re.findall(rf"(?:^|(?<=[\s(]))(?:{words})\s*(?:(?!last\b|past\b|prior\b|previous\b)[a-z]+ ){{0,4}}(\d+(?:\.\d+)?)\s?{re.escape(unit)}(?![A-Za-z])", alert, re.I)
+        return [float(limit) for limit in found]
+
+    more, less = limits(MORE), limits(LESS)
+    if more and not less and float(number) <= max(more):
+        limit = max(more)
+        # A part of something isn't more than all of it, and there are no 2.4 nodes.
+        part = unit in ("%", "percent") and limit < 100
+        return f"{(limit + 100) / 2 if part else max(limit + 1, round(limit * 1.2)) if limit.is_integer() else limit * 1.2:.6g}"
+    if less and not more and float(number) >= min(less) > 0:
+        limit = min(less)
+        return f"{min(limit - 1, round(limit * 0.8)) if limit.is_integer() and limit > 1 else limit * 0.8:.6g}"
+    return number
+
+
 def positional(text: str) -> str:
     """The %s of Jsonnet, whose values are in another place: a limit or a time. After a word, it is something optional."""
     text = re.sub(r"(?<![^\s(])%[sd](?=%%)", "80", text)
@@ -129,11 +157,12 @@ def fill(text: str, key: str | None = "") -> str:
         rests = [*after(key, name), rest]     # a name has one value, so all of its places decide
         if some is WORDS["percent"] or (some is WORDS["value"] and any(re.match(r" ?%(?![sdv]\b|\()", rest) for rest in rests)):
             some = percents(key, rests, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
-        # The labels of an alert are of the same server as its instance, and count2 is another number than count.
+        # The labels of an alert are of the same server as its instance, and what is there again is another value.
         start, of, which = ("instance=", WORDS["instance"], "instance") if some is WORDS["labels"] else ("", some, name.lower())
-        again = re.fullmatch(r"count(\d)", which)
-        number = int(hashlib.sha256(f"{key}{'count' if again else which}".encode()).hexdigest(), 16) + (int(again[1]) - 1 if again else 0)
-        return start + of[number % len(of)]
+        again = re.fullmatch(r"([a-z]\w*?)_again(\d)", which)
+        number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
+        value = start + of[number % len(of)]
+        return beyond(value, key, rests) if of[0].isdigit() and not limit(match[0], name) and "threshold" not in which else value
 
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often

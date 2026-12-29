@@ -461,7 +461,7 @@ def placeholder(node: str) -> str:
 
 def written(text: str, values: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
-    left, counts = iter(values), {}
+    left, known = iter(values), {}
 
     def one(sign):
         if sign[0] == "%%":
@@ -472,10 +472,10 @@ def written(text: str, values: list[str]) -> str:
             return placeholder(value)
         value = next(left, "value")
         name = "{{ count }}" if sign[1] == "d" else placeholder(value)
-        if name != "{{ count }}":
-            return name
-        number = counts.setdefault(value, len(counts) + 1)     # "from 3 to 12", and not the same number twice
-        return name if number == 1 else f"{{{{ count{number} }}}}"
+        # "from 3 to 12", and not the same value for two different ones.
+        same = known.setdefault(name, {})
+        number = same.setdefault(value, len(same) + 1)
+        return name if number == 1 else name.replace(" }}", f"_again{number} }}}}")
 
     return re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text).replace("}}{{", "}} {{")
 

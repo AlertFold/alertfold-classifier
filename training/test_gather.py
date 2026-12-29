@@ -298,7 +298,7 @@ func mount() {
 """
         names = assigned(code, {})
         self.assertEqual({name: names[name] for name in ("one", "two", "three", "four", "five", "six")},
-                         {"one": "", "two": "", "three": "Rollout is not healthy: {{ count }} of {{ count2 }} pods, {{ error }}", "four": "", "five": "", "six": "It is down"})
+                         {"one": "", "two": "", "three": "Rollout is not healthy: {{ count }} of {{ count_again2 }} pods, {{ error }}", "four": "", "five": "", "six": "It is down"})
         self.assertEqual(len(list(calls(r"\.Event", code))), 2)
         code = """
 func run() {
@@ -317,7 +317,7 @@ func run() {
         self.assertEqual((names["message"], names["other"]), ("The disk is low", "This one stays"))
         for code, wanted in (('if bad { message = "Inner one" }', "Inner one"), ('if bad { message := "Inner one" }', "Outer one"), ('if bad { message = "Inner one"; stop() }', "Inner one"), ('message = join([]string{"a", "b"})', "")):
             self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
-        for given, wanted in ((["tries", "tries"], "{{ count }} and {{ count }}"), (["old", "new"], "{{ count }} and {{ count2 }}")):
+        for given, wanted in ((["tries", "tries"], "{{ count }} and {{ count }}"), (["old", "new"], "{{ count }} and {{ count_again2 }}")):
             self.assertEqual(gather.written("%d and %d", given), wanted)
         self.assertEqual(gather.written("Mount %s%s failed: %v%s", ["pod.Name", "node.Name", "err", "detail"]), "Mount {{ pod }} {{ node }} failed: {{ err }}")
 
@@ -331,6 +331,11 @@ func run() {
         self.assertRegex(fill(text, text), "at 9[68]%")
         text = "used more than 75% for <%= p('time') %><% if_p('values') do | off | %> <% if !(off) %> <%= ': {{$value}}%' %> <% end %> <% end %>"
         self.assertRegex(fill(text, text), r"^used more than 75% for (12m|3h|2 days) : 9[68]%$")
+        for text, wanted in {"Requests are {{ $value }}% of the prior 50 minute baseline which is above the threshold of 150%.": "180", "CPU {{ $value }}% is more than 98%": "99", "Only {{ $value }}% left, less than 1%": "0.8",
+                             "Lag is above the defined threshold of 600secs. Current value is {{ $value }}secs": "720", "Fewer than 3 nodes: {{ $value }} nodes": "2", "Using {{ $value }} percent, above 90 percent": "95"}.items():
+            self.assertRegex(fill(text, text), rf"(?<![\d.]){re.escape(wanted)}(?=[% a-z])", text)
+        self.assertRegex(fill("{{ $value }} minutes late, seen over the last 500 minutes", "{{ $value }} minutes late, seen over the last 500 minutes"), r"^\d\d? minutes")
+        self.assertEqual(len(set(re.findall(r"\d+", fill(gather.written("%s of %s", ["count(a)", "count(b)"]), "x")))), 2)
         text = "Usage is above {{ $threshold }}%: {{ $value }}%"
         limit, now = re.findall(r"\d+", fill(text, text))
         self.assertLess(int(limit), int(now))
@@ -338,7 +343,7 @@ func run() {
         for turn in range(9):
             server, labels = re.findall("(?:instance |instance=)([\\w-]+)", fill("Slow (instance {{ $labels.instance }}) LABELS: {{ $labels }}", str(turn)))
             self.assertEqual(server, labels)
-            self.assertNotRegex(fill("Scaled from {{ count }} to {{ count2 }}", str(turn)), r"from (\d+) to \1$")
+            self.assertNotRegex(fill("Scaled from {{ count }} to {{ count_again2 }}", str(turn)), r"from (\d+) to \1$")
         self.assertEqual(clean("Check your <a href='x'>settings</a>. It <b>fails</b> now", None), "Check your settings. It fails now")
 
     def test_positional_values(self):
