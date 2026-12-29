@@ -7,19 +7,35 @@ Engineering plan for a single CPU-friendly INT8 ONNX encoder (`max_length=256`, 
 
 Two specialized 128-dim projection heads eliminate the conflict between exact deduplication and broad root-cause correlation with negligible CPU overhead (`< 0.1 ms`).
 
-## 1. Candidate Backbones (Probe Verified: Python ONNX + Rust `tokenizers`/`ort`)
+## 1. Candidate Backbones (Verified on 4 CPUs: ORT `1.32.0`, 1 Thread, `taskset`)
 
-| Candidate Backbone | Params / Shape | Architecture | Pooling | Size (`fp32` / `gather-i8` / `dyn-i8`) | `gather-i8` p95 (64/128/256 tok, M4 Max 1T) | `dyn-i8` cos (`dedup`/`issue`) | License |
-|---|---|---|---|---|---|---|---|
-| `jhu-clsp/ettin-encoder-17m` | ~17M / 7L × 256d | ModernBERT | `mean` | 67.7 / 29.1 / 17.2 MB | **2.32 / 4.40 / 9.39 ms** | **0.9990 / 0.9990** | MIT |
-| `ibm-granite/granite-embedding-30m-english` | 30.3M / 6L × 384d | RoBERTa | `cls` | 121.1 / 62.7 / 30.6 MB | 3.89 / 7.40 / 15.76 ms | **0.8986 / 0.8923 (fail)** | Apache-2.0 |
-| `ibm-granite/granite-embedding-small-english-r2` | 47.7M / 12L × 384d | ModernBERT | `cls` | 191.4 / 133.5 / 48.3 MB | 9.66 / 17.29 / 36.57 ms | 0.9989 / 0.9992 | Apache-2.0 |
+| Candidate Backbone | Params / Shape | Pooling | Size (`fp32` / `gather-i8` / `dyn-i8`) | License |
+|---|---|---|---|---|
+| `jhu-clsp/ettin-encoder-17m` | ~17M / 7L × 256d (ModernBERT) | `mean` | 67.7 / 29.1 / 17.2 MB | MIT |
+| `ibm-granite/granite-embedding-30m-english` | 30.3M / 6L × 384d (RoBERTa) | `cls` | 121.1 / 62.7 / 30.6 MB | Apache-2.0 |
+| `ibm-granite/granite-embedding-small-english-r2` | 47.7M / 12L × 384d (ModernBERT) | `cls` | 191.4 / 133.5 / 48.3 MB | Apache-2.0 |
 
-Verified with `tokenizers` (`wordpiece` + `bpe`) and `ort =2.0.0-rc.15` (`intra_op_num_threads=1`, `ORT_SEQUENTIAL`, `enable_mem_pattern=false`, arena disabled):
-- All 3 matched Python `AutoTokenizer` token IDs identically (`len=25/25`) and `gather-i8` outputs within `max_abs <= 1e-6`.
-- **`granite-30m` degraded sharply under full `dynamic-i8`** (`cos=0.892`, and slower than `gather-i8`), while `gather-i8` held `cos >= 0.99983` on all 3 backbones. Always evaluate the full quantization ladder before picking an INT8 artifact.
+### Single-Core Latency (`gather-i8`, `p50 / p95` ms at 64 / 128 / 256 tok)
 
-Pooling is configured explicitly per backbone (`cls` for IBM Granite, `mean` for Ettin) and stored in both `best_model.pt` and `manifest.json`.
+| Machine | `ettin-17m` | `granite-30m` | `granite-r2` |
+|---|---|---|---|
+| **Apple M4 Max** (ARM64) | 2.2 / 2.3 \| 4.2 / 4.4 \| 9.0 / 9.4 | 3.8 / 3.9 \| 7.2 / 7.4 \| 15.3 / 15.8 | 9.2 / 9.7 \| 17.0 / 17.3 \| 36.0 / 36.6 |
+| **Intel i7-8700** (`win-build-01`, x86_64, load 4.7) | 6.8 / 7.1 \| 13.0 / 17.1 \| 27.3 / 29.8 | 16.1 / 19.0 \| 31.3 / 34.3 \| 91.3 / 110.9 | 52.9 / 67.7 \| 84.3 / 131.4 \| 197.5 / 268.9 |
+| **AMD EPYC-Rome** (`wrk-compute-02`, x86_64, load 0.11) | 8.9 / 9.9 \| 17.0 / 18.2 \| 35.8 / 38.4 | 20.8 / 23.0 \| 41.7 / 46.8 \| 85.3 / 91.1 | 53.3 / 57.4 \| 105.5 / 114.6 \| 213.9 / 239.7 |
+| **Raspberry Pi 5** (`rpi5-1`, Cortex-A76 2.4 GHz) | 20.2 / 20.2 \| 41.7 / 41.9 \| 96.9 / 100.3 | 49.4 / 51.1 \| 102.4 / 102.7 \| 222.5 / 223.3 | 129.8 / 130.1 \| 269.2 / 273.1 \| 580.8 / 586.5 |
+
+*ARM64-only `dynamic-i8` on Pi 5:* `ettin-17m` drops to **10.2 / 21.8 / 56.8 ms p50** (`cos=0.995`, 17.2 MB); `granite-r2` drops to 52.6 / 113.6 / 272.0 ms p50 (`cos=0.996`, 48.3 MB).
+
+### Cross-Architecture Quantization Finding (`cos_dedup / cos_issue` vs. FP32)
+
+| Quantization | `ettin-17m` (ARM64 / x86_64) | `granite-30m` (ARM64 / x86_64) | `granite-r2` (ARM64 / x86_64) |
+|---|---|---|---|
+| **`gather-i8` (universal)** | **0.99997 / 0.99997** (all 4 CPUs, `max_abs=0.000000`) | **0.99984 / 0.99983** (all 4 CPUs, `max_abs=0.000001`) | **0.99994 / 0.99993** (all 4 CPUs, `max_abs=0.000001`) |
+| **`dynamic-i8` (DO NOT share!)** | Pi 5: `0.995 / 0.996` \| **x86: `0.223 / 0.162` (broken)** | Pi 5: `0.878 / 0.888` \| **x86: `0.876 / 0.883` (broken)** | Pi 5: `0.996 / 0.997` \| **x86: `0.104 / 0.216` (broken)** |
+
+- Use **`gather-i8`** as the universal cross-arch artifact (exact parity across x86_64 and ARM64). Only use `dynamic-i8` on ARM64 in a per-arch build after re-checking trained-weight drift on `Val`—never ship it to x86_64.
+- All 3 backbones matched Python `AutoTokenizer` token IDs identically in Rust (`tokenizers` with `bpe`, `len=25/25`) and `ort =2.0.0-rc.15` outputs within `max_abs <= 1e-6`.
+- Pooling is configured explicitly per backbone (`cls` for IBM Granite, `mean` for Ettin) and stored in both `best_model.pt` and `manifest.json`.
 
 ## 2. Data Corpus & `data/RAW.md` Gaps (AGPL-3.0 Safe)
 
