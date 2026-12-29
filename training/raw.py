@@ -29,11 +29,13 @@ STARTS = {
     # The third clause is the one about names that can't be used to endorse. A fourth is about advertising.
     "BSD-2-Clause": "Redistribution and use in source and binary forms(?!.*(endorse or promote|advertising materials))",
     "BSD-3-Clause": "Redistribution and use in source and binary forms(?!.*advertising materials).*endorse or promote",
-    "GPL-2.0-or-later": r"(?i)GNU (GPL|General Public License).{0,90}(version |v\.)2.{0,40}at your option",
+    "CC0-1.0": "CC0 1.0 Universal",
+    "GPL-2.0-or-later": r"(?i)SPDX-License-Identifier: GPL-2\.0-or-later|GNU (GPL|General Public License).{0,90}(version |v\.)2.{0,40}at your option",
     "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3",
     "LGPL-2.1-or-later": "SPDX-License-Identifier: LGPL-2.1-or-later",
     "LGPL-3.0": "GNU LESSER GENERAL PUBLIC LICENSE Version 3",
     "AGPL-3.0": "(?i)GNU Affero General Public License (as published by the Free Software Foundation, either )?version 3",
+    "MPL-2.0": r"Mozilla Public License Version 2\.0",
     "CC-BY-4.0": "Attribution 4.0 International",
 }
 

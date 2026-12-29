@@ -100,16 +100,16 @@ use = "alerts"
 what = "PostgreSQL in Kubernetes"
 license = "Apache-2.0"
 commit = "2a11e517e49d608d1ce8c07e34deef5990086b9e"
-files = ["/docs/src/samples/monitoring/"]
+files = ["/docs/src/samples/monitoring/", "/internal/**/*.go", "/pkg/**/*.go"]
 
 [[repository]]
 name = "strimzi/strimzi-kafka-operator"
 group = "Prometheus rules"
 use = "alerts"
-what = "Kafka"
+what = "Kafka: its rules, and what its operator warns about"
 license = "Apache-2.0"
 commit = "c1a8b31beeb25be98d0ba81d98442132917e327e"
-files = ["/examples/metrics/"]
+files = ["/examples/metrics/", "/cluster-operator/src/main/java/**/*.java"]
 
 [[repository]]
 name = "VictoriaMetrics/VictoriaMetrics"
@@ -191,6 +191,303 @@ what = "What Wikimedia's teams are told about its servers"
 license = "Apache-2.0"
 commit = "a47ff9b96ed769aa18c9c5d1ee6ef12288adbb0b"
 files = ["/team-*/*.yaml", "!*_test.yaml"]
+
+[[repository]]
+name = "truvity/nats"
+group = "Prometheus rules"
+use = "alerts"
+what = "NATS and JetStream"
+license = "MIT"
+commit = "32888ae457b85ab0cde51cdc0bbb0410d93630e7"
+files = ["/charts/nats-broker/templates/alerts.yaml"]
+
+[[repository]]
+name = "pgsty/pigsty"
+group = "Prometheus rules"
+use = "alerts"
+what = "PostgreSQL, etcd, Kafka, Redis, MinIO and servers"
+license = "Apache-2.0"
+commit = "877a2a7c429bbea745e3f41194930d02fb657fd4"
+files = ["/files/victoria/rules/*.yml"]
+
+[[repository]]
+name = "cozystack/cozystack"
+group = "Prometheus rules"
+use = "alerts"
+what = "etcd, Kafka, PostgreSQL and clusters"
+license = "Apache-2.0"
+commit = "864df05fb8786b2c07d15563d8da6af9479c2b4a"
+files = ["/packages/apps/postgres/templates/prometheus-rules.yaml", "/packages/extra/etcd/templates/prometheus-rules.yaml", "/packages/system/kafka-operator/alerts/*.yaml", "/packages/system/keda/templates/alerts.yaml", "/packages/system/monitoring-agents/alerts/*.yaml"]
+
+[[repository]]
+name = "AutoMQ/automq"
+group = "Prometheus rules"
+use = "alerts"
+what = "Kafka"
+license = "Apache-2.0"
+commit = "93b9ed8383e4480b32f245ac666618d840e80289"
+files = ["/docker/telemetry/prometheus/rules/*.yml"]
+
+[[repository]]
+name = "redpanda-data/observability"
+group = "Prometheus rules"
+use = "alerts"
+what = "Redpanda, which speaks like Kafka"
+license = "Apache-2.0"
+commit = "a893cc87dc4f0d4e2a0231912542d724c7314d93"
+files = ["/demo/config/alert-definitions.yml", "/demo/config/prometheus/alert-rules.yml"]
+
+[[repository]]
+name = "confluentinc/jmx-monitoring-stacks"
+group = "Prometheus rules"
+use = "alerts"
+what = "Kafka, Kafka Connect and ZooKeeper"
+license = "Apache-2.0"
+commit = "f376263fc6d7270185ab6abab9a8c379079e2a92"
+files = ["/jmxexporter-prometheus-grafana/assets/prometheus/prometheus-alerts/*.yml", "/jmxexporter-prometheus-grafana/assets/prometheus/prometheus-config/alert.rules"]
+
+[[repository]]
+name = "nats-io/nats-server"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What NATS warns about in its log"
+license = "Apache-2.0"
+commit = "164418744058e704ded16bd015c6804e6c06b5c0"
+files = ["/server/*.go"]
+
+[[repository]]
+name = "nats-io/jsm.go"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Notices of JetStream, and what `nats server check` finds"
+license = "Apache-2.0"
+commit = "4603604f5d72929f8d591d2966a7c377356e3fca"
+files = ["/api/jetstream/advisory/*.go", "/monitor/*.go"]
+
+[[repository]]
+name = "etcd-io/etcd"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What etcd warns about in its log"
+license = "Apache-2.0"
+commit = "ebc79446e22b1771bc940bc5833cb7f5ecf01383"
+files = ["/server/auth/*.go", "/server/etcdserver/**/*.go", "/server/storage/**/*.go"]
+
+[[repository]]
+name = "Altinity/clickhouse-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "ClickHouse, its Keeper, ZooKeeper and backups"
+license = "Apache-2.0"
+commit = "9fda0d663734dcfdde4f51a841ece404047a590e"
+files = ["/deploy/prometheus/prometheus-alert-rules-*.yaml"]
+
+[[repository]]
+name = "percona/pmm"
+group = "Prometheus rules"
+use = "alerts"
+what = "MySQL, MongoDB, PostgreSQL, ProxySQL, Valkey and Redis"
+license = "AGPL-3.0"
+commit = "64d332f38271383f552155f2acc0b4a606d9c3b2"
+files = ["/managed/data/alerting-templates/*.yml"]
+
+[[repository]]
+name = "red-hat-storage/ocs-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Storage of OpenShift"
+license = "Apache-2.0"
+commit = "bf27001676d24b17f135ed902e88a1aae7ea46b8"
+files = ["/metrics/deploy/prometheus-ocs-rules*.yaml"]
+
+[[repository]]
+name = "piraeusdatastore/piraeus-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Replicated disks of DRBD and LINSTOR"
+license = "Apache-2.0"
+commit = "cd8f0676b897ef290d1e8b099b4c063f2839733b"
+files = ["/config/extras/monitoring/alerts.yaml"]
+
+[[repository]]
+name = "canonical/hardware-observer-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "RAID controllers, disks, sensors and GPUs of servers"
+license = "Apache-2.0"
+commit = "ebe49cab59a1b1fed7835840c55a4232b32b4e6f"
+files = ["/src/prometheus_alert_rules*/*.yaml"]
+
+[[repository]]
+name = "Obmondo/KubeAid"
+group = "Prometheus rules"
+use = "alerts"
+what = "Linux servers: disks, RAID, ZFS, mail, DNS, backups and updates"
+license = "AGPL-3.0"
+commit = "01b595529829f5a91c9875420d01732d75920f42"
+files = ["/argocd-helm-charts/prometheus-linuxaid/rules/*.yaml"]
+
+[[repository]]
+name = "DrDroidLab/prometheus-alert-templates"
+group = "Prometheus rules"
+use = "alerts"
+what = "Databases, queues and Kubernetes"
+license = "MIT"
+commit = "029573c4dc3034f14f99dd125dadb2d6a3582913"
+files = ["/**/*-template.yaml", "/**/*-template.yml"]
+
+[[repository]]
+name = "GoogleCloudPlatform/prometheus-engine"
+group = "Prometheus rules"
+use = "alerts"
+what = "Databases, proxies and other servers"
+license = "Apache-2.0"
+commit = "aadf8fb3a83b9fc96ebcfe0d1e063e252cd5c073"
+files = ["/examples/*/rules.yaml"]
+
+[[repository]]
+name = "3scale-sre/prometheus-exporter-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Databases, web checks and services of AWS"
+license = "Apache-2.0"
+commit = "cfcdbec6747269fb524a37e0f281075da7002c5f"
+files = ["/prometheus-rules/*.yaml"]
+
+[[repository]]
+name = "dcos/prometheus-alert-rules"
+group = "Prometheus rules"
+use = "alerts"
+what = "Cassandra, Elasticsearch, Kafka and storage"
+license = "Apache-2.0"
+commit = "3e597c4c146ab08c6f257aaeada12e9aae482358"
+files = ["/rules/**/*.yml"]
+
+[[repository]]
+name = "pluralsh/plural-artifacts"
+group = "Prometheus rules"
+use = "alerts"
+what = "Kafka, MongoDB, Redis, InfluxDB and MySQL"
+license = "Apache-2.0"
+commit = "6c1ea2f7fb2099b03ce820a6c34fed2f7446ecc7"
+files = ["/kafka/helm/**/prometheusrule*.yaml", "/mongodb/helm/**/prometheusrule*.yaml", "/redis/helm/**/prometheusrule*.yaml", "/influx/helm/**/prometheusrule*.yaml", "/kubeflow/helm/**/prometheusrule*.yaml"]
+
+[[repository]]
+name = "autobase-tech/autobase"
+group = "Prometheus rules"
+use = "alerts"
+what = "PostgreSQL with Patroni, pgBackRest and etcd"
+license = "MIT"
+commit = "acd480857479e04087fbce5c2b0850766dd77701"
+files = ["/automation/roles/prometheus_exporters/files/prometheus_alerts.yml"]
+
+[[repository]]
+name = "canonical/postgresql-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Patroni, pgBackRest and PgBouncer"
+license = "Apache-2.0"
+commit = "9a3f13ad6ee264e2b8de54e7b8dc7592d404a703"
+files = ["/src/prometheus_alert_rules/pa*_rules.yaml", "/src/prometheus_alert_rules/pg*_rules.yaml"]
+
+[[repository]]
+name = "rabbitmq/cluster-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "RabbitMQ"
+license = "MPL-2.0"
+commit = "673b6ee2a5d958cae833db74e574489874ffb16f"
+files = ["/observability/prometheus/rules/**/*.y*ml"]
+
+[[repository]]
+name = "totvslabs/couchbase-exporter"
+group = "Prometheus rules"
+use = "alerts"
+what = "Couchbase"
+license = "MIT"
+commit = "85b6cee2aa3754530533f8eb36c218d80aea362e"
+files = ["/prometheus/rules/*.yml"]
+
+[[repository]]
+name = "openshift/elasticsearch-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Elasticsearch"
+license = "Apache-2.0"
+commit = "81cd6e70c15eea7c947e5f2aee3a9a2ba3b0806e"
+files = ["/files/prometheus_alerts.yml"]
+
+[[repository]]
+name = "apache/solr"
+group = "Prometheus rules"
+use = "alerts"
+what = "Solr"
+license = "Apache-2.0"
+commit = "ac63fa007d3726dc782e42fa8bdd53853074f292"
+files = ["/solr/monitoring/mixin/alerts/*.libsonnet"]
+
+[[repository]]
+name = "VictoriaMetrics/VictoriaLogs"
+group = "Prometheus rules"
+use = "alerts"
+what = "VictoriaLogs and what collects its logs"
+license = "Apache-2.0"
+commit = "b1d78c266e169d14ffde702586793e9ccc5ab90b"
+files = ["/deployment/docker/rules/*.yml"]
+
+[[repository]]
+name = "metallb/metallb"
+group = "Prometheus rules"
+use = "alerts"
+what = "Addresses that MetalLB gives"
+license = "Apache-2.0"
+commit = "ef9ab5d843dacd7368f1b62e0c8a62547e815e91"
+files = ["/charts/metallb/templates/prometheusrules.yaml"]
+
+[[repository]]
+name = "openshift/cluster-monitoring-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Clusters of OpenShift"
+license = "Apache-2.0"
+commit = "6471cbc3b19a2544940628dd31a21eb7c75ba7af"
+files = ["/assets/**/*prometheus-rule*.yaml"]
+
+[[repository]]
+name = "openshift/cluster-etcd-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "etcd of OpenShift"
+license = "Apache-2.0"
+commit = "e4a5c63a29e84fc834334f58dba39ad73cf30acc"
+files = ["/manifests/*prometheusrule.yaml", "/jsonnet/*.libsonnet"]
+
+[[repository]]
+name = "openshift/machine-config-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Servers of OpenShift"
+license = "Apache-2.0"
+commit = "8dbf77f501c8cff75c94170c84266d956c8f5ec0"
+files = ["/install/*prometheus-rules.yaml"]
+
+[[repository]]
+name = "openshift/cluster-storage-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "Volumes of vSphere and OpenShift"
+license = "Apache-2.0"
+commit = "046eb99957960ef1ce8815917796f8f41d5908b4"
+files = ["/assets/**/*prometheusrule*.yaml", "/manifests/*prometheusrules.yaml"]
+
+[[repository]]
+name = "openshift/cluster-ingress-operator"
+group = "Prometheus rules"
+use = "alerts"
+what = "HAProxy and names of OpenShift"
+license = "Apache-2.0"
+commit = "ef284f738fe2b430cf693f02743fffc98621ca67"
+files = ["/manifests/*prometheusrules.yaml"]
 
 [[repository]]
 name = "netdata/netdata"
@@ -492,17 +789,17 @@ files = ["/homeassistant/components/*/strings.json"]
 name = "fail2ban/fail2ban"
 group = "Messages about attacks"
 use = "alerts"
-what = "What fail2ban sends, and log lines of attacks on 80 services"
+what = "What fail2ban sends when it bans an address"
 license = "GPL-2.0-or-later"
 license-file = "README.md"
 commit = "749cbebcebb42457b0049b528e27721b779d70ac"
-files = ["/config/action.d/*mail*.conf", "/fail2ban/tests/files/logs/"]
+files = ["/config/action.d/apprise.conf", "/config/action.d/*mail*.conf"]
 
 [[repository]]
 name = "crowdsecurity/crowdsec"
 group = "Messages about attacks"
 use = "alerts"
-what = "What CrowdSec sends"
+what = "What CrowdSec sends when it bans an address"
 license = "MIT"
 commit = "812f8b102336812ee8540c1ca3276c6bf40aca00"
 files = ["/cmd/notification-*/*.yaml"]
@@ -618,6 +915,230 @@ what = "Dates of the end of support of 490 products"
 license = "MIT"
 commit = "04b0732fbc1f428c0aa32d78d678acec1f13e551"
 files = ["/products/*.md"]
+
+[[repository]]
+name = "kubernetes/kubernetes"
+group = "Kubernetes events"
+use = "alerts"
+what = "What Kubernetes reports about its nodes, pods, volumes and jobs"
+license = "Apache-2.0"
+commit = "61b3841fb8dc311affbbc448a5a98760ee44a363"
+files = ["/pkg/kubelet/**/*.go", "/pkg/controller/**/*.go", "/pkg/scheduler/**/*.go", "/pkg/proxy/**/*.go"]
+
+[[repository]]
+name = "longhorn/longhorn-manager"
+group = "Kubernetes events"
+use = "alerts"
+what = "Replicated volumes, snapshots and backups"
+license = "Apache-2.0"
+commit = "f71d69dd41a3d7635162ca422b0f895b7d02c59b"
+files = ["/controller/*.go", "/constant/*.go"]
+
+[[repository]]
+name = "cert-manager/cert-manager"
+group = "Kubernetes events"
+use = "alerts"
+what = "Certificates that are issued and renewed"
+license = "Apache-2.0"
+commit = "d8585dac781523e0638d7c583c7e7a4793d8ec3a"
+files = ["/pkg/**/*.go", "/internal/**/*.go"]
+
+[[repository]]
+name = "zalando/postgres-operator"
+group = "Kubernetes events"
+use = "alerts"
+what = "PostgreSQL clusters of another operator"
+license = "MIT"
+commit = "0124cf077d39380536a0ca31b552ec3005c90f8c"
+files = ["/pkg/**/*.go"]
+
+[[repository]]
+name = "argoproj/argo-rollouts"
+group = "Kubernetes events"
+use = "alerts"
+what = "Deployments in steps"
+license = "Apache-2.0"
+commit = "0c1c2cd923e07bb3b64cd8f3c0d61d8a66198d32"
+files = ["/**/*.go"]
+
+[[repository]]
+name = "argoproj/argo-workflows"
+group = "Kubernetes events"
+use = "alerts"
+what = "Jobs with several steps"
+license = "Apache-2.0"
+commit = "5f1984c0e85f7290b1275a0eef5eccd4e18cd4b4"
+files = ["/workflow/**/*.go"]
+
+[[repository]]
+name = "kedacore/keda"
+group = "Kubernetes events"
+use = "alerts"
+what = "Applications that grow with their work"
+license = "Apache-2.0"
+commit = "37545b82d82f44e02db88dc32659b5521d652298"
+files = ["/pkg/**/*.go", "/controllers/**/*.go"]
+
+[[repository]]
+name = "coreruleset/coreruleset"
+group = "Security detections"
+use = "alerts"
+what = "Attacks on websites that a firewall sees"
+license = "Apache-2.0"
+commit = "b8531dd5b73cff9adf30bc3f05cc393c25cbd3f2"
+files = ["/rules/*.conf"]
+
+[[repository]]
+name = "librenms/librenms"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Recommended alerts of LibreNMS for network devices, servers and applications"
+license = "GPL-3.0"
+license-file = "LICENSE.txt"
+commit = "f9a3c3eeddcdcaee922bd83964a8ea1ae0aaf75a"
+files = ["/resources/definitions/alert_rules.json"]
+
+[[repository]]
+name = "gitlabhq/gitlabhq"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Pipelines, tokens and domains: the mails of GitLab, without its paid part"
+license = "MIT"
+commit = "d7b9a6176ab4e279465ba3ee09922cde2b74de47"
+files = ["/app/views/notify/*.text.erb", "/app/mailers/emails/*.rb"]
+
+[[repository]]
+name = "WordPress/WordPress"
+group = "Updates"
+use = "alerts"
+what = "Updates of WordPress, its plugins and themes: its mails"
+license = "GPL-2.0-or-later"
+license-file = "license.txt"
+commit = "2c2ad8bf7e54457732aa89a3d62f3bc299710898"
+files = ["/wp-admin/includes/class-wp-automatic-updater.php"]
+
+[[repository]]
+name = "louislam/uptime-kuma"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Websites that are down or back, and their certificates and domains"
+license = "MIT"
+commit = "45eaf9d33836029ea6376b68468a2e744824db23"
+files = ["/server/model/monitor.js", "/server/model/domain_expiry.js"]
+
+[[repository]]
+name = "opnsense/core"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What the firewall OPNsense says about its own state"
+license = "BSD-2-Clause"
+commit = "e4d087bf172edaf93158757e89a23957b87a9b41"
+files = ["/src/opnsense/mvc/app/library/OPNsense/System/Status/"]
+
+[[repository]]
+name = "pfsense/pfsense"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Notices of the firewall pfSense"
+license = "Apache-2.0"
+commit = "9363ac5b8651a1c7a333180425ce7719070f95f9"
+files = ["/src/etc/inc/certs.inc", "/src/etc/inc/upgrade_config.inc", "/src/etc/inc/filter.inc", "/src/etc/rc.carpmaster", "/src/etc/rc.carpbackup", "/src/etc/rc.bootup"]
+
+[[repository]]
+name = "dani-garcia/vaultwarden"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Logins and access to a password manager: its mails"
+license = "AGPL-3.0"
+commit = "967a1c785fe1afd841329199d1ac460645185caf"
+files = ["/src/static/templates/email/*.hbs"]
+
+[[repository]]
+name = "md-raid-utilities/mdadm"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Disks of a RAID that fail, and copies that are missing"
+license = "GPL-2.0-or-later"
+license-file = "mdmonitor.c"
+commit = "cd51e8a4f9f59535115cbf4c5b88036d47a70494"
+files = ["/mdmonitor.c"]
+
+[[repository]]
+name = "Sonarr/Sonarr"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Health checks of a program that people run at home"
+license = "GPL-3.0"
+license-file = "LICENSE.md"
+commit = "f8e9c8e6c363f4d8a225332f772afcff858f1109"
+files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
+
+[[repository]]
+name = "YunoHost/yunohost"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What a server for people who host at home says about its programs, backups and domains"
+license = "AGPL-3.0"
+commit = "c1525fd466eb8cc028fd75062fadbac9e63eed97"
+files = ["/locales/en.json"]
+
+[[repository]]
+name = "mail-in-a-box/mailinabox"
+group = "Alerts of other tools"
+use = "alerts"
+what = "The daily checks of a mail server"
+license = "CC0-1.0"
+commit = "85f1d9d11fd9b79bfa576e3541b3f55557103254"
+files = ["/management/status_checks.py"]
+
+[[repository]]
+name = "discourse/discourse"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Problems that a forum shows to its administrator"
+license = "GPL-2.0-or-later"
+license-file = "COPYRIGHT.md"
+commit = "a953071b55bf6d70e0252e922725ccb3d4abc251"
+files = ["/config/locales/server.en.yml"]
+
+[[repository]]
+name = "GNOME/gnome-software"
+group = "Updates"
+use = "alerts"
+what = "Updates of a Linux desktop: its notices"
+license = "GPL-2.0-or-later"
+license-file = "src/gs-update-monitor.c"
+commit = "481bab7891b3aa4d3bcd9dc5a95f92faf6e6d035"
+files = ["/src/gs-update-monitor.c", "/src/gs-updates-page.c"]
+
+[[repository]]
+name = "acmesh-official/acme.sh"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Certificates that are renewed or not: its notices"
+license = "GPL-3.0"
+license-file = "LICENSE.md"
+commit = "f5e0d74f8472e1088ee9c9b116da1e1ef609fe75"
+files = ["/acme.sh"]
+
+[[repository]]
+name = "canonical/snapd"
+group = "Updates"
+use = "alerts"
+what = "Updates of snaps: its notices"
+license = "GPL-3.0"
+license-file = "COPYING"
+commit = "d0b0555ad2209da2ca42d570da1bee6fc1320eb1"
+files = ["/usersession/agent/*.go"]
+
+[[repository]]
+name = "falcosecurity/rules"
+group = "Security detections"
+use = "alerts"
+what = "What programs do in a container or a server that they shouldn't"
+license = "Apache-2.0"
+commit = "e7b066bfbc8d81226ca5fa3e95ffd4dee38a2428"
+files = ["/rules/*.yaml"]
 
 [[dataset]]
 name = "status-pages"

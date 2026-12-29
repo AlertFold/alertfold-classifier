@@ -272,6 +272,215 @@ formats = [
 ]
 
 # The products and dates are those of endoflife.date. These sentences are ours: it has none.
+[[tool]]
+name = "WordPress/WordPress"
+folder = "wp-admin/includes/"
+formats = [
+  ["class-wp-automatic-updater.php", "[{app}] Your site has updated to WordPress {wordpress}", "Howdy! Your site at {url} has been updated automatically to WordPress {wordpress}. No further action is needed on your part."],
+  ["class-wp-automatic-updater.php", "[{app}] WordPress {wordpress} is available. Please update!", "Please update your site at {url} to WordPress {wordpress}."],
+  ["class-wp-automatic-updater.php", "[{app}] URGENT: Your site may be down due to a failed update", "Your site at {url} experienced a critical failure while trying to update WordPress to version {wordpress}."],
+  ["class-wp-automatic-updater.php", "[{app}] Some plugins were automatically updated", "Howdy! Some plugins have automatically updated to their latest versions on your site at {url}. No further action is needed on your part."],
+  ["class-wp-automatic-updater.php", "[{app}] Some themes were automatically updated", "Howdy! Some themes have automatically updated to their latest versions on your site at {url}. No further action is needed on your part."],
+  ["class-wp-automatic-updater.php", "[{app}] Some plugins and themes have automatically updated", "Howdy! Some plugins and themes have automatically updated to their latest versions on your site at {url}. No further action is needed on your part."],
+  ["class-wp-automatic-updater.php", "[{app}] Some plugins have failed to update", "Howdy! Plugins failed to update on your site at {url}."],
+  ["class-wp-automatic-updater.php", "[{app}] Some themes have failed to update", "Howdy! Themes failed to update on your site at {url}."],
+]
+
+[[tool]]
+name = "gitlabhq/gitlabhq"
+folder = "app/"
+formats = [
+  ["mailers/emails/profile.rb", "Your personal access tokens will expire in {days} days or less", ""],
+  ["mailers/emails/profile.rb", "Your deploy token will expire in {days} days or less", ""],
+  ["mailers/emails/profile.rb", "Your personal access tokens have expired", ""],
+  ["mailers/emails/profile.rb", "Your SSH key expires soon", ""],
+  ["mailers/emails/profile.rb", "Your SSH key has expired", ""],
+  ["mailers/emails/profile.rb", "A new personal access token has been created", ""],
+  ["mailers/emails/profile.rb", "Two-factor authentication disabled", ""],
+  ["mailers/emails/pages_domains.rb", "ACTION REQUIRED: Verification failed for GitLab Pages domain '{domain}'", ""],
+  ["mailers/emails/pages_domains.rb", "Verification succeeded for GitLab Pages domain '{domain}'", ""],
+  ["mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been disabled", ""],
+  ["mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been enabled", ""],
+  ["mailers/emails/projects.rb", "Project export error", ""],
+  ["mailers/emails/projects.rb", "Project cleanup has completed", ""],
+  ["views/notify/pipeline_success_email*", "Pipeline #{many} has passed!", ""],
+  ["views/notify/pipeline_fixed_email*", "Pipeline has been fixed and #{many} has passed!", ""],
+  ["views/notify/pipeline_failed_email*", "Pipeline #{many} has failed!", "Project: {app}"],
+  ["views/notify/remote_mirror_update_failed*", "A remote mirror update has failed.", "Source Project: {app} Last error: {net_error}"],
+  ["views/notify/repository_cleanup_success*", "Repository cleanup succeeded on {url}", "Repository size is now {size}"],
+  ["views/notify/project_was_exported*", "Project {app} was exported successfully.", "The download link will expire in 24 hours."],
+  ["views/notify/autodevops_disabled*", "Auto DevOps pipeline was disabled for {app}", ""],
+  ["views/notify/inactive_project_deletion*", "Due to inactivity, the {app} project is scheduled to be deleted on {day}.", ""],
+]
+
+[[tool]]
+name = "louislam/uptime-kuma"
+folder = "server/model/"
+formats = [
+  ["monitor.js", "[{app}] [✅ Up] {web_ok}", ""],
+  ["monitor.js", "[{app}] [🔴 Down] {web_error}", ""],
+  ["monitor.js", "[{app}][{url}] {cert_type} certificate {domain} will expire in {days} days", ""],
+  ["domain_expiry.js", "Domain name {domain} will expire in {days} days", ""],
+]
+
+[[tool]]
+name = "md-raid-utilities/mdadm"
+folder = ""
+formats = [
+  ["mdmonitor.c", "{raid_degraded} event on {raid}:{host}", "{raid_degraded} event detected on md device {raid}"],
+  ["mdmonitor.c", "{raid_spares} event on {raid}:{host}", "{raid_spares} event detected on md device {raid}"],
+  ["mdmonitor.c", "{raid_fail} event on {raid}:{host}", "{raid_fail} event detected on md device {raid}, component device {part}"],
+  ["mdmonitor.c", "{raid_fail_spare} event on {raid}:{host}", "{raid_fail_spare} event detected on md device {raid}, component device {part}"],
+  ["mdmonitor.c", "{raid_gone} event on {raid}:{host}", "{raid_gone} event detected on md device {raid}"],
+  ["mdmonitor.c", "{raid_rebuild} event on {raid}:{host}", "{raid_rebuild} event detected on md device {raid}"],
+  ["mdmonitor.c", "{raid_done} event on {raid}:{host}", "{raid_done} event detected on md device {raid}"],
+  ["mdmonitor.c", "{raid_active} event on {raid}:{host}", "{raid_active} event detected on md device {raid}, component device {part}"],
+  ["mdmonitor.c", "{raid_test} event on {raid}:{host}", "{raid_test} event detected on md device {raid}"],
+]
+
+[[tool]]
+name = "pfsense/pfsense"
+folder = "src/etc/"
+formats = [
+  ["rc.carpmaster", "HA cluster member \"({ip}@{nic}): ({lan})\" has resumed CARP state \"MASTER\" for vhid {few}", ""],
+  ["rc.carpbackup", "HA cluster member \"({ip}@{nic}): ({lan})\" has resumed CARP state \"BACKUP\" for vhid {few}", ""],
+  ["inc/certs.inc", "The following CA/Certificate entries are expiring:", "Certificate: {domain}"],
+  ["inc/certs.inc", "Auto-renewed certificate {domain}", ""],
+  ["inc/certs.inc", "ERROR auto-renewing certificate {domain}", ""],
+  ["rc.bootup", "Bootup complete", ""],
+  ["inc/filter.inc", "pf was busy but succeeded after {few} tries", ""],
+  ["inc/upgrade_config.inc", "WEP is no longer supported.", "It will be disabled on the {lan} interface and the interface will be disabled. Please reconfigure the interface."],
+  ["inc/upgrade_config.inc", "One or more OpenVPN entries used deprecated algorithms and has been updated to secure defaults.", ""],
+]
+
+[[tool]]
+name = "opnsense/core"
+folder = "src/opnsense/mvc/app/library/OPNsense/System/Status/"
+formats = [
+  ["*", "The system is currently booting. Not all services have been started yet.", ""],
+  ["*", "An issue was detected and can be reviewed using the firmware crash reporter.", ""],
+  ["*", "IPsec IKEv1 deprecation", "One or more enabled IPsec connections allow IKEv1, which is deprecated and will be removed in a future release. Please consider switching to IKEv2."],
+  ["*", "Incompatible blocklist", "The Unbound blocklist has an incompatible format. Please manually re-apply the blocklist settings."],
+  ["*", "You are currently running in live media mode. A reboot will reset the configuration.", ""],
+  ["*", "OpenSSH config override", "The configuration contains manual overwrites, these may interfere with the settings configured here."],
+  ["*", "SSH remote login is enabled for the users \"root\" and \"installer\" using the same password.", ""],
+]
+
+[[tool]]
+name = "dani-garcia/vaultwarden"
+folder = "src/static/templates/email/"
+formats = [
+  ["new_device_logged_in.hbs", "New Device Logged In From {browser}", "Your account was just logged into from a new device. IP Address: {attacker}"],
+  ["incomplete_2fa_login.hbs", "Incomplete Two-Step Login From {browser}", "Someone attempted to log into your account with the correct master password, but did not provide the correct token or action required to complete the two-step login process"],
+  ["emergency_access_recovery_reminder.hbs", "Emergency access request by {person} is pending", "You may login on the web vault ({url}) and manually approve or reject this request."],
+  ["emergency_access_recovery_initiated.hbs", "Emergency access request by {person} initiated", "{person} has initiated an emergency access request"],
+  ["emergency_access_invite_accepted.hbs", "Emergency access contact {person} accepted", ""],
+]
+
+[[tool]]
+name = "GNOME/gnome-software"
+folder = "src/"
+formats = [
+  ["gs-update-monitor.c", "{desktop_app} has been updated.", ""],
+  ["gs-update-monitor.c", "{few} Apps Updated", ""],
+  ["gs-update-monitor.c", "A new version of {system} is available to install", ""],
+  ["gs-update-monitor.c", "Software Upgrade Available", ""],
+  ["gs-update-monitor.c", "Critical Updates Ready to Install", ""],
+  ["gs-update-monitor.c", "Critical Updates Available to Download", ""],
+  ["gs-update-monitor.c", "Updates Available to Download", ""],
+  ["gs-update-monitor.c", "Updates Ready to Install", ""],
+  ["gs-update-monitor.c", "Software updates are ready and waiting", ""],
+  ["gs-update-monitor.c", "Software Updates Failed", ""],
+  ["gs-update-monitor.c", "System Upgrade Complete", "Welcome to {system}!"],
+  ["gs-updates-page.c", "Your operating system has stopped receiving critical software updates", ""],
+  ["gs-updates-page.c", "{system} has stopped receiving critical software updates", ""],
+  ["gs-update-monitor.c", "An important operating system update has been installed.", ""],
+  ["gs-update-monitor.c", "Could Not Check for Updates Recently", "Last checked: {date}"],
+]
+
+[[tool]]
+name = "acmesh-official/acme.sh"
+folder = ""
+formats = [
+  ["acme.sh", "Renew {domain} success", "Good, the cert is renewed."],
+  ["acme.sh", "Renew {domain} skipped", "Good, the cert is skipped."],
+  ["acme.sh", "Renew {domain} error", "There is an error."],
+  ["acme.sh", "Hello, this is a notification from {acme}", "If you receive this message, your notification works."],
+]
+
+[[tool]]
+name = "canonical/snapd"
+folder = "usersession/agent/"
+formats = [
+  ["*.go", "Update available for {snap}.", "Close the application to update now. It will update automatically in {days} days."],
+  ["*.go", "{snap} is updating now!", ""],
+  ["*.go", "{snap} was updated.", ""],
+]
+
+[[tool]]
+name = "fail2ban/fail2ban"
+folder = "config/action.d/"
+formats = [
+  ["apprise.conf", "[Fail2Ban] {jail}: banned {attacker} from {host}", "The IP {attacker} has just been banned by Fail2Ban after {few} attempts against {jail}"],
+  ["sendmail.conf", "[Fail2Ban] {jail}: banned {attacker} from {host}", "Hi, The IP {attacker} has just been banned by Fail2Ban after {dozen} attempts against {jail}. Regards, Fail2Ban"],
+  ["sendmail-buffered.conf", "[Fail2Ban] {jail}: summary from {host}", "These hosts have been banned by Fail2Ban. {attacker}"],
+  ["apprise.conf", "[Fail2Ban] {jail}: started on {host}", "The jail {jail} has been started successfully."],
+  ["apprise.conf", "[Fail2Ban] {jail}: stopped on {host}", "The jail {jail} has been stopped."],
+]
+
+[[tool]]
+name = "crowdsecurity/crowdsec"
+folder = "cmd/"
+formats = [
+  ["notification-email/email.yaml", "{attacker} will get {ban} for next {ban_time} for triggering {scenario} on machine {host}.", ""],
+  ["notification-email/email.yaml", "CrowdSec Notification", "{attacker} will get {ban} for next {ban_time} for triggering {scenario} on machine {host}."],
+]
+
+[[tool]]
+name = "nats-io/jsm.go"
+folder = ""
+formats = [
+  ["api/jetstream/advisory/stream_quorum_lost.go", "[RAFT] Stream {stream} lost quorum of {peers} peers", ""],
+  ["api/jetstream/advisory/cosumer_quorum_lost.go", "[RAFT] Consumer {stream} > {consumer} lost quorum of {peers} peers", ""],
+  ["api/jetstream/advisory/stream_leader_elected.go", "[RAFT] Stream {stream} elected {broker} of {peers} peers", ""],
+  ["api/jetstream/advisory/consumer_leader_elected.go", "[RAFT] Consumer {stream} > {consumer} elected {broker} of {peers} peers", ""],
+  ["api/jetstream/advisory/domain_leader_elected.go", "[RAFT] Domain leader elected {broker} in cluster {nats}", ""],
+  ["api/jetstream/advisory/server_out_of_space.go", "[Out of Space] {broker} in cluster {nats} ran out of disk space", ""],
+  ["api/jetstream/advisory/server_removed.go", "[Server Removed] {broker} in cluster {nats} was removed", ""],
+  ["api/jetstream/advisory/max_deliver.go", "[JS Max Deliveries] {stream} ({dozen}) > {consumer}: {few} deliveries", ""],
+  ["api/jetstream/advisory/terminated.go", "[JS Delivery Terminated] {stream} ({dozen}) > {consumer}: {few} deliveries", ""],
+  ["api/jetstream/advisory/nak.go", "[JS Delivery NAKed] {stream} ({dozen}) > {consumer}: {few} deliveries", ""],
+  ["api/jetstream/advisory/api_limit_reached.go", "[JS API Limit] {broker} discarded {messages} messages", ""],
+  ["api/jetstream/advisory/snapshot_complete.go", "[Snapshot {failed}] {stream}", ""],
+  ["api/jetstream/advisory/snapshot_complete.go", "[Snapshot Complete] {stream}", ""],
+  ["api/jetstream/advisory/restore_complete.go", "[Restore Complete] {stream} restored {size} bytes", ""],
+  ["api/jetstream/advisory/consumer_pause.go", "[Consumer Pause] Consumer: {stream} > {consumer} Paused: {yes}", ""],
+  ["api/jetstream/advisory/stream_batch_abandoned.go", "[Batch Abandoned] {stream} abandoned batch {dozen}: {abandoned}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_leader}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_replicas}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_lag}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_sources}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_silent}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_single}", ""],
+  ["monitor/consumer.go", "{critical} {consumer} Crit:{consumer_behind}", ""],
+  ["monitor/consumer.go", "{critical} {consumer} Crit:{consumer_silent}", ""],
+  ["monitor/meta.go", "{critical} {meta} Crit:{meta_leader}", ""],
+  ["monitor/meta.go", "{critical} {meta} Crit:{meta_peers}", ""],
+  ["monitor/js_account.go", "{critical} {jetstream} Crit:{jetstream_full}", ""],
+  ["monitor/js_account.go", "{critical} {jetstream} Crit:{jetstream_unhealthy}", ""],
+  ["monitor/js_account.go", "{warning} {jetstream} Warn:{jetstream_warn}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_disabled}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_open}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_silent}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_restarted}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_cpu}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_slow}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{broker} {server_certificate}", ""],
+  ["monitor/credentials.go", "{critical} {credential} Crit:{credential_expires}", ""],
+  ["monitor/credentials.go", "{critical} {credential} Crit:{credential_missing}", ""],
+  ["monitor/stream.go", "{ok} {stream} OK:{stream_ok}", ""],
+]
+
 [support]
 name = "endoflife-date/endoflife.date"
 before = [
@@ -355,6 +564,78 @@ deploy_error = ["one or more objects failed to apply", "namespace shop not found
 apt_error = ["dpkg returned a error", "Failed to download packages: connection timed out", "The package cache is locked", "Unmet dependencies"]
 rpm_error = ["GPG check FAILED", "Failed to download metadata for repo 'baseos'", "Transaction test error: not enough space on /boot", "Curl error (28): Timeout was reached"]
 cert_error = ["the domain example.com doesn't point to this server", "order is invalid", "connection timed out", "too many certificates already issued"]
+wordpress = ["6.9.1", "6.9.2", "7.0"]
+url = ["https://shop.example.com", "https://blog.example.com", "https://wiki.example.com", "https://www.example.com"]
+domain = ["example.com", "shop.example.com", "wiki.example.com", "mail.example.com", "docs.example.com"]
+day = ["2027-01-15", "2027-02-01", "2027-03-10"]
+web_ok = ["200 - OK", "204 - No Content", "Port 5432 is open"]
+web_error = ["connect ECONNREFUSED 10.20.0.21:443", "timeout of 48000ms exceeded", "Request failed with status code 502", "getaddrinfo ENOTFOUND app-1"]
+cert_type = ["server", "intermediate CA"]
+raid = ["/dev/md0", "/dev/md1", "/dev/md127"]
+part = ["/dev/sda1", "/dev/sdb1", "/dev/sdc2", "/dev/nvme1n1p2"]
+raid_degraded = ["DegradedArray"]
+raid_spares = ["SparesMissing"]
+raid_fail = ["Fail"]
+raid_fail_spare = ["FailSpare"]
+raid_gone = ["DeviceDisappeared"]
+raid_rebuild = ["RebuildStarted"]
+raid_done = ["RebuildFinished"]
+raid_active = ["SpareActive"]
+raid_test = ["TestMessage"]
+ip = ["10.20.0.1", "10.20.0.254"]
+attacker = ["198.51.100.23", "198.51.100.77", "198.51.100.140"]
+nic = ["igb0", "ix1", "vtnet0"]
+lan = ["LAN", "WAN", "DMZ", "GUESTS"]
+browser = ["Firefox", "Chrome", "Android", "iOS", "Linux Desktop"]
+person = ["ana@example.com", "luis@example.com", "deploy@example.com"]
+desktop_app = ["Firefox", "LibreOffice", "Thunderbird", "GIMP", "VLC"]
+snap = ["firefox", "chromium", "nextcloud", "thunderbird", "code"]
+system = ["Fedora Linux 44", "Debian 13", "Ubuntu 26.04"]
+acme = ["acme.sh"]
+# Names of jail.conf of fail2ban, and of scenarios of the hub of CrowdSec.
+jail = ["sshd", "sshd", "nginx-http-auth", "nginx-botsearch", "apache-auth", "apache-badbots", "postfix", "postfix-sasl", "dovecot", "recidive", "vaultwarden", "proxmox", "grafana", "gitlab", "authelia", "traefik-auth", "mysqld-auth", "openvpn", "phpmyadmin-syslog", "xrdp"]
+scenario = ["crowdsecurity/ssh-bf", "crowdsecurity/ssh-slow-bf", "crowdsecurity/http-probing", "crowdsecurity/http-crawl-non_statics", "crowdsecurity/http-sensitive-files", "crowdsecurity/http-bad-user-agent", "crowdsecurity/http-cve-2021-41773", "crowdsecurity/http-path-traversal-probing", "crowdsecurity/postfix-spam", "crowdsecurity/iptables-scan-multi_ports", "crowdsecurity/http-admin-interface-probing", "crowdsecurity/grafana-cve-2021-43798"]
+ban = ["ban", "ban", "captcha"]
+ban_time = ["4h", "12h", "24h", "168h"]
+# Of NATS. After Crit: and Warn: comes what monitor/ of jsm.go says.
+stream = ["ORDERS", "EVENTS", "INVOICES", "EMAILS", "PAYMENTS"]
+consumer = ["billing-worker", "mailer", "archiver", "webhooks", "search-index"]
+broker = ["nats-0", "nats-1", "nats-2"]
+nats = ["acme-nats", "nats-main"]
+peers = ["3", "5"]
+messages = ["12", "340", "1,204"]
+yes = ["true"]
+abandoned = ["timeout", "incomplete"]
+critical = ["CRITICAL"]
+warning = ["WARNING"]
+ok = ["OK"]
+failed = ["Failed"]
+meta = ["JetStream Meta Cluster"]
+jetstream = ["JetStream"]
+credential = ["Credential"]
+stream_leader = ["No leader"]
+stream_replicas = ["1 replicas offline", "1 replicas lagged", "2 replicas inactive", "Expected 3 replicas got 2"]
+stream_lag = ["Mirror Lag 5210", "Mirror Lag 812"]
+stream_sources = ["1 sources are inactive", "2 sources are lagged"]
+stream_silent = ["No messages", "Last message 2h31m0s ago"]
+stream_single = ["Stream is not clustered"]
+stream_ok = ["3 current replicas", "1204 messages"]
+consumer_behind = ["Ack Pending: 1000", "Unprocessed Messages: 48210", "Redelivered: 312", "Waiting Pulls: 0"]
+consumer_silent = ["Last delivery 1h6m0s ago", "Last ack 42m0s ago", "No acks", "No deliveries"]
+meta_leader = ["No leader"]
+meta_peers = ["1 offline", "1 not current", "2 lagged more than 100 ops", "1 inactive more than 1m0s", "2 peers of expected 3"]
+jetstream_full = ["94% storage", "96% memory", "91% streams", "storage: exceed server limits"]
+jetstream_unhealthy = ["3 unhealthy streams", "1 unhealthy streams"]
+jetstream_warn = ["82% storage", "78% memory", "80% consumers"]
+server_disabled = ["JetStream not enabled"]
+server_open = ["TLS not required", "Authentication not required"]
+server_silent = ["no data received"]
+server_restarted = ["Up 42.00s", "Up 118.00s"]
+server_cpu = ["CPU 97.00", "CPU 92.00"]
+server_slow = ["Slow Consumers 14.00", "Slow Consumers 3.00"]
+server_certificate = ["TLS certificate expires in 71h12m0s (expires_at=2027-01-01T00:00:00Z)", "TLS certificate expires in 23h5m0s (expires_at=2026-12-30T00:00:00Z)"]
+credential_expires = ["expires sooner than 7d0h0m0s", "expires sooner than 24h0m0s"]
+credential_missing = ["credential not accessible"]
 
 [values.package]
 name = ["openssl", "linux-image-amd64", "nginx", "postgresql-17", "curl", "openssh-server", "libc6"]
