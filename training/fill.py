@@ -179,8 +179,11 @@ def one_branch(text: str) -> str:
 
 def asked(inside: str) -> str:
     """What a placeholder asks Prometheus, without what happens to the answer. Empty if it asks nothing."""
-    found = re.match(r"(?:with|range)?\b\s*(.*?\|\s*query\b|query\b[^|]*)", inside, re.S)
-    return " ".join(found[1].split()) if found else ""
+    words = inside.split()
+    text = " ".join(words[words[:1] in (["with"], ["range"]):])
+    if found := re.search(r"\| ?query\b", text):
+        return text[:found.end()]
+    return text.split("|")[0] if re.match(r"query\b", text) else ""
 
 
 def answer(number: int, inside: str) -> str:
