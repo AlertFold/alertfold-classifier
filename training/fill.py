@@ -77,11 +77,20 @@ def values(name: str) -> list[str]:
 
 HIGH = re.compile(r"\b(high|above|exceed\w*|more than|over(?! ?(?:\d|the\b))|full|filling|too (much|many)|greater)\b", re.I)
 LOW = re.compile(r"\b(low|below|less|fewer|free|remaining|left)\b", re.I)
+HELM = re.compile(r"\{\{-?\s*`|`\s*-?\}\}")     # around the placeholders of Prometheus
+# After a percentage: what it is of.
+SAID = re.compile(r"\s?%?\s(?:of \w+ )?(?:is |are )?(?:(free|left|remaining|available|idle)|full|used|usage|in use)\b")
 
 
-def percents(key: str, rest: str, of_a_limit: bool) -> list[str] | None:
+def after(key: str, name: str) -> list[str]:
+    """What comes after each placeholder of an alert with this name."""
+    key = HELM.sub("", key)
+    return [key[found.end():] for form in FORMS for found in re.finditer(form, key, re.S) if named(found["n"].strip(" -`'\"")).lower() == name.lower()]
+
+
+def percents(key: str, rests: list[str], of_a_limit: bool) -> list[str] | None:
     """Percentages that fit what the alert says: a high usage isn't 3%. None if it says nothing, or both."""
-    said = re.match(r"\s?%?\s(?:of \w+ )?(?:is |are )?(?:(free|left|remaining|available|idle)|full|used|usage|in use)\b", rest)
+    said = next(filter(None, (SAID.match(rest) for rest in rests)), None)
     alert = re.sub(r"([a-z])([A-Z])", r"\1 \2", re.sub(r"\{[^{}]*\}", " ", key))
     high, low = (not said[1], bool(said[1])) if said else (bool(HIGH.search(alert)), bool(LOW.search(alert)))
     if high == low:
@@ -109,7 +118,7 @@ def fill(text: str, key: str | None = "") -> str:
             return ""
         rest = match.string[match.end():]
         if "humanizepercentage" in inside.lower():
-            return (percents(key or "", rest, False) or ["93"])[0] + "%"
+            return (percents(key or "", [*after(key or "", named(inside)), rest], False) or ["93"])[0] + "%"
         if "humanizeduration" in inside.lower():
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
@@ -126,16 +135,19 @@ def fill(text: str, key: str | None = "") -> str:
             some = WORDS["percent"]
         if key is None:
             return some[0]
-        if some is WORDS["percent"] or (some is WORDS["value"] and (percent or rest.startswith(" %"))):
-            some = percents(key, rest, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
+        rests = [*after(key, name), rest]     # a name has one value, so all of its places decide
+        if some is WORDS["percent"] or (some is WORDS["value"] and any(re.match(r" ?%(?![sdv]\b|\()", rest) for rest in rests)):
+            some = percents(key, rests, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
         # The labels of an alert are of the same server as its instance, and count2 is another number than count.
         start, of, which = ("instance=", WORDS["instance"], "instance") if some is WORDS["labels"] else ("", some, name.lower())
         again = re.fullmatch(r"count(\d)", which)
         number = int(hashlib.sha256(f"{key}{'count' if again else which}".encode()).hexdigest(), 16) + (int(again[1]) - 1 if again else 0)
         return start + of[number % len(of)]
 
-    text = re.sub(r"\{\{-?\s*`|`\s*-?\}\}", "", text)     # Helm around the placeholders of Prometheus
+    text = HELM.sub("", text)
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', r"\1", text.strip(), flags=re.S)
+    # What it asks for can have a usual value, after an else.
+    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*end\b).)*\{\{-?\s*else\s*-?\}\}\{\{\s*"([^"]*)"\s*\}\}\{\{-?\s*end\s*-?\}\}', r"\1", text, flags=re.S)
     text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
