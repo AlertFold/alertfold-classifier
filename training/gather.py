@@ -720,8 +720,8 @@ def without_links(text: str) -> str:
     """Without the links, and without a sentence that only says where the link is, like "Check https://…"."""
     # What closes the sentence or the parenthesis isn't part of the link.
     text = re.sub(r"<?https?://\S+", lambda link: "\0" + "".join(sign for sign in link[0][len(link[0].rstrip(").,>")):] if sign in ").,"), text)
-    # A comma stays only after a word.
-    text = re.sub(r"(?<=[-–—.!?:(,\0])( ?)\0,", r"\1\0", text)
+    # A comma stays only between words.
+    text = re.sub(r"(?<=[-–—.!?:(,\0])( ?)\0,|\0,(?=(?: (?:and|or))? ?\0)", lambda found: (found[1] or "") + "\0", text)
     text = re.sub(r" ?\([^()]*\0\)", "", text)
     first, *others = re.split(r"(?<=[.!?\0]) ", text)
     others = [part for part in others if not (re.search(r"\b(check|see|at|in|the|here) \0\.?$", part, re.I) and POINTS.search(part))]
