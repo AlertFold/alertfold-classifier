@@ -156,7 +156,8 @@ api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "openai/gpt-5.6-luna"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 weight = 1.0
-parallel = 8
+parallel = 2
+rpm_limit = 18
 
 [annotators.gemini-flash]
 adapter = "openai_compat"
@@ -179,7 +180,8 @@ headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" 
 max_tokens = 2048
 extra_body = { reasoning = { effort = "low" } }
 weight = 1.5
-parallel = 4
+parallel = 2
+rpm_limit = 18
 
 [annotators.claude-haiku]
 adapter = "openai_compat"
