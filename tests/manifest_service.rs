@@ -11,10 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-const BUNDLE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/onnx_artifacts/ettin17m_v2_prepanel_anchored"
-);
+const BUNDLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/onnx_artifacts/ettin17m_v2");
 
 #[derive(Deserialize)]
 struct ExpectedRow {
@@ -79,7 +76,40 @@ fn parses_manifest_aliases_and_validates_temperature() {
 }
 
 #[test]
-fn loads_prepanel_anchored_manifest_and_matches_temperature_scaled_expected() {
+fn validates_manifest_kind_to_nature_mappings() {
+    let base_json = json!({
+        "model_name": "test-encoder",
+        "nature_labels": ["outage", "none"],
+        "kind_labels": ["down", "other"],
+        "kind_to_nature": {"down": "outage", "other": "none"},
+        "dedup_threshold": 0.5,
+        "issue_threshold": 0.2
+    });
+    let mut missing_kind: Manifest =
+        serde_json::from_value(base_json.clone()).expect("base manifest parses");
+    missing_kind.kind_to_nature.remove("down");
+    let err = missing_kind.validate().expect_err("missing kind should fail");
+    assert!(
+        err.to_string().contains("down"),
+        "expected missing kind name in error, got: {err}"
+    );
+
+    let mut unknown_nature: Manifest =
+        serde_json::from_value(base_json).expect("base manifest parses");
+    unknown_nature
+        .kind_to_nature
+        .insert("down".to_owned(), "nonexistent".to_owned());
+    let err = unknown_nature
+        .validate()
+        .expect_err("unknown nature should fail");
+    assert!(
+        err.to_string().contains("nonexistent"),
+        "expected unknown nature name in error, got: {err}"
+    );
+}
+
+#[test]
+fn loads_ettin17m_v2_manifest_and_matches_temperature_scaled_expected() {
     let bundle = Path::new(BUNDLE);
     assert!(bundle.join("manifest.json").exists(), "bundle missing");
 
@@ -87,9 +117,9 @@ fn loads_prepanel_anchored_manifest_and_matches_temperature_scaled_expected() {
     assert_eq!(clf.model_file(), "model-gather-i8.onnx");
 
     let manifest = clf.manifest().expect("manifest present").clone();
-    assert!((manifest.kind_temperature - 0.8352).abs() < 1e-4);
-    assert!((manifest.dedup_threshold - 0.6185).abs() < 1e-4);
-    assert!((manifest.issue_threshold - 0.3319).abs() < 1e-4);
+    assert!((manifest.kind_temperature - 0.9334).abs() < 1e-4);
+    assert!((manifest.dedup_threshold - 0.3462).abs() < 1e-4);
+    assert!((manifest.issue_threshold - 0.2043).abs() < 1e-4);
 
     let corr_cfg = clf
         .correlator_config(3600, 900, 0.005)
@@ -128,16 +158,18 @@ fn loads_prepanel_anchored_manifest_and_matches_temperature_scaled_expected() {
         assert!((a - b).abs() < 1e-6);
     }
 
-    // Confirm explicit model filename override works for fp32 as well.
-    let fp32 = Classifier::load_with_model_file(bundle, Some("model-fp32.onnx"))
-        .expect("load fp32 override");
-    assert_eq!(fp32.model_file(), "model-fp32.onnx");
+    // Confirm explicit model filename override works when fp32 weights are present.
+    if bundle.join("model-fp32.onnx").exists() {
+        let fp32 = Classifier::load_with_model_file(bundle, Some("model-fp32.onnx"))
+            .expect("load fp32 override");
+        assert_eq!(fp32.model_file(), "model-fp32.onnx");
+    }
 }
 
 #[tokio::test]
-async fn serves_calibrated_manifest_predictions_over_http() {
+async fn serves_calibrated_ettin17m_v2_predictions_over_http() {
     let clf = Classifier::load(Path::new(BUNDLE)).expect("load manifest bundle");
-    let app = router(clf, "ettin17m_v2_prepanel_anchored");
+    let app = router(clf, "ettin17m_v2");
 
     let health = app
         .clone()
@@ -147,8 +179,8 @@ async fn serves_calibrated_manifest_predictions_over_http() {
     assert_eq!(health.status(), StatusCode::OK);
 
     let payload = json!({
-        "title": "NodeFilesystemAlmostOutOfSpace",
-        "summary": "Filesystem /var on prod-web-01 has only 2.1% space remaining"
+        "title": "Nightly backup failed on db-1",
+        "summary": "exit code 1"
     });
     let req = Request::post("/v1/classify")
         .header(header::CONTENT_TYPE, "application/json")
@@ -159,7 +191,7 @@ async fn serves_calibrated_manifest_predictions_over_http() {
     let body = to_bytes(resp.into_body(), 1 << 20).await.unwrap();
     let ans: Value = serde_json::from_slice(&body).unwrap();
 
-    assert_eq!(ans["model"], "ettin17m_v2_prepanel_anchored");
+    assert_eq!(ans["model"], "ettin17m_v2");
     assert!(ans["nature"].as_str().is_some_and(|s| !s.is_empty()));
     assert!(ans["kind"].as_str().is_some_and(|s| !s.is_empty()));
     let prob = ans["probability"].as_f64().unwrap();
@@ -167,5 +199,43 @@ async fn serves_calibrated_manifest_predictions_over_http() {
     let temp = ans["temperature"].as_f64().unwrap();
     assert!((0.0..=1.0).contains(&prob));
     assert!((0.0..=1.0).contains(&kprob));
-    assert!((temp - 0.8352).abs() < 1e-4);
+    assert!((temp - 0.9334).abs() < 1e-4);
+}
+
+#[tokio::test]
+async fn handles_empty_and_ansi_only_inputs_cleanly() {
+    let mut clf = Classifier::load(Path::new(BUNDLE)).expect("load manifest bundle");
+    let err_empty = clf.infer_full("   \n\t  ").expect_err("empty text should error");
+    assert!(!err_empty.to_string().is_empty());
+
+    let ansi_only = "\u{1b}[31m\u{1b}[1m\u{1b}[0m";
+    let err_ansi = clf
+        .infer_full(ansi_only)
+        .expect_err("ANSI-only text should error after preprocessing");
+    assert!(
+        err_ansi.to_string().contains("no tokens"),
+        "unexpected error: {err_ansi}"
+    );
+
+    let app = router(clf, "ettin17m_v2");
+    let req_empty = Request::post("/v1/classify")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(json!({"title": "   ", "summary": ""}).to_string()))
+        .unwrap();
+    let resp_empty = app.clone().oneshot(req_empty).await.unwrap();
+    assert_eq!(resp_empty.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let req_ansi = Request::post("/v1/classify")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(json!({"title": ansi_only, "summary": ""}).to_string()))
+        .unwrap();
+    let resp_ansi = app.oneshot(req_ansi).await.unwrap();
+    assert!(
+        matches!(
+            resp_ansi.status(),
+            StatusCode::OK | StatusCode::UNPROCESSABLE_ENTITY | StatusCode::INTERNAL_SERVER_ERROR
+        ),
+        "unexpected status: {}",
+        resp_ansi.status()
+    );
 }

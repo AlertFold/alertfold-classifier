@@ -8,11 +8,11 @@ cd "$REPO_ROOT"
 # ---------------------------------------------------------------------------
 # Environment defaults (overridable via env vars)
 # ---------------------------------------------------------------------------
-RAW_TEXTS="${RAW_TEXTS:-/private/tmp/claude-501/s/972585539081/scratchpad/raw-wt/data/texts.jsonl}"
-CAL_DIR="${CAL_DIR:-/Users/leon/.gemini/antigravity-cli/brain/d9461a64-1abb-4810-91d3-f31071ca22a0/scratch/unmatched_v3}"
-POSTPROCESS_SCRIPT="${POSTPROCESS_SCRIPT:-/Users/leon/.gemini/antigravity-cli/brain/d9461a64-1abb-4810-91d3-f31071ca22a0/scratch/postprocess_unmatched_v3.py}"
+RAW_TEXTS="${RAW_TEXTS:-data/texts.jsonl}"
+CAL_DIR="${CAL_DIR:-data/labels/unmatched_v3}"
+POSTPROCESS_SCRIPT="${POSTPROCESS_SCRIPT:-data/labels/postprocess_unmatched_v3.py}"
 SPARK_HOST="${SPARK_HOST:-spark}"
-SPARK_REPO="${SPARK_REPO:-~/code/alertfold-classifier-log-encoder}"
+SPARK_REPO="${SPARK_REPO:-~/code/alertfold-classifier}"
 
 # ---------------------------------------------------------------------------
 # CLI defaults
@@ -57,7 +57,7 @@ Environment overrides:
   CAL_DIR                 Unmatched v3 calibration/labeling directory
   POSTPROCESS_SCRIPT      Post-processing script run in Step 1
   SPARK_HOST              SSH/rsync target host (default: spark)
-  SPARK_REPO              Repo path on spark (default: ~/code/alertfold-classifier-log-encoder)
+  SPARK_REPO              Repo path on spark (default: ~/code/alertfold-classifier)
 EOF
 }
 
@@ -221,8 +221,6 @@ fi
 PY_CMD=()
 if [ -n "${PY:-}" ]; then
   PY_CMD=("$PY")
-elif [ -x "/Users/leon/code/alertfold-classifier/.venv/bin/python" ]; then
-  PY_CMD=("/Users/leon/code/alertfold-classifier/.venv/bin/python")
 elif [ -x ".venv/bin/python" ]; then
   PY_CMD=("$REPO_ROOT/.venv/bin/python")
 else

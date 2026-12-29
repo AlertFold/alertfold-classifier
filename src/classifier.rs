@@ -96,6 +96,17 @@ impl Manifest {
         if self.nature_labels.is_empty() || self.kind_labels.is_empty() {
             return Err("manifest must define non-empty nature_labels and kind_labels".into());
         }
+        for kind in &self.kind_labels {
+            let nature = self.kind_to_nature.get(kind).ok_or_else(|| {
+                format!("manifest kind_to_nature missing mapping for kind '{kind}'")
+            })?;
+            if !self.nature_labels.iter().any(|n| n == nature) {
+                return Err(format!(
+                    "manifest kind '{kind}' maps to unknown nature '{nature}' (not in nature_labels)"
+                )
+                .into());
+            }
+        }
         if self.proj_dim != EMB_DIM {
             return Err(format!(
                 "manifest proj_dim {} does not match compiled EMB_DIM {}",
@@ -280,6 +291,9 @@ impl Classifier {
         };
 
         let masked = mask_message(raw_text);
+        if masked.trim().is_empty() {
+            return Err("the text gave no tokens after preprocessing".into());
+        }
         let encodings = self.tokenizer.encode(masked.as_str(), &self.options).wait()?;
         let encoding = encodings.first().ok_or("the text gave no tokens")?;
         let raw_ids: Vec<i64> = encoding.ids().iter().map(|&id| i64::from(id)).collect();
@@ -291,6 +305,9 @@ impl Classifier {
             &[],
             &[],
         );
+        if ids.is_empty() {
+            return Err("the text gave no tokens after preprocessing".into());
+        }
         let shape = [1, ids.len()];
         let mask = vec![1_i64; ids.len()];
         let outputs = self.session.run(ort::inputs![

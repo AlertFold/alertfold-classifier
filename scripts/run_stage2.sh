@@ -8,10 +8,10 @@ cd "$REPO_ROOT"
 # ---------------------------------------------------------------------------
 # Environment defaults (overridable via env vars)
 # ---------------------------------------------------------------------------
-SPARK_HOST="${SPARK_HOST:-leon@thinkstationpgx-1a43.netbird.selfhosted}"
-SPARK_REPO="${SPARK_REPO:-/home/leon/code/alertfold-classifier-log-encoder}"
+SPARK_HOST="${SPARK_HOST:-spark}"
+SPARK_REPO="${SPARK_REPO:-~/code/alertfold-classifier}"
 PANEL_CONFIG="${PANEL_CONFIG:-configs/panel_alertfold_v3.toml}"
-QWEN_SOFT_CACHE="${QWEN_SOFT_CACHE:-/Users/leon/.gemini/antigravity-cli/brain/d9461a64-1abb-4810-91d3-f31071ca22a0/scratch/unmatched_v3/cache.jsonl}"
+QWEN_SOFT_CACHE="${QWEN_SOFT_CACHE:-data/labels/unmatched_v3/cache.jsonl}"
 EXTRA_TRAIN_TEMPLATES="${EXTRA_TRAIN_TEMPLATES:-data/labels/v0_train_qwen4_labeled.jsonl}"
 
 # ---------------------------------------------------------------------------
@@ -58,10 +58,10 @@ Options:
   --reviewer <name>         Reviewer name for Step 3 HITL (default: $USER or human)
   --review-filter <mode>    splits|priority|low-confidence|all (default: priority)
   --skip-review             Skip interactive Step 3 cleanly
-  --dedup-pairs <path>      Dedup pairs JSONL for Step 4 (default: data/labels/v1_dedup_pairs.jsonl)
-  --issue-pairs <path>      Issue pairs JSONL for Step 4 (default: data/labels/v1_issue_pairs.jsonl)
+  --dedup-pairs <path>      Dedup pairs JSONL for Step 4 (default: data/labels/v2_dedup_pairs.jsonl)
+  --issue-pairs <path>      Issue pairs JSONL for Step 4 (default: data/labels/v2_issue_pairs.jsonl)
   --batch-size <int>        Training batch size for Step 5 (default: 256)
-  --epochs <int>            Training epochs for Step 5 (default: 5)
+  --epochs <int>            Training epochs for Step 5 (default: 7)
   --skip-sync               Skip rsync to/from spark in Steps 4 and 8
   --no-systemd              Run Step 5 without systemd-run cgroup wrapper
   --state-dir <dir>         State/log directory (default: .stage2_state)
@@ -70,7 +70,7 @@ Options:
 Environment overrides:
   PY                        Python executable (default: auto-detected)
   SPARK_HOST                SSH/rsync target host (default: spark)
-  SPARK_REPO                Repo path on spark (default: ~/code/alertfold-classifier-log-encoder)
+  SPARK_REPO                Repo path on spark (default: ~/code/alertfold-classifier)
   PANEL_CONFIG              panel-labeler TOML profile (default: configs/panel_alertfold_v3.toml)
 EOF
 }
@@ -264,8 +264,6 @@ fi
 PY_CMD=()
 if [ -n "${PY:-}" ]; then
   PY_CMD=("$PY")
-elif [ -x "/Users/leon/code/alertfold-classifier/.venv/bin/python" ]; then
-  PY_CMD=("/Users/leon/code/alertfold-classifier/.venv/bin/python")
 elif [ -x ".venv/bin/python" ]; then
   PY_CMD=("$REPO_ROOT/.venv/bin/python")
 else

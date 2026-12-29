@@ -40,6 +40,7 @@ fi
 
 build() {
     docker buildx build \
+        --build-arg MODEL_DIR="$model_dir" \
         --label "org.opencontainers.image.title=AlertFold classifier" \
         --label "org.opencontainers.image.description=Finds the nature of an alert when its source doesn't say it" \
         --label "org.opencontainers.image.source=$source" \
