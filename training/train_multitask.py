@@ -440,6 +440,12 @@ def _smoke_overfit() -> None:
     print(f"smoke_overfit OK: final_loss={last_loss:.4f} (dual 128d + 22->7 rollup + soft also)")
 
 
+def _atomic_torch_save(obj: dict[str, Any], path: Path) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(obj, tmp)
+    tmp.replace(path)
+
+
 def train(args: argparse.Namespace) -> None:
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -514,9 +520,22 @@ def train(args: argparse.Namespace) -> None:
 
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
+    last_ckpt_path = out / "last_checkpoint.pt"
     best_score = -1.0
+    start_epoch = 1
 
-    for epoch in range(1, args.epochs + 1):
+    if args.resume and last_ckpt_path.exists():
+        resumed = torch.load(last_ckpt_path, map_location=device, weights_only=True)
+        model.load_state_dict(resumed["state_dict"])
+        optimizer.load_state_dict(resumed["optimizer_state_dict"])
+        scheduler.load_state_dict(resumed["scheduler_state_dict"])
+        best_score = float(resumed.get("best_score", -1.0))
+        start_epoch = int(resumed.get("epoch", 0)) + 1
+        print(f"Resumed from {last_ckpt_path} at epoch {start_epoch}/{args.epochs} (best={best_score:.4f})", flush=True)
+    elif args.resume:
+        print(f"WARN: --resume set but {last_ckpt_path} not found; starting from epoch 1", flush=True)
+
+    for epoch in range(start_epoch, args.epochs + 1):
         model.train()
         cls_iter = itertools.cycle(cls_loader) if len(cls_loader) < steps_per_epoch else iter(cls_loader)
         dedup_iter = itertools.cycle(dedup_loader) if len(dedup_loader) < steps_per_epoch else iter(dedup_loader)
@@ -557,31 +576,40 @@ def train(args: argparse.Namespace) -> None:
         avg = {k: round(v / steps_per_epoch, 4) for k, v in totals.items()}
         print(f"Epoch {epoch}/{args.epochs} | loss={avg} | val={json.dumps({k: round(v, 4) for k, v in metrics.items()})}", flush=True)
 
+        payload = {
+            "model_name": args.model_name,
+            "revision": args.revision,
+            "pooling": pooling,
+            "proj_dim": args.proj_dim,
+            "seed": args.seed,
+            "max_length": args.max_length,
+            "head_tokens": args.head_tokens,
+            "tail_tokens": args.tail_tokens,
+            "nature_labels": NATURE_LABELS,
+            "kind_labels": KIND_LABELS,
+            "kind_to_nature": KIND_TO_NATURE,
+            "train_templates_sha256": sha256_file(args.train_templates),
+            "train_dedup_pairs_sha256": sha256_file(args.train_dedup_pairs),
+            "train_issue_pairs_sha256": sha256_file(args.train_issue_pairs),
+            "val_metrics": metrics,
+            "state_dict": model.state_dict(),
+        }
         if metrics["composite"] > best_score:
             best_score = metrics["composite"]
-            torch.save(
-                {
-                    "model_name": args.model_name,
-                    "revision": args.revision,
-                    "pooling": pooling,
-                    "proj_dim": args.proj_dim,
-                    "seed": args.seed,
-                    "max_length": args.max_length,
-                    "head_tokens": args.head_tokens,
-                    "tail_tokens": args.tail_tokens,
-                    "nature_labels": NATURE_LABELS,
-                    "kind_labels": KIND_LABELS,
-                    "kind_to_nature": KIND_TO_NATURE,
-                    "train_templates_sha256": sha256_file(args.train_templates),
-                    "train_dedup_pairs_sha256": sha256_file(args.train_dedup_pairs),
-                    "train_issue_pairs_sha256": sha256_file(args.train_issue_pairs),
-                    "val_metrics": metrics,
-                    "state_dict": model.state_dict(),
-                },
-                out / "best_model.pt",
-            )
+            _atomic_torch_save(payload, out / "best_model.pt")
             tokenizer.save_pretrained(out)
             print(f"  -> saved best_model.pt (composite={best_score:.4f})", flush=True)
+
+        _atomic_torch_save(
+            {
+                **payload,
+                "epoch": epoch,
+                "best_score": best_score,
+                "optimizer_state_dict": optimizer.state_dict(),
+                "scheduler_state_dict": scheduler.state_dict(),
+            },
+            last_ckpt_path,
+        )
 
 
 def _encoder_defaults() -> dict[str, Any]:
@@ -618,6 +646,7 @@ def main() -> None:
     p.add_argument("--backbone-lr", type=float, default=float(cfg.get("backbone_lr", 3e-5)))
     p.add_argument("--head-lr", type=float, default=float(cfg.get("head_lr", 1e-4)))
     p.add_argument("--scale-cosent-by-batch", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--resume", action="store_true", help="Resume from <output-dir>/last_checkpoint.pt if present.")
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()
     if args.smoke_overfit:

@@ -299,12 +299,19 @@ def load_cache(path: Path) -> dict[tuple[str, str, str], dict[str, Any]]:
     cache: dict[tuple[str, str, str], dict[str, Any]] = {}
     if not path.exists():
         return cache
-    for line in path.open(encoding="utf-8"):
+    skipped = 0
+    for line in path.open(encoding="utf-8", errors="replace"):
         if not line.strip():
             continue
-        row = json.loads(line)
-        key = (str(row["template_hash"]), str(row["prompt_version"]), str(row["model_id"]))
+        try:
+            row = json.loads(line)
+            key = (str(row["template_hash"]), str(row["prompt_version"]), str(row["model_id"]))
+        except (json.JSONDecodeError, KeyError, TypeError):
+            skipped += 1
+            continue
         cache[key] = row
+    if skipped:
+        print(f"WARN: skipped {skipped} malformed/partial line(s) in {path}")
     return cache
 
 
@@ -313,6 +320,7 @@ def append_cache(path: Path, record: dict[str, Any]) -> None:
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
         f.flush()
+        os.fsync(f.fileno())
 
 
 # ---------------------------------------------------------------------------
@@ -507,6 +515,7 @@ def run_consensus_pipeline(
     arbiter: dict[str, Any],
     cache_path: Path,
     rng_seed: int = 42,
+    skip_errors: bool = False,
 ) -> dict[str, int]:
     pp = LogPreprocessor()
     guide, criteria, doubts = parse_kinds_guide()
@@ -516,7 +525,7 @@ def run_consensus_pipeline(
 
     cache = load_cache(cache_path)
     rng = random.Random(rng_seed)
-    stats = {"api_calls": 0, "cache_hits": 0, "agreed": 0, "arbitrated": 0, "dropped": 0}
+    stats = {"api_calls": 0, "cache_hits": 0, "agreed": 0, "arbitrated": 0, "dropped": 0, "errors": 0}
 
     def _get_decision(cfg: dict[str, Any], t_hash: str, masked: str, safe_ex: list[str]) -> DecisionLabel:
         pv = prompt_sha256(sys_prompt, decision_schema, cfg["model"])
@@ -555,8 +564,16 @@ def run_consensus_pipeline(
         t_hash = str(item.get("template_hash") or template_hash(masked))
         safe_examples = [pp.scrub_secrets(e) for e in (item.get("raw_examples") or [raw_msg])[:2]]
 
-        la = _get_decision(model_a, t_hash, masked, safe_examples)
-        lb = _get_decision(model_b, t_hash, masked, safe_ex=safe_examples)
+        try:
+            la = _get_decision(model_a, t_hash, masked, safe_examples)
+            lb = _get_decision(model_b, t_hash, masked, safe_ex=safe_examples)
+        except Exception as exc:
+            if not skip_errors:
+                raise
+            stats["errors"] += 1
+            if stats["errors"] <= 20:
+                print(f"WARN: decision error on {t_hash}: {type(exc).__name__}: {str(exc)[:180]}")
+            continue
 
         both_low = la.confidence == "low" and lb.confidence == "low"
         if la.kind == lb.kind and not both_low:
@@ -577,19 +594,27 @@ def run_consensus_pipeline(
                 f"Model B Output:\n{second.model_dump_json()}"
             )
             stats["api_calls"] += 1
-            if arbiter["api"] == "cli":
-                res, raw_arb = call_cli_label(
-                    arbiter["cli"], sys_prompt, user_arb,
-                    arbiter_schema, ArbiterResolution,
-                    timeout=int(arbiter.get("timeout", 120)),
-                    unset_env=list(arbiter.get("unset_env", [])),
-                )
-            else:
-                res, raw_arb, _ = call_chat_label(
-                    arbiter["url"], arbiter["model"], sys_prompt, user_arb,
-                    arbiter_schema, "arbiter_resolution_v1", ArbiterResolution,
-                    arbiter.get("headers", {}), arbiter.get("body"), request_logprobs=False,
-                )
+            try:
+                if arbiter["api"] == "cli":
+                    res, raw_arb = call_cli_label(
+                        arbiter["cli"], sys_prompt, user_arb,
+                        arbiter_schema, ArbiterResolution,
+                        timeout=int(arbiter.get("timeout", 120)),
+                        unset_env=list(arbiter.get("unset_env", [])),
+                    )
+                else:
+                    res, raw_arb, _ = call_chat_label(
+                        arbiter["url"], arbiter["model"], sys_prompt, user_arb,
+                        arbiter_schema, "arbiter_resolution_v1", ArbiterResolution,
+                        arbiter.get("headers", {}), arbiter.get("body"), request_logprobs=False,
+                    )
+            except Exception as exc:
+                if not skip_errors:
+                    raise
+                stats["errors"] += 1
+                if stats["errors"] <= 20:
+                    print(f"WARN: arbiter error on {t_hash}: {type(exc).__name__}: {str(exc)[:180]}")
+                continue
             real_winner = (
                 "neither" if res.winning_model == "neither"
                 else (model_b["model"] if (res.winning_model == "model_a") == swapped else model_a["model"])
@@ -778,7 +803,7 @@ def run_live(
         cfg_a = dict(SHARED["labelers"][labeler_names[0]], url=url_a, headers=hdr_a)
         cfg_b = dict(SHARED["labelers"][labeler_names[1]], url=url_b, headers=hdr_b)
         cfg_arb = dict(SHARED["labelers"][arbiter_name], url=url_arb, headers=hdr_arb)
-        stats = run_consensus_pipeline(rows, cfg_a, cfg_b, cfg_arb, cache_path)
+        stats = run_consensus_pipeline(rows, cfg_a, cfg_b, cfg_arb, cache_path, skip_errors=True)
     print(f"Live labeling done (arbiter={arbiter_name}, prompt_tag={PROMPT_TAG}): {stats}")
     if export_consensus or export_disagreements:
         cache = load_cache(cache_path)

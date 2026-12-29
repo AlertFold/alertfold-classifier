@@ -125,7 +125,9 @@ def load_models_dev(cache_path: Path = DEFAULT_CACHE_PATH, refresh: bool = False
         with urllib.request.urlopen(req, timeout=30) as resp:
             raw = resp.read().decode("utf-8")
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(raw, encoding="utf-8")
+        tmp = cache_path.with_suffix(cache_path.suffix + ".tmp")
+        tmp.write_text(raw, encoding="utf-8")
+        tmp.replace(cache_path)
         return json.loads(raw)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         if cache_path.exists():

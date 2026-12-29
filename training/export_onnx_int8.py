@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import tempfile
 import time
@@ -184,9 +185,25 @@ def _smoke_export() -> None:
     print("smoke_export OK: dual 128d + kind(22) FP32 -> dynamic INT8 -> ORT verified")
 
 
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
 def export_and_evaluate(args: argparse.Namespace) -> None:
     ckpt_dir = Path(args.checkpoint_dir)
-    ckpt = torch.load(ckpt_dir / "best_model.pt", map_location="cpu", weights_only=True)
+    ckpt_path = ckpt_dir / "best_model.pt"
+    ckpt_sha = _sha256_file(ckpt_path)
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
 
     model = AlertFoldMultiTaskEncoder(
         model_name=ckpt["model_name"],
@@ -210,15 +227,23 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
 
     out = Path(args.onnx_dir)
     out.mkdir(parents=True, exist_ok=True)
+    stamp_path = out / ".source_sha256"
+    same_source = bool(args.resume and stamp_path.exists() and stamp_path.read_text(encoding="utf-8").strip() == ckpt_sha)
     fp32_path = out / "model-fp32.onnx"
     prep_path = out / "model-fp32-prep.onnx"
     gather_path = out / "model-gather-i8.onnx"
     dyn_path = out / "model-dynamic-i8.onnx"
     static_path = out / "model-static-i8.onnx"
 
-    ex = ["short alert text", "a longer alert message with extra tokens for dynamic padding verification"]
-    tok_dummy = tokenizer(ex, padding=True, truncation=True, max_length=64, return_tensors="pt")
-    export_fp32_graph(model, fp32_path, tok_dummy["input_ids"], tok_dummy["attention_mask"], opset=args.opset)
+    if not (same_source and fp32_path.exists() and fp32_path.stat().st_size > 0):
+        ex = ["short alert text", "a longer alert message with extra tokens for dynamic padding verification"]
+        tok_dummy = tokenizer(ex, padding=True, truncation=True, max_length=64, return_tensors="pt")
+        fp32_tmp = fp32_path.with_suffix(".onnx.tmp")
+        export_fp32_graph(model, fp32_tmp, tok_dummy["input_ids"], tok_dummy["attention_mask"], opset=args.opset)
+        fp32_tmp.replace(fp32_path)
+        _atomic_write_text(stamp_path, ckpt_sha + "\n")
+    else:
+        print(f"Resumed: keeping existing {fp32_path.name}", flush=True)
 
     val_rows = [json.loads(line) for line in Path(args.val_templates).open(encoding="utf-8") if line.strip()]
     encoded_val = []
@@ -229,30 +254,46 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
             "attention_mask": np.array([tok["attention_mask"]], dtype=np.int64),
         })
 
-    quantize_dynamic(fp32_path, gather_path, weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])
-    quantize_dynamic(fp32_path, dyn_path, weight_type=QuantType.QInt8)
+    if not (same_source and gather_path.exists() and gather_path.stat().st_size > 0):
+        tmp_g = gather_path.with_suffix(".onnx.tmp")
+        quantize_dynamic(fp32_path, tmp_g, weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])
+        tmp_g.replace(gather_path)
+    else:
+        print(f"Resumed: keeping existing {gather_path.name}", flush=True)
 
-    static_ok = False
-    try:
-        quant_pre_process(str(fp32_path), str(prep_path))
-        src_for_static = prep_path
-    except Exception:
-        src_for_static = fp32_path
-    try:
-        cal_subset = encoded_val[: min(500, len(encoded_val))]
-        quantize_static(
-            src_for_static,
-            static_path,
-            LogCalibrationReader(cal_subset),
-            quant_format=QuantFormat.QDQ,
-            activation_type=QuantType.QUInt8,
-            weight_type=QuantType.QInt8,
-        )
-        static_ok = True
-    except Exception as err:
-        print(f"WARN: static quantization skipped ({err})", flush=True)
-    if prep_path.exists():
-        prep_path.unlink()
+    if not (same_source and dyn_path.exists() and dyn_path.stat().st_size > 0):
+        tmp_d = dyn_path.with_suffix(".onnx.tmp")
+        quantize_dynamic(fp32_path, tmp_d, weight_type=QuantType.QInt8)
+        tmp_d.replace(dyn_path)
+    else:
+        print(f"Resumed: keeping existing {dyn_path.name}", flush=True)
+
+    static_ok = same_source and static_path.exists() and static_path.stat().st_size > 0
+    if not static_ok:
+        try:
+            quant_pre_process(str(fp32_path), str(prep_path))
+            src_for_static = prep_path
+        except Exception:
+            src_for_static = fp32_path
+        try:
+            cal_subset = encoded_val[: min(500, len(encoded_val))]
+            tmp_s = static_path.with_suffix(".onnx.tmp")
+            quantize_static(
+                src_for_static,
+                tmp_s,
+                LogCalibrationReader(cal_subset),
+                quant_format=QuantFormat.QDQ,
+                activation_type=QuantType.QUInt8,
+                weight_type=QuantType.QInt8,
+            )
+            tmp_s.replace(static_path)
+            static_ok = True
+        except Exception as err:
+            print(f"WARN: static quantization skipped ({err})", flush=True)
+        if prep_path.exists():
+            prep_path.unlink()
+    else:
+        print(f"Resumed: keeping existing {static_path.name}", flush=True)
 
     m_22_to_7 = KIND_TO_NATURE_MATRIX
     nat_truth = np.array([
@@ -320,7 +361,7 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
             "kind_probs": np.round(kp.astype(float), 5).tolist(),
             "nature_probs": np.round(np_.astype(float), 5).tolist(),
         })
-    (out / "expected.json").write_text(json.dumps(expected, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(out / "expected.json", json.dumps(expected, ensure_ascii=False))
 
     manifest = {
         "model_name": ckpt["model_name"],
@@ -345,7 +386,7 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
         "val_fp32_pt": ckpt["val_metrics"],
         "quantization_report": report,
     }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    _atomic_write_text(out / "manifest.json", json.dumps(manifest, indent=2) + "\n")
     tokenizer.save_pretrained(out)
 
 
@@ -367,6 +408,7 @@ def main() -> None:
     p.add_argument("--val-issue-pairs", default="data/val_issue_pairs.jsonl")
     p.add_argument("--onnx-dir", default="onnx_artifacts/alertfold_v1")
     p.add_argument("--opset", type=int, default=int(cfg.get("opset", 17)))
+    p.add_argument("--resume", action="store_true", help="Reuse existing ONNX files if best_model.pt SHA-256 matches.")
     args = p.parse_args()
     if args.smoke_export:
         _smoke_export()
