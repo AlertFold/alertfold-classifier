@@ -30,38 +30,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 55,850 alerts, without what repeats. With them and the 364 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 59,144 alerts, without what repeats. With them and the 421 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
-alerts labeled by hand, and 9,593 texts fit no words. We want about 800 different ones of each kind, from several sources.
+alerts labeled by hand, and 9,895 texts fit no words. We want about 800 different ones of each kind, from several sources.
 
-[formats.toml](formats.toml) has 364 messages. Tools really send them, and their text is copied from the code of each one, except
+[formats.toml](formats.toml) has 421 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
-3,653 variations apart, because they say almost the same. 222 of them fit no words. They must never be used to test a model.
+3,779 variations apart, because they say almost the same. 273 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `deadline` | task | 402 | 230 | 50 | **Look for more** |
-| `redundancy` | degradation | 450 | 157 | 58 | **Look for more** |
-| `no-data` | outage | 522 | 45 | 49 | **Look for more** |
-| `installed` | update | 583 | 302 | 55 | **Look for more** |
-| `deploy-failed` | task | 699 | 221 | 68 | **Look for more** |
+| `deadline` | task | 465 | 286 | 65 | **Look for more** |
+| `redundancy` | degradation | 502 | 157 | 70 | **Look for more** |
+| `no-data` | outage | 575 | 45 | 61 | **Look for more** |
 | `attack` | security | 720 | 95 | 18 | **Look for more** |
-| `available` | update | 870 | 325 | 50 | Enough |
-| `job-failed` | task | 885 | 407 | 69 | Enough |
-| `success` | none | 890 | 502 | 56 | Enough |
-| `other` | none | 1,000 | 128 | 29 | Enough |
-| `unreachable` | outage | 1,196 | 5 | 37 | Enough |
-| `end-of-support` | update | 1,239 | 439 | 45 | Enough |
-| `action-needed` | task | 1,259 | 101 | 78 | Enough |
+| `deploy-failed` | task | 761 | 221 | 77 | **Look for more** |
+| `available` | update | 872 | 325 | 52 | Enough |
+| `job-failed` | task | 954 | 411 | 77 | Enough |
+| `success` | none | 969 | 502 | 67 | Enough |
+| `other` | none | 1,005 | 128 | 32 | Enough |
+| `unreachable` | outage | 1,212 | 5 | 44 | Enough |
+| `end-of-support` | update | 1,265 | 439 | 51 | Enough |
+| `action-needed` | task | 1,326 | 101 | 81 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
-| `hardware` | degradation | 1,783 | 0 | 31 | Enough |
+| `hardware` | degradation | 1,819 | 8 | 34 | Enough |
 | `software-flaw` | vulnerability | 2,112 | 0 | 9 | Enough |
-| `capacity` | degradation | 2,394 | 60 | 82 | Enough |
-| `down` | outage | 3,402 | 86 | 82 | Enough |
-| `misconfiguration` | vulnerability | 3,698 | 7 | 37 | Enough |
-| `intrusion` | security | 4,535 | 0 | 17 | Enough |
-| `slow` | degradation | 5,250 | 57 | 78 | Enough |
-| `errors` | degradation | 11,294 | 231 | 109 | Enough |
+| `capacity` | degradation | 2,434 | 65 | 91 | Enough |
+| `installed` | update | 2,720 | 302 | 60 | Enough |
+| `down` | outage | 3,455 | 86 | 102 | Enough |
+| `misconfiguration` | vulnerability | 3,699 | 7 | 38 | Enough |
+| `intrusion` | security | 4,537 | 0 | 18 | Enough |
+| `slow` | degradation | 5,294 | 57 | 89 | Enough |
+| `errors` | degradation | 11,536 | 233 | 122 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them. `training/release_notes.py` collects the first words of the notes of up to three
@@ -196,7 +196,7 @@ releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl),
 | [nicotsx/zerobyte](https://github.com/nicotsx/zerobyte) | Backups with Zerobyte: what it sends | AGPL-3.0 | [`28f268dcab`](https://github.com/nicotsx/zerobyte/tree/28f268dcab80a43afc1f075b16e043c8f2f62f80) | 1 | 17 KB |
 | [coollabsio/coolify](https://github.com/coollabsio/coolify) | Deployments, backups and servers: what Coolify sends | Apache-2.0 | [`93b31072a0`](https://github.com/coollabsio/coolify/tree/93b31072a023f48bc26a1fc873e4be7d19028672) | 55 | 222 KB |
 | [jenkinsci/jenkins](https://github.com/jenkinsci/jenkins) | What Jenkins shows to its administrators | MIT | [`74f27134e6`](https://github.com/jenkinsci/jenkins/tree/74f27134e6c6ae99013cca60309fe8f9880c1abd) | 33 | 26 KB |
-| [gitlabhq/gitlabhq](https://github.com/gitlabhq/gitlabhq) | Pipelines, tokens and domains: the mails of GitLab, without its paid part | MIT | [`d7b9a6176a`](https://github.com/gitlabhq/gitlabhq/tree/d7b9a6176ab4e279465ba3ee09922cde2b74de47) | 124 | 121 KB |
+| [gitlabhq/gitlabhq](https://github.com/gitlabhq/gitlabhq) | Pipelines, tokens and domains: the mails of GitLab, without its paid part | MIT | [`d7b9a6176a`](https://github.com/gitlabhq/gitlabhq/tree/d7b9a6176ab4e279465ba3ee09922cde2b74de47) | 125 | 3 MB |
 
 ## Updates
 
@@ -232,6 +232,7 @@ releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl),
 | [openstack/manila](https://github.com/openstack/manila) | What its team tells who upgrades it, and what it writes in its log | Apache-2.0 | [`415064aa99`](https://github.com/openstack/manila/tree/415064aa991b1382ddebed47fa6028c96f4b0e3f) | 1,805 | 18 MB |
 | [openstack/kolla-ansible](https://github.com/openstack/kolla-ansible) | What its team tells who upgrades it | Apache-2.0 | [`3420c01679`](https://github.com/openstack/kolla-ansible/tree/3420c01679d0a9c0d8d62a5917d73c7be80a5047) | 1,371 | 382 KB |
 | [openstack/openstack-ansible](https://github.com/openstack/openstack-ansible) | What its team tells who upgrades it | Apache-2.0 | [`1599fbcc24`](https://github.com/openstack/openstack-ansible/tree/1599fbcc2448f915996196e8a5a78ed18217c0e1) | 1,500 | 605 KB |
+| [linuxserver/docker-documentation](https://github.com/linuxserver/docker-documentation) | What changed in each image of LinuxServer.io, by its maintainers | GPL-3.0 | [`274a56cb09`](https://github.com/linuxserver/docker-documentation/tree/274a56cb0979b697206a44562f92bcb59ed829c0) | 232 | 4 MB |
 | [freebsd/freebsd-ports](https://github.com/freebsd/freebsd-ports) | What to do after updating a program of FreeBSD, by those who maintain it | BSD-2-Clause | [`9ec7d143a3`](https://github.com/freebsd/freebsd-ports/tree/9ec7d143a37140f8b940bbac950e7c0c346ca965) | 2 | 824 KB |
 | [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium) | Obtainium: updated Android apps | GPL-3.0 | [`6d104b8a48`](https://github.com/ImranR98/Obtainium/tree/6d104b8a485e03a9c6d9ef8b6986f55b5291cc2e) | 1 | 50 KB |
 | [OctoPrint/OctoPrint](https://github.com/OctoPrint/OctoPrint) | OctoPrint: finished updates and restarts | AGPL-3.0 | [`7ec56f4b56`](https://github.com/OctoPrint/OctoPrint/tree/7ec56f4b563c3d410651f188ddf71403fae34764) | 1 | 481 KB |
@@ -302,6 +303,55 @@ Those don't say which kind of security it is.
 | [kubernetes-csi/external-snapshotter](https://github.com/kubernetes-csi/external-snapshotter) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`e28f8763af`](https://github.com/kubernetes-csi/external-snapshotter/tree/e28f8763af9863f09b39828ce25228f4dbc43581) | 67 | 1 MB |
 | [vitessio/vitess](https://github.com/vitessio/vitess) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`c554965221`](https://github.com/vitessio/vitess/tree/c554965221610ea140727844d2140e46960d7438) | 2,032 | 37 MB |
 | [k3s-io/k3s](https://github.com/k3s-io/k3s) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`e5d2c97f9f`](https://github.com/k3s-io/k3s/tree/e5d2c97f9f0038388ed808ede52df86a6d492595) | 274 | 2 MB |
+| [openshift/hive](https://github.com/openshift/hive) | Why an installation of OpenShift fails, and what it writes in its log | Apache-2.0 | [`3245d3a0d3`](https://github.com/openshift/hive/tree/3245d3a0d36b84f9479be83ee5c464663c0bb4b3) | 184 | 3 MB |
+| [cilium/cilium](https://github.com/cilium/cilium) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`a6620aa8fe`](https://github.com/cilium/cilium/tree/a6620aa8fede33c2e245ab3d35f39b992047518a) | 3,344 | 25 MB |
+| [rancher/rancher](https://github.com/rancher/rancher) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`f9f7a1ff02`](https://github.com/rancher/rancher/tree/f9f7a1ff020955f218bf43542485d618ae158474) | 2,762 | 23 MB |
+| [saltstack/salt](https://github.com/saltstack/salt) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`e25996f4fc`](https://github.com/saltstack/salt/tree/e25996f4fcc9b9639e6f518d04921b687a4d336e) | 997 | 19 MB |
+| [operator-framework/operator-lifecycle-manager](https://github.com/operator-framework/operator-lifecycle-manager) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`0c44dbd98f`](https://github.com/operator-framework/operator-lifecycle-manager/tree/0c44dbd98f2e47696f1e1c9c64f142ae4b1634f1) | 494 | 4 MB |
+| [kubernetes-sigs/cluster-api](https://github.com/kubernetes-sigs/cluster-api) | What it writes in its log about jobs, copies and updates | Apache-2.0 | [`151a1566a9`](https://github.com/kubernetes-sigs/cluster-api/tree/151a1566a9a5783c0f473f76dcaa940c65f50e74) | 281 | 4 MB |
+| [blakeblackshear/frigate](https://github.com/blakeblackshear/frigate) | What it writes in its log about jobs, copies and updates | MIT | [`9e4d0a6ba1`](https://github.com/blakeblackshear/frigate/tree/9e4d0a6ba192bceeb86e49c33c7bd16833b1eb0b) | 496 | 5 MB |
+| [freeipa/freeipa](https://github.com/freeipa/freeipa) | What it writes in its log about jobs, copies and updates | GPL-3.0 | [`2086d1bc61`](https://github.com/freeipa/freeipa/tree/2086d1bc61625ba8403eea35a8cd27c4350f2f66) | 491 | 9 MB |
+
+## Accounts, licenses and tasks
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [bitwarden/clients](https://github.com/bitwarden/clients) | Trials and subscriptions that end | GPL-3.0 | [`9d3469aab7`](https://github.com/bitwarden/clients/tree/9d3469aab701798f48d56f7cf88e44332702cdd6) | 1 | 703 KB |
+| [grocy/grocy](https://github.com/grocy/grocy) | Tasks, chores and products that are due | MIT | [`363b771d62`](https://github.com/grocy/grocy/tree/363b771d62f4af5fb567aa8c8ed3c9d407af67cd) | 1 | 43 KB |
+| [TryGhost/Ghost](https://github.com/TryGhost/Ghost) | Subscriptions that end | MIT | [`dee96600de`](https://github.com/TryGhost/Ghost/tree/dee96600de512d6d4ff99b0392fdc169f561bfa7) | 1 | 9 KB |
+| [owncloud/core](https://github.com/owncloud/core) | Licenses that end | AGPL-3.0 | [`0ea13ee6de`](https://github.com/owncloud/core/tree/0ea13ee6de9d1b4dbac4bf0ae5e6b8b38e3bac28) | 1 | 22 KB |
+| [firefly-iii/firefly-iii](https://github.com/firefly-iii/firefly-iii) | Payments that are late | AGPL-3.0 | [`37a3ffe413`](https://github.com/firefly-iii/firefly-iii/tree/37a3ffe413aced383cc3f3037b79030f5e2ee26a) | 16 | 413 KB |
+| [frappe/erpnext](https://github.com/frappe/erpnext) | Quotations, orders and payments that are late | GPL-3.0 | [`e53e0bb992`](https://github.com/frappe/erpnext/tree/e53e0bb9920254537529e952f06c09ee10818743) | 1 | 3 MB |
+
+## Clusters and copies of data
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [apache/kafka](https://github.com/apache/kafka) | What it writes in its log when its copies or members fail | Apache-2.0 | [`001f22a8f4`](https://github.com/apache/kafka/tree/001f22a8f43c31274d29c901560ec3b390148c15) | 3,184 | 25 MB |
+| [apache/zookeeper](https://github.com/apache/zookeeper) | What it writes in its log when its copies or members fail | Apache-2.0 | [`2af5728643`](https://github.com/apache/zookeeper/tree/2af572864349715886bac92d494926ca53c71335) | 397 | 3 MB |
+| [apache/cassandra](https://github.com/apache/cassandra) | What it writes in its log when its copies or members fail | Apache-2.0 | [`afbf83d68d`](https://github.com/apache/cassandra/tree/afbf83d68d22b5106082adc076b26606aa33b58d) | 3,284 | 29 MB |
+| [apache/hbase](https://github.com/apache/hbase) | What it writes in its log when its copies or members fail | Apache-2.0 | [`e064f1c16b`](https://github.com/apache/hbase/tree/e064f1c16bb42c0d00b8c6fcd7623f7c39aa11e1) | 1,211 | 12 MB |
+| [apache/hadoop](https://github.com/apache/hadoop) | What it writes in its log when its copies or members fail | Apache-2.0 | [`907ef6c285`](https://github.com/apache/hadoop/tree/907ef6c2858dc42d83cc228d13409830a7d7b163) | 3,101 | 25 MB |
+| [apache/ozone](https://github.com/apache/ozone) | What it writes in its log when its copies or members fail | Apache-2.0 | [`fd150dc961`](https://github.com/apache/ozone/tree/fd150dc9614c422df1927b5441ce370aac60d2b3) | 2,277 | 16 MB |
+| [apache/druid](https://github.com/apache/druid) | What it writes in its log when its copies or members fail | Apache-2.0 | [`189bf83866`](https://github.com/apache/druid/tree/189bf838665e2932205ce042228b8727982b3c75) | 1,385 | 9 MB |
+| [apache/pinot](https://github.com/apache/pinot) | What it writes in its log when its copies or members fail | Apache-2.0 | [`3344b95d3d`](https://github.com/apache/pinot/tree/3344b95d3dc5c5183078cb35d675abd222ff1495) | 1,395 | 13 MB |
+| [apache/rocketmq](https://github.com/apache/rocketmq) | What it writes in its log when its copies or members fail | Apache-2.0 | [`d8cd820487`](https://github.com/apache/rocketmq/tree/d8cd820487930c00bef1f6601bf112c7e5f35db1) | 377 | 4 MB |
+| [apache/activemq-artemis](https://github.com/apache/activemq-artemis) | What it writes in its log when its copies or members fail | Apache-2.0 | [`6bcdb8cb7f`](https://github.com/apache/activemq-artemis/tree/6bcdb8cb7f279bb3836997149037fa4c3e830a5e) | 673 | 6 MB |
+| [apache/bookkeeper](https://github.com/apache/bookkeeper) | What it writes in its log when its copies or members fail | Apache-2.0 | [`3ada867191`](https://github.com/apache/bookkeeper/tree/3ada86719108bcc0400711f4220c9fc1fc9307fe) | 602 | 5 MB |
+| [apache/doris](https://github.com/apache/doris) | What it writes in its log when its copies or members fail | Apache-2.0 | [`c67aa4f3ca`](https://github.com/apache/doris/tree/c67aa4f3ca029d3597d610b5c68bda7cdca10d03) | 4,748 | 35 MB |
+| [valkey-io/valkey](https://github.com/valkey-io/valkey) | What it writes in its log when its copies or members fail | BSD-3-Clause | [`dda9128cfd`](https://github.com/valkey-io/valkey/tree/dda9128cfd7cc3be733dd3a9178cc0ddf925c4bd) | 142 | 8 MB |
+| [corosync/corosync](https://github.com/corosync/corosync) | What it writes in its log when its copies or members fail | BSD-3-Clause | [`fdfc5d5576`](https://github.com/corosync/corosync/tree/fdfc5d557623104bb4112e932ff5ee02bce5c292) | 31 | 1 MB |
+| [EnterpriseDB/repmgr](https://github.com/EnterpriseDB/repmgr) | What it writes in its log when its copies or members fail | GPL-3.0 | [`dbfaed3fb5`](https://github.com/EnterpriseDB/repmgr/tree/dbfaed3fb586b98d36b45139ea3c67851616fbe0) | 21 | 1 MB |
+| [hapostgres/pg_auto_failover](https://github.com/hapostgres/pg_auto_failover) | What it writes in its log when its copies or members fail | PostgreSQL | [`ac4ee0cb99`](https://github.com/hapostgres/pg_auto_failover/tree/ac4ee0cb996bd30ffa613a62c2abecfba5b0c5e9) | 71 | 2 MB |
+| [sysown/proxysql](https://github.com/sysown/proxysql) | What it writes in its log when its copies or members fail | GPL-3.0 | [`e856522b4e`](https://github.com/sysown/proxysql/tree/e856522b4e1939831112be39970117c27cc7b8fd) | 149 | 8 MB |
+| [postgres/postgres](https://github.com/postgres/postgres) | What it writes in its log when its copies or members fail | PostgreSQL | [`bd97ae1a9c`](https://github.com/postgres/postgres/tree/bd97ae1a9c2a3ac788eeb2c432009e1501f29af4) | 68 | 4 MB |
+| [gluster/glusterfs](https://github.com/gluster/glusterfs) | What it writes in its log when its copies or members fail | LGPL-3.0 | [`8bed9a24f5`](https://github.com/gluster/glusterfs/tree/8bed9a24f5ee2fed2cd76c5d2be8a6c11de4a88d) | 290 | 12 MB |
+
+## Devices and storage
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [openbmc/bmcweb](https://github.com/openbmc/bmcweb) | What the controller of a server reports: only the messages of OpenBMC, because those of DMTF have no clear license | Apache-2.0 | [`32e9a374b9`](https://github.com/openbmc/bmcweb/tree/32e9a374b9d60985e2a5eca54a4265b340cc2675) | 1 | 75 KB |
 
 ## Incidents
 

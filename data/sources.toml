@@ -1005,7 +1005,7 @@ use = "alerts"
 what = "Pipelines, tokens and domains: the mails of GitLab, without its paid part"
 license = "MIT"
 commit = "d7b9a6176ab4e279465ba3ee09922cde2b74de47"
-files = ["/app/views/notify/*.text.erb", "/app/mailers/emails/*.rb"]
+files = ["/app/views/notify/*.text.erb", "/app/mailers/emails/*.rb", "/locale/gitlab.pot"]
 
 [[repository]]
 name = "WordPress/WordPress"
@@ -1461,6 +1461,335 @@ what = "What it writes in its log about jobs, copies and updates"
 license = "Apache-2.0"
 commit = "e5d2c97f9f0038388ed808ede52df86a6d492595"
 files = ["/pkg/**/*.go"]
+
+[[repository]]
+name = "linuxserver/docker-documentation"
+group = "Updates"
+use = "alerts"
+what = "What changed in each image of LinuxServer.io, by its maintainers"
+license = "GPL-3.0"
+commit = "274a56cb0979b697206a44562f92bcb59ed829c0"
+files = ["/docs/images/*.md"]
+
+[[repository]]
+name = "openshift/hive"
+group = "Logs of programs"
+use = "alerts"
+what = "Why an installation of OpenShift fails, and what it writes in its log"
+license = "Apache-2.0"
+commit = "3245d3a0d36b84f9479be83ee5c464663c0bb4b3"
+files = ["/config/configmaps/install-log-regexes-configmap.yaml", "/pkg/controller/**/*.go"]
+
+[[repository]]
+name = "cilium/cilium"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "a6620aa8fede33c2e245ab3d35f39b992047518a"
+files = ["/pkg/**/*.go", "/operator/**/*.go", "/daemon/**/*.go"]
+
+[[repository]]
+name = "rancher/rancher"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "f9f7a1ff020955f218bf43542485d618ae158474"
+files = ["/pkg/**/*.go"]
+
+[[repository]]
+name = "saltstack/salt"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "e25996f4fcc9b9639e6f518d04921b687a4d336e"
+files = ["/salt/**/*.py"]
+
+[[repository]]
+name = "operator-framework/operator-lifecycle-manager"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "0c44dbd98f2e47696f1e1c9c64f142ae4b1634f1"
+files = ["/pkg/**/*.go"]
+
+[[repository]]
+name = "kubernetes-sigs/cluster-api"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "151a1566a9a5783c0f473f76dcaa940c65f50e74"
+files = ["/internal/**/*.go", "/controlplane/**/*.go", "/controllers/**/*.go", "/bootstrap/**/*.go"]
+
+[[repository]]
+name = "blakeblackshear/frigate"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "MIT"
+commit = "9e4d0a6ba192bceeb86e49c33c7bd16833b1eb0b"
+files = ["/frigate/**/*.py"]
+
+[[repository]]
+name = "freeipa/freeipa"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "GPL-3.0"
+license-file = "COPYING"
+commit = "2086d1bc61625ba8403eea35a8cd27c4350f2f66"
+files = ["/ipaserver/**/*.py", "/ipalib/**/*.py", "/ipaclient/**/*.py"]
+
+[[repository]]
+name = "bitwarden/clients"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Trials and subscriptions that end"
+license = "GPL-3.0"
+license-file = "LICENSE_GPL.txt"
+commit = "9d3469aab701798f48d56f7cf88e44332702cdd6"
+files = ["/apps/web/src/locales/en/messages.json"]
+
+[[repository]]
+name = "grocy/grocy"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Tasks, chores and products that are due"
+license = "MIT"
+license-file = "LICENSE.md"
+commit = "363b771d62f4af5fb567aa8c8ed3c9d407af67cd"
+files = ["/localization/strings.pot"]
+
+[[repository]]
+name = "TryGhost/Ghost"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Subscriptions that end"
+license = "MIT"
+commit = "dee96600de512d6d4ff99b0392fdc169f561bfa7"
+files = ["/packages/i18n/locales/en/ghost.json"]
+
+[[repository]]
+name = "owncloud/core"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Licenses that end"
+license = "AGPL-3.0"
+license-file = "COPYING"
+commit = "0ea13ee6de9d1b4dbac4bf0ae5e6b8b38e3bac28"
+files = ["/lib/l10n/en_GB.json"]
+
+[[repository]]
+name = "firefly-iii/firefly-iii"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Payments that are late"
+license = "AGPL-3.0"
+commit = "37a3ffe413aced383cc3f3037b79030f5e2ee26a"
+files = ["/resources/lang/en_US/*.php"]
+
+[[repository]]
+name = "frappe/erpnext"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Quotations, orders and payments that are late"
+license = "GPL-3.0"
+license-file = "license.txt"
+commit = "e53e0bb9920254537529e952f06c09ee10818743"
+files = ["/erpnext/locale/main.pot"]
+
+[[repository]]
+name = "apache/kafka"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+commit = "001f22a8f43c31274d29c901560ec3b390148c15"
+files = ["/server/src/main/**/*.java", "/storage/src/main/**/*.java", "/metadata/src/main/**/*.java", "/raft/src/main/**/*.java", "/group-coordinator/src/main/**/*.java", "/clients/src/main/**/*.java", "/streams/src/main/**/*.java", "/connect/**/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/zookeeper"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+license-file = "LICENSE.txt"
+commit = "2af572864349715886bac92d494926ca53c71335"
+files = ["/zookeeper-server/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/cassandra"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+license-file = "LICENSE.txt"
+commit = "afbf83d68d22b5106082adc076b26606aa33b58d"
+files = ["/src/java/**/*.java"]
+
+[[repository]]
+name = "apache/hbase"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+license-file = "LICENSE.txt"
+commit = "e064f1c16bb42c0d00b8c6fcd7623f7c39aa11e1"
+files = ["/hbase-server/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/hadoop"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+license-file = "LICENSE.txt"
+commit = "907ef6c2858dc42d83cc228d13409830a7d7b163"
+files = ["/hadoop-hdfs-project/hadoop-hdfs/src/main/**/*.java", "/hadoop-common-project/hadoop-common/src/main/**/*.java", "/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/**/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/ozone"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+license-file = "LICENSE.txt"
+commit = "fd150dc9614c422df1927b5441ce370aac60d2b3"
+files = ["/hadoop-hdds/**/src/main/**/*.java", "/hadoop-ozone/ozone-manager/src/main/**/*.java", "/hadoop-ozone/recon/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/druid"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+commit = "189bf838665e2932205ce042228b8727982b3c75"
+files = ["/server/src/main/**/*.java", "/indexing-service/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/pinot"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+commit = "3344b95d3dc5c5183078cb35d675abd222ff1495"
+files = ["/pinot-controller/src/main/**/*.java", "/pinot-broker/src/main/**/*.java", "/pinot-server/src/main/**/*.java", "/pinot-core/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/rocketmq"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+commit = "d8cd820487930c00bef1f6601bf112c7e5f35db1"
+files = ["/broker/src/main/**/*.java", "/controller/src/main/**/*.java", "/store/src/main/**/*.java", "/namesrv/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/activemq-artemis"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+commit = "6bcdb8cb7f279bb3836997149037fa4c3e830a5e"
+files = ["/artemis-server/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/bookkeeper"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+commit = "3ada86719108bcc0400711f4220c9fc1fc9307fe"
+files = ["/bookkeeper-server/src/main/**/*.java"]
+
+[[repository]]
+name = "apache/doris"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "Apache-2.0"
+license-file = "LICENSE.txt"
+commit = "c67aa4f3ca029d3597d610b5c68bda7cdca10d03"
+files = ["/fe/fe-core/src/main/**/*.java"]
+
+[[repository]]
+name = "valkey-io/valkey"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "BSD-3-Clause"
+license-file = "COPYING"
+commit = "dda9128cfd7cc3be733dd3a9178cc0ddf925c4bd"
+files = ["/src/*.c"]
+
+[[repository]]
+name = "corosync/corosync"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "BSD-3-Clause"
+commit = "fdfc5d557623104bb4112e932ff5ee02bce5c292"
+files = ["/exec/*.c", "/qdevices/*.c"]
+
+[[repository]]
+name = "EnterpriseDB/repmgr"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "GPL-3.0"
+commit = "dbfaed3fb586b98d36b45139ea3c67851616fbe0"
+files = ["/*.c"]
+
+[[repository]]
+name = "hapostgres/pg_auto_failover"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "PostgreSQL"
+commit = "ac4ee0cb996bd30ffa613a62c2abecfba5b0c5e9"
+files = ["/src/bin/pg_autoctl/*.c", "/src/monitor/*.c"]
+
+[[repository]]
+name = "sysown/proxysql"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "GPL-3.0"
+commit = "e856522b4e1939831112be39970117c27cc7b8fd"
+files = ["/lib/*.cpp"]
+
+[[repository]]
+name = "postgres/postgres"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "PostgreSQL"
+license-file = "COPYRIGHT"
+commit = "bd97ae1a9c2a3ac788eeb2c432009e1501f29af4"
+files = ["/src/backend/replication/**/*.c", "/src/backend/access/transam/*.c", "/src/backend/postmaster/*.c"]
+
+[[repository]]
+name = "gluster/glusterfs"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What it writes in its log when its copies or members fail"
+license = "LGPL-3.0"
+license-file = "COPYING-LGPLV3"
+commit = "8bed9a24f5ee2fed2cd76c5d2be8a6c11de4a88d"
+files = ["/xlators/**/*.c", "/heal/**/*.c"]
+
+[[repository]]
+name = "openbmc/bmcweb"
+group = "Devices and storage"
+use = "alerts"
+what = "What the controller of a server reports: only the messages of OpenBMC, because those of DMTF have no clear license"
+license = "Apache-2.0"
+commit = "32e9a374b9d60985e2a5eca54a4265b340cc2675"
+files = ["/redfish-core/include/registries/openbmc_message_registry.hpp"]
 
 [[repository]]
 name = "freebsd/freebsd-ports"

@@ -295,29 +295,43 @@ formats = [
 
 [[tool]]
 name = "gitlabhq/gitlabhq"
-folder = "app/"
+folder = ""
 formats = [
-  ["mailers/emails/profile.rb", "Your personal access tokens will expire in {days} days or less", ""],
-  ["mailers/emails/profile.rb", "Your deploy token will expire in {days} days or less", ""],
-  ["mailers/emails/profile.rb", "Your personal access tokens have expired", ""],
-  ["mailers/emails/profile.rb", "Your SSH key expires soon", ""],
-  ["mailers/emails/profile.rb", "Your SSH key has expired", ""],
-  ["mailers/emails/profile.rb", "A new personal access token has been created", ""],
-  ["mailers/emails/profile.rb", "Two-factor authentication disabled", ""],
-  ["mailers/emails/pages_domains.rb", "ACTION REQUIRED: Verification failed for GitLab Pages domain '{domain}'", ""],
-  ["mailers/emails/pages_domains.rb", "Verification succeeded for GitLab Pages domain '{domain}'", ""],
-  ["mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been disabled", ""],
-  ["mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been enabled", ""],
-  ["mailers/emails/projects.rb", "Project export error", ""],
-  ["mailers/emails/projects.rb", "Project cleanup has completed", ""],
-  ["views/notify/pipeline_success_email*", "Pipeline #{many} has passed!", ""],
-  ["views/notify/pipeline_fixed_email*", "Pipeline has been fixed and #{many} has passed!", ""],
-  ["views/notify/pipeline_failed_email*", "Pipeline #{many} has failed!", "Project: {app}"],
-  ["views/notify/remote_mirror_update_failed*", "A remote mirror update has failed.", "Source Project: {app} Last error: {net_error}"],
-  ["views/notify/repository_cleanup_success*", "Repository cleanup succeeded on {url}", "Repository size is now {size}"],
-  ["views/notify/project_was_exported*", "Project {app} was exported successfully.", "The download link will expire in 24 hours."],
-  ["views/notify/autodevops_disabled*", "Auto DevOps pipeline was disabled for {app}", ""],
-  ["views/notify/inactive_project_deletion*", "Due to inactivity, the {app} project is scheduled to be deleted on {day}.", ""],
+  ["app/mailers/emails/profile.rb", "Your personal access tokens will expire in {days} days or less", ""],
+  ["app/mailers/emails/profile.rb", "Your deploy token will expire in {days} days or less", ""],
+  ["app/mailers/emails/profile.rb", "Your personal access tokens have expired", ""],
+  ["app/mailers/emails/profile.rb", "Your SSH key expires soon", ""],
+  ["app/mailers/emails/profile.rb", "Your SSH key has expired", ""],
+  ["app/mailers/emails/profile.rb", "A new personal access token has been created", ""],
+  ["app/mailers/emails/profile.rb", "Two-factor authentication disabled", ""],
+  ["app/mailers/emails/pages_domains.rb", "ACTION REQUIRED: Verification failed for GitLab Pages domain '{domain}'", ""],
+  ["app/mailers/emails/pages_domains.rb", "Verification succeeded for GitLab Pages domain '{domain}'", ""],
+  ["app/mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been disabled", ""],
+  ["app/mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been enabled", ""],
+  ["app/mailers/emails/projects.rb", "Project export error", ""],
+  ["app/mailers/emails/projects.rb", "Project cleanup has completed", ""],
+  ["app/views/notify/pipeline_success_email*", "Pipeline #{many} has passed!", ""],
+  ["app/views/notify/pipeline_fixed_email*", "Pipeline has been fixed and #{many} has passed!", ""],
+  ["app/views/notify/pipeline_failed_email*", "Pipeline #{many} has failed!", "Project: {app}"],
+  ["app/views/notify/remote_mirror_update_failed*", "A remote mirror update has failed.", "Source Project: {app} Last error: {net_error}"],
+  ["app/views/notify/repository_cleanup_success*", "Repository cleanup succeeded on {url}", "Repository size is now {size}"],
+  ["app/views/notify/project_was_exported*", "Project {app} was exported successfully.", "The download link will expire in 24 hours."],
+  ["app/views/notify/autodevops_disabled*", "Auto DevOps pipeline was disabled for {app}", ""],
+  ["app/views/notify/inactive_project_deletion*", "Due to inactivity, the {app} project is scheduled to be deleted on {day}.", ""],
+  ["locale/gitlab.pot", "A quarterly reconciliation is due on {day}", ""],
+  ["locale/gitlab.pot", "Your membership will expire in {days} days", ""],
+  ["locale/gitlab.pot", "Token expires in less than two weeks.", ""],
+  ["locale/gitlab.pot", "Your trial has {days} days left.", ""],
+  ["locale/gitlab.pot", "Your GitLab Duo Pro trial has expired", ""],
+  ["locale/gitlab.pot", "INFO: Your SSH key expires soon. Please generate a new key.", ""],
+  ["locale/gitlab.pot", "INFO: Your SSH key has expired. Please generate a new key.", ""],
+  ["locale/gitlab.pot", "One or more of your personal access tokens has expired.", ""],
+  ["locale/gitlab.pot", "This license has already expired.", ""],
+  ["locale/gitlab.pot", "Your trial is expired", ""],
+  ["locale/gitlab.pot", "This issue is due on: {day}", ""],
+  ["locale/gitlab.pot", "An update is due on: {day}", ""],
+  ["locale/gitlab.pot", "Issue is due tomorrow", ""],
+  ["locale/gitlab.pot", "This credential has expired", ""],
 ]
 
 [[tool]]
@@ -660,6 +674,7 @@ folder = "app/Locale/"
 formats = [
   ["default.pot", "Major versions require manual intervention — check the release instructions.", ""],
   ["default.pot", "Update failure threshold reached — manual intervention required", ""],
+  ["default.pot", "Found {few_more} subkeys that have expired.", ""],
 ]
 
 [[tool]]
@@ -679,6 +694,8 @@ formats = [
   ["zammad.pot", "Package updated successfully.", ""],
   ["zammad.pot", "Some system settings have changed, please restart all Zammad processes!", ""],
   ["zammad.pot", "Interrupted by a restart of the background worker process. Please restart manually or wait until the next execution time.", ""],
+  ["zammad.pot", "OAuth2 token is expired!", ""],
+  ["zammad.pot", "Hello, the customer service window for this conversation is about to expire, please reply to keep it open.", ""],
 ]
 
 [[tool]]
@@ -688,6 +705,9 @@ formats = [
   ["main.pot", "The application has been updated to a new version, please refresh this page", ""],
   ["main.pot", "This mailbox needs to be reconnected", ""],
   ["main.pot", "Please update your security settings from desk.", ""],
+  ["main.pot", "Security.txt will expire soon!", ""],
+  ["main.pot", "Your password has expired. Please set a new password.", ""],
+  ["main.pot", "This invitation expires in {days} days.", ""],
 ]
 
 [[tool]]
@@ -710,9 +730,88 @@ name = "passbolt/passbolt_api"
 folder = "resources/locales/cs_CZ/"
 formats = [
   ["default.po", "Your Passbolt instance was upgraded from Community Edition to Pro. Pro features are now available.", ""],
+  ["default.po", "Some of your passwords are expiring today.", ""],
+  ["default.po", "Some of your passwords are expired.", ""],
+  ["default.po", "Some of your passwords are expiring in {days} days.", ""],
+  ["default.po", "The SCIM secret token is about to expire", ""],
+  ["default.po", "The SCIM secret token has expired", ""],
+  ["default.po", "The SCIM secret token is expired, you are requested to rotate it.", ""],
+  ["default.po", "The SCIM secret token will expire soon, you are requested to rotate it.", ""],
+  ["default.po", "The SCIM secret token expires on {day}. Once it expires, user provisioning will stop.", ""],
+  ["default.po", "Subscription will expire in {days} days.", ""],
+  ["default.po", "The subscription is expired.", ""],
+]
+
+[[tool]]
+name = "grocy/grocy"
+folder = "localization/"
+formats = [
+  ["strings.pot", "{few_more} products are already expired", ""],
+  ["strings.pot", "{few_more} products are overdue", ""],
+  ["strings.pot", "{few_more} chores are due to be done", ""],
+  ["strings.pot", "{few_more} chores are overdue to be done", ""],
+  ["strings.pot", "{few_more} batteries are due to be charged", ""],
+  ["strings.pot", "{few_more} batteries are overdue to be charged", ""],
+  ["strings.pot", "{few_more} tasks are due to be done today", ""],
+  ["strings.pot", "{few_more} tasks are overdue to be done", ""],
+]
+
+[[tool]]
+name = "owncloud/core"
+folder = ""
+formats = [
+  ["lib/l10n/en_GB.json", "Your Enterprise license key has expired.", ""],
+  ["lib/l10n/en_GB.json", "Your Enterprise license key is about to expire (days remaining: {days}).", ""],
+  ["lib/l10n/en_GB.json", "The registered enterprise license key expires in {days} days", ""],
+  ["lib/l10n/en_GB.json", "Evaluation - expires in {days} days.", ""],
+  ["lib/l10n/en_GB.json", "Evaluation - expires today.", ""],
+]
+
+[[tool]]
+name = "TryGhost/Ghost"
+folder = "packages/i18n/locales/"
+formats = [
+  ["en/ghost.json", "Your subscription will expire on {day}.", ""],
+  ["en/ghost.json", "Your subscription has expired.", ""],
+  ["en/ghost.json", "Your subscription has been canceled and will expire on {day}. You can resume your subscription via your account settings.", ""],
+]
+
+[[tool]]
+name = "firefly-iii/firefly-iii"
+folder = "resources/lang/en_US/"
+formats = [
+  ["*.php", "You have {few_more} subscriptions that are overdue to be paid", ""],
+  ["*.php", "You have a subscription that is overdue to be paid", ""],
+]
+
+[[tool]]
+name = "frappe/erpnext"
+folder = "erpnext/locale/"
+formats = [
+  ["main.pot", "Supplier Quotation {order} has expired.", ""],
+  ["main.pot", "Blanket Order {order} expired on {day}", ""],
+  ["main.pot", "Overdue Limit crossed for customer {customer}. Overdue amount {amount.is} exceeds the allowed limit {amount.limit}.", ""],
+  ["main.pot", "Batch {batch} of Item {asset} has expired.", ""],
+]
+
+[[tool]]
+name = "bitwarden/clients"
+folder = "apps/web/src/locales/en/"
+formats = [
+  ["messages.json", "Your free trial ends in {days} days.", ""],
+  ["messages.json", "{company}, your free trial ends in {days} days.", ""],
+  ["messages.json", "Your subscription has expired. Please contact the support team for assistance.", ""],
+  ["messages.json", "Your subscription is expired", ""],
+  ["messages.json", "You have {days} days left in your trial. You will be charged the total above on {day}.", ""],
 ]
 
 [values]
+order = ["PUR-SQTN-2026-00042", "PUR-SQTN-2026-00117", "MFG-BLR-2026-00008"]
+customer = ["Example Retail", "Example Foods", "Example Hotels"]
+company = ["Acme", "Acme Labs"]
+batch = ["LOT-0142", "LOT-0187", "LOT-0230"]
+amount.is = ["1,240.00", "5,310.50"]
+amount.limit = ["1,000.00", "5,000.00"]
 android = ["Signal", "Home Assistant", "Nextcloud", "ntfy", "Bitwarden"]
 runtipi = ["4.2.0", "4.5.1"]
 device_home = ["Hall thermostat", "Kitchen plug", "Garage sensor", "Zigbee adapter"]

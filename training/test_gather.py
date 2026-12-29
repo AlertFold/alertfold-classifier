@@ -717,6 +717,24 @@ for host in hosts:
             (folder / "a.yaml").write_text("upgrade:\n  - |\n    Operators must set ``[api] key`` before\n    upgrading.\n\n    More details.\nfixes:\n  - Must not be here at all, never\n")
             self.assertEqual(list(gather.openstack(Path(name))), [("Operators must set [api] key before upgrading.", "")])
 
+    def test_log_of_a_cluster(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "A.java").write_text("""
+LOG.warn("Broker {} is dead, last seen {}",
+    brokerId, seen);
+LOG.info("Node " + id + " is dead");
+LOG.error("Failed to parse the quorum option, no quorum");
+// LOG.warn("This node lost the quorum");
+""")
+            (Path(name) / "a.c").write_text("""serverLog(LL_NOTICE, "Failover election won: "
+    "I'm the new primary after %lld ms.", (long long) elapsed);""")
+            self.assertEqual(sorted(title for title, _ in gather.cluster(Path(name))), ["Broker {{ brokerId }} is dead, last seen {{ seen }}", "Failover election won: I'm the new primary after {{ count }} ms."])
+
+    def test_changes_of_the_images(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "docker-wiki.md").write_text("* **10.07.25:** - Rebase to Alpine 3.22. Existing users should update their [nginx](https://a.b) confs. More.\n* **01.01.20:** - Initial Release.\n")
+            self.assertEqual(list(gather.linuxserver(Path(name))), [("wiki updated", "Rebase to Alpine 3.22. Existing users should update their nginx confs.")])
+
     def test_log_of_python(self):
         with tempfile.TemporaryDirectory() as name:
             (Path(name) / "a.py").write_text("""

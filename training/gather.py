@@ -669,6 +669,47 @@ def go(folder):
             yield fitting(title), summary
 
 
+# Something that happened to a cluster, and not a mistake in its settings or a step inside of it.
+HAPPENED = re.compile("|".join((
+    r"\b(lost|los(es|ing)|regain|gained|no longer|without|(has )?no) .{0,30}\b(quorum|leader(ship)?|master|primary|majority)\b|quorum .{0,20}\b(lost|reached|regained|not|dissolved|present)",
+    r"\b(node|broker|server|replica|standby|primary|master|follower|slave|datanode|peer|member|we|this|it|i)\b.{0,40}\b(is|was|has been|been|became|becomes?|becoming|now) (\w+ )?(elected|promoted|demoted|dead|unhealthy|unreachable|down|lost|stale|behind|lagging|disconnected|out of sync|the (new )?(leader|master|primary))",
+    r"under.?replicated|split.?brain|\bfail(ing|ed)? ?over (to|from|of|started|completed|has|is|in progress|succe)|\bfailover\b.{0,30}\b(start|complet|succe|trigger|timed out|abort|won|detected)|\belection\b.{0,30}\b(won|lost|timed out|timeout|complet|expired|fail)",
+    r"(replica|replication|follower|slave|standby|mirror)\b.{0,40}\b(lag|behind|broken|stopped|lost|disconnected|terminated|missing|dead|fall)|(connection|contact) (with|to) .{0,15}\b(master|primary|leader|replica|standby|follower)\b.{0,15}\b(lost|closed|broken)|(insufficient|not enough|fewer|too few) .{0,25}\b(replicas|nodes|bookies|members|copies)",
+    r"(missed|no|without|lost|late|overdue|expired|not (received|sent|seen|heard)|haven't \w+)( \w+){0,3} heartbeats?|heartbeats? .{0,25}\b(expired|timed out|timeout|missed|lost|too old|not received|overdue)|not (heard|received|reported|responded)\b.{0,40}\b(for|since|in|within|from)\b|(is|are|become|became|marked|as|to) (dead|stale)\b|rebuil(d|t|ding) .{0,20}(complet|finish|start)",
+)), re.I)
+INSIDE = re.compile(r"^(failed to|could not|cannot|can't|unable to|invalid|skip|ignor|unknown|parse|usage)|\b(option|setting|configur\w+|argument|parameter|parse|syntax|--\w+|\.conf)\b", re.I)
+JAVA = r"\b(?:LOG|LOGGER|log|logger|\w*[lL]og(?:ger)?)\.(?:warn|error|info|warning)"
+# The functions of these programs, and of PostgreSQL its macros.
+C = r"\b(?:serverLog|log_printf|LOGSYS_\w+|log_\w+|gf_log|gf_msg\w*|gf_smsg|proxy_\w+|errmsg\w*|elog|LogAndNotifyMessage)"
+
+
+def cluster(folder):
+    """What a program with several members says when they change, in Java or C."""
+    for file in files(folder, ".java", ".c", ".cpp"):
+        code = without_comments(file.read_text(errors="ignore"))
+        for call in calls(JAVA if file.suffix == ".java" else C, code):
+            given = arguments(code[call.end() - 1:call.end() + 3000])
+            which = next((n for n, part in enumerate(given[:6]) if part.startswith('"')), None)
+            # A text with a value in the middle, like "node " + name, or with a macro of C, isn't complete.
+            if which is None or re.sub(r'"(?:[^"\\]|\\.)*"|[\s+]' if file.suffix == ".java" else r'"(?:[^"\\]|\\.)*"|\s', "", given[which]):
+                continue
+            text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', given[which])).replace('\\"', '"').replace("\\n", " ")
+            text = re.sub(r"%[-+ #0]*[\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", lambda sign: "%d" if sign[1] in "diuxX" else "%v", text.replace("{}", "%v"))
+            text = " ".join(fitting(written(text, given[which + 1:])).split())
+            if says(text) and HAPPENED.search(text) and not INSIDE.search(text):
+                yield re.sub(r"""['"`\[](\{\{ \w+ \}\})['"`\]]""", r"\1", text), ""
+
+
+def openbmc(folder):
+    """The messages of the controller of a server: a name, and a text with its values by number."""
+    code = (folder / "redfish-core/include/registries/openbmc_message_registry.hpp").read_text()
+    for name, text in re.findall(r'MessageEntry\{\s*"(\w+)",\s*\{\s*(?:"(?:[^"\\]|\\.)*"\s*)+,\s*((?:"(?:[^"\\]|\\.)*"\s*)+),', code):
+        text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', text))
+        text = re.sub(r"(?i)(version )%\d", r"\1{{ version }}", text)
+        text = re.sub(r"(?i)(\b(?:user|account)\w* )%\d", r"\1{{ user }}", text)
+        yield name, re.sub(r"%\d", "{{ count }}", text)
+
+
 def python_text(node, given: list) -> str:
     """The text of an expression of Python, with a placeholder for each value. Empty if it isn't in the code."""
     def name(value) -> str:
@@ -870,6 +911,24 @@ def nixos(folder):
         yield from notes(found[1] for found in re.finditer(r"^- (.*(?:\n  .*\S.*)*)", file.read_text(), re.M))
 
 
+def linuxserver(folder):
+    """What changed in each image, which its users see after an update."""
+    for file in files(folder, ".md"):
+        for text in re.findall(r"^\* \*\*[\d.]+:?\*\*:? *-? *(.+)", file.read_text(), re.M):
+            # Two sentences: the rest are details.
+            said = " ".join(re.split(r"(?<=[.!?])\s+(?=[A-Z])", plain(text))[:2])
+            if len(said.split()) > 3 and not re.search(r"initial release|deprecat", said, re.I):
+                yield file.stem.removeprefix("docker-") + " updated", said
+
+
+def hive(folder):
+    """The reasons that it finds in the log of an installation that failed, and what it says itself."""
+    text = (folder / "config/configmaps/install-log-regexes-configmap.yaml").read_text()
+    for reason, message in re.findall(r"installFailingReason: *(\S+)\n\s*installFailingMessage: *(.+)", text):
+        yield reason, message.strip("\"' ")
+    yield from go(folder)
+
+
 def releases(license: str):
     """What the feed of a project sends when there is a new version."""
     def read(_):
@@ -976,7 +1035,11 @@ OTHERS = {
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
-    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "apache/airflow": python, "EnterpriseDB/barman": python,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "openbmc/bmcweb": openbmc,
+    **dict.fromkeys(("apache/kafka", "apache/zookeeper", "apache/cassandra", "apache/hbase", "apache/hadoop", "apache/ozone", "apache/druid", "apache/pinot", "apache/rocketmq", "apache/activemq-artemis", "apache/bookkeeper", "apache/doris", "valkey-io/valkey", "corosync/corosync", "EnterpriseDB/repmgr", "hapostgres/pg_auto_failover", "sysown/proxysql", "postgres/postgres", "gluster/glusterfs"), cluster),
+    "linuxserver/docker-documentation": linuxserver, "openshift/hive": hive, "saltstack/salt": python, "blakeblackshear/frigate": python, "freeipa/freeipa": python,
+    **dict.fromkeys(("cilium/cilium", "rancher/rancher", "operator-framework/operator-lifecycle-manager", "kubernetes-sigs/cluster-api"), go),
+    "apache/airflow": python, "EnterpriseDB/barman": python,
     **dict.fromkeys(("seaweedfs/seaweedfs", "kubevirt/kubevirt", "velero-io/velero", "argoproj/argo-cd", "goharbor/harbor", "kubernetes-csi/external-snapshotter", "vitessio/vitess", "k3s-io/k3s"), go),
     **{f"openstack/{name}": openstack for name in ("cinder", "nova", "neutron", "keystone", "glance", "ironic", "octavia", "manila", "kolla-ansible", "openstack-ansible")}, "nextcloud/server": nextcloud, "WordPress/WordPress": wordpress,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
