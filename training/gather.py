@@ -611,6 +611,33 @@ def firewall(folder):
                 yield text, ""
 
 
+# Fields of an event that Falco puts inside of a sentence.
+FIELDS = {"%fd.name": "{{ file }}", "%proc.name": "{{ process }}", "%proc.pname": "{{ process }}", "%proc.aname": "{{ process }}", "%proc.cmdline": "{{ cmdline }}"}
+
+
+def falco(folder):
+    """The name of each rule, and the start of its message: the rest are the fields of the event."""
+    for file in files(folder, ".yaml"):
+        for rule in yaml.load(file.read_text(), LOADER):
+            if isinstance(rule, dict) and "rule" in rule and "output" in rule:
+                yield rule["rule"], re.sub(r"(%[a-z]+\.[\w.]*\w)(?:\[\d+\])?", lambda field: FIELDS.get(field[1], "{{ value }}"), re.split(r" \((?=[^()]*%[a-z]+\.)", rule["output"].split(" | ")[0])[0])
+
+
+def percona(folder):
+    """The short name and the message of each template. What to do about it comes after an empty line."""
+    for file in files(folder, ".yml"):
+        for template in yaml.load(file.read_text(), LOADER)["templates"]:
+            notes = template["annotations"]
+            usual = {given["name"].strip(): str(given["value"]) for given in template.get("params") or [] if given.get("value") is not None}
+            summary, description = (re.sub(r"\[\[-?\s*\.(\w+)\s*-?\]\]", lambda name: usual.get(name[1], name[0]), notes.get(name, "")) for name in ("summary", "description"))
+            description = description.split("\n\n")[0]
+            # Whether something is so: the alert always comes with a 1.
+            if re.search(r"==\s*bool\b", str(template.get("expr"))):
+                summary, description = (re.sub(r"\{\{-?\s*\$value\s*-?\}\}", "1", text) for text in (summary, description))
+            yield template["summary"], description
+            yield summary, description
+
+
 def librenms(folder):
     for rule in json.loads((folder / "resources/definitions/alert_rules.json").read_text()):
         yield rule["name"], rule.get("notes") or ""
@@ -713,7 +740,7 @@ OTHERS = {
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
-    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "Sonarr/Sonarr": sonarr,
+    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona, "Sonarr/Sonarr": sonarr,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
@@ -801,7 +828,7 @@ def main():
         if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
         # Detections and incidents have no placeholders: what looks like one is part of the text.
-        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities"), []
+        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco, []
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
             key = f"{source['name']}/{title}/{summary}"

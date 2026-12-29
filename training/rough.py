@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from common import ROOT, load
 from raw import sources_version
 
-SECURITY = {"Azure/Azure-Sentinel", "splunk/security_content", "panther-labs/panther-analysis", "crowdsecurity/hub", "chainguard-dev/osquery-defense-kit"}
+SECURITY = {"falcosecurity/rules", "Azure/Azure-Sentinel", "splunk/security_content", "panther-labs/panther-analysis", "crowdsecurity/hub", "chainguard-dev/osquery-defense-kit"}
 SETTINGS = {"prowler-cloud/prowler", "Checkmarx/kics", "aquasecurity/trivy-checks"}
 # The first that fits. Each: kind, nature, words.
 KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
@@ -30,12 +30,12 @@ KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     ("no-data", "outage", r"scrape too old|last .{0,40}scrape >|(health|status|state|condition) (is )?(in )?unknown|in unknown status|no update-check|absent|no (data|metrics|logs|samples)|stale|not (been )?(report|scrap|receiv\w* (data|metrics))|scrape (error|fail)|(data|metrics) (is |are )?missing|heartbeat|exporter.{0,25}(fail|error|down)|nodata|not collect"),
     ("hardware", "degradation", r"temperature|\bfans?\b|voltage|power supply|\bpsu\b|\bbatter(y|ies)\b|\braid\b|smart (status|error|attr)|bad (sector|block)|\bups\b|humidity|\becc\b|disk.{0,20}(fail|health|predict|broken)|hardware|chassis|sensor|cooling"),
     ("unreachable", "outage", r"unreachable|(network|vpn|tunnel|link|peer|bgp|interface|uplink|connectivity|dns|\bport).{0,35}(down|lost|loss|fail|not (connected|resolv|establish)|issue|error|drop)|packet loss|no route|can ?not (be )?(reach|connect)|not connected to|cannot resolve|icmp"),
-    ("down", "outage", r"\bdown\b|not running|(is|are|was|has) (offline|unavailable|stopped|missing|dead)|unavailab|\boutage\b|no (leader|primary|master|quorum)|quorum|split.?brain|not available|crashed|all .{0,30}fail|not responding|unresponsive|completely"),
+    ("down", "outage", r"\bdown\b|no majority|not running|(is|are|was|has) (offline|unavailable|stopped|missing|dead)|unavailab|\boutage\b|no (leader|primary|master|quorum)|quorum|split.?brain|not available|crashed|all .{0,30}fail|not responding|unresponsive|completely"),
     ("redundancy", "degradation", r"degraded ?array|spares ?missing|fail ?spare|device ?disappeared|rebuild ?started|single (gateway|member)|resumed carp state|\bha\b.{0,30}(not (possible|configured|sync)|lost|fail)|(node|member|peer)s?.{0,20}(left|lost|missing) .{0,20}(cluster|group)|(peer|member|daemon|node) count is (lower|less)|does not have peers|(primary|master|standby|secondary).{0,25}(changed|switched|lost|missing)|(switch|fail)(ing|ed)? ?over\b|broken replication|replication (is )?(broken|stopped)|replicas?.{0,30}(mismatch|missing|unavailable|not|less|lower|fewer|broken)|under.?replicat|degraded (raid|cluster|array|pool|pg)|fewer|less than .{0,15}(nodes|replicas|members)|insufficient (member|replica)|not (in sync|synchroni)|out of sync|unassigned shard|redundan|unhealthy (pg|shard|node)|not ready"),
-    ("capacity", "degradation", r"(toner|cartridge|drum|\bink\b|paper|waste box).{0,30}(low|empty|almost|out|end|replace|reach)|(low|empty|replace|out of).{0,25}(toner|cartridge|drum|\bink\b|paper)|(disk|space|storage|memory|quota|connections?|inodes?|volume|filesystem|capacity|swap|file descriptors?|limit|pool|heap|ram)\b.{0,45}(full|high|low|usage|used|utili[sz]|exhaust|running out|run out|exceed|reach|left|over|fill|above|approach|critical)|(low|high|insufficient|exceed\w*|out of|running out).{0,25}(disk|space|memory|storage|quota|connections|inodes|capacity)|\boom|rate.?limit|throttl"),
-    ("slow", "degradation", r"latenc|slow|\blag|behind|delay|queue|backlog|\bcpu\b|load (average|is|high)|response time|took (too )?long|timeouts?|duration|high (cpu|load)|pending|contention|saturat|performance"),
+    ("capacity", "degradation", r"exhaust|\btoo many (connections|parts|logs|files|clients)|(toner|cartridge|drum|\bink\b|paper|waste box).{0,30}(low|empty|almost|out|end|replace|reach)|(low|empty|replace|out of).{0,25}(toner|cartridge|drum|\bink\b|paper)|(disk|space|storage|memory|quota|connections?|inodes?|volume|filesystem|capacity|swap|file descriptors?|limit|pool|heap|ram)\b.{0,45}(full|high|low|usage|used|utili[sz]|exhaust|running out|run out|exceed|reach|left|over|fill|above|approach|critical)|(low|high|insufficient|exceed\w*|out of|running out).{0,25}(disk|space|memory|storage|quota|connections|inodes|capacity)|\boom|rate.?limit|throttl"),
+    ("slow", "degradation", r"latenc|\bbloat|long running quer|slow|\blag|behind|delay|queue|backlog|\bcpu\b|load (average|is|high)|response time|took (too )?long|timeouts?|duration|high (cpu|load)|pending|contention|saturat|performance"),
     ("success", "none", r"(?<!not )(?<!not been )(?<!never )(?<!be )(?<![\w.-])(created|deleted|uninstalled|upgraded|started)!?$|\bhas passed!|\[✅ up\]|rebuild ?finished|spare ?active event|auto-renewed|was exported|succeeded|(?<!no )(?<!not )\bsuccessful(ly)?\b|: success\b|fresh snapshots|\brevived\b|completed\.?$|(has|have) been (completed|created|attached|rebuilt|recreated|resumed|verified|renewed|restored)|^(?!.*\b(no|not|never|fail\w*|unable|cannot)\b).*certificate.{0,12} issued|(is|are|becomes) ready( to use)?\b|\bcleanup completed"),
-    ("errors", "degradation", r"error|fail|restart|crash|flap|\bissues?\b|problem|disrupt|partial|degrad|intermittent|incident|elevated|reject|dropp|abort|investigat|unhealthy|timed? ?out|interrupt|unable"),
+    ("errors", "degradation", r"error|not (been )?able to|(not|n't) ok\b|fail|restart|crash|flap|\bissues?\b|problem|disrupt|partial|degrad|intermittent|incident|elevated|reject|dropp|abort|investigat|unhealthy|timed? ?out|interrupt|unable"),
     # Only when nothing says what ended: that keeps its kind.
     ("success", "none", r"\bre(solved|covered)\b(?! by)"),
 ]]
@@ -61,6 +61,10 @@ def kind(row: dict) -> tuple[str, str]:
         return "intrusion" if re.search(r"web ?shell|leakage|backdoor", text, re.I) else "attack", "security"
     if re.search(r"new device logged in|two-factor authentication disabled|access token has been created|^emergency access|two-step login from", text, re.I):
         return "sensitive-change", "security"
+    if re.search(r"^\[Fail2Ban\] \S+ (started|stopped)", text.replace(":", "")):
+        return "other", "none"
+    if re.search(r"\bbanned by Fail2Ban|will get (ban|captcha) for", text, re.I):
+        return "attack", "security"
     if row["source"] in SETTINGS:
         return "misconfiguration", "vulnerability"
     if row["source"] in SECURITY or re.search(r"attack|malware|intrusion|brute.?force|suspicious|unauthori[sz]ed (access|login)", text, re.I):
@@ -71,6 +75,9 @@ def kind(row: dict) -> tuple[str, str]:
         return name, "security"
     if WEAK.search(text):
         return "misconfiguration", "vulnerability"
+    # As it is, because DDoS isn't two words.
+    if re.search(r"\bddos protection (is blocking|has started)", f"{row['title']} | {row['summary']}", re.I):
+        return "attack", "security"
     # The title says best what happened.
     for part in (text.split(" | ")[0], text):
         for name, nature, words in KINDS:

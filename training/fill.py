@@ -24,6 +24,8 @@ VALUES = {
     "percent percentage ratio utilization utilisation usage pct": ["93", "87"],
     "value lastvalue count number num total size threshold limit code index idx port slot minutes hours seconds days average avg rate"
     " max min sum current warning critical warn crit snmpvalue snmpindex latency ms length status state": ["3", "7", "12", "93"],
+    "process": ["nginx", "postgres", "bash", "python3"],
+    "cmdline": ["curl -s example.com", "cat /etc/shadow", "ls -la /root"],
     "lesser": ["3", "4"],
     "greater": ["7", "12"],
     "greatest": ["93", "120"],
@@ -48,6 +50,9 @@ FORMS = [
 # In a macro of Zabbix, these tell a limit from a name like {$DATABASE}. Most of those that we don't know are limits too.
 LIMITS = set("warn warning crit critical err error high low max min avg info disaster limit threshold trigger free used util rate alert alarm temperature".split())
 LOGIC = re.compile(r"^\s*((if|if_p|else|end|range|with|define|include|template|each)\b|/|#|!|\$\w+\s*:=)", re.I)
+
+
+STATES = {"state": ["failed", "degraded", "unknown"], "condition": ["DiskPressure", "MemoryPressure"], "http": ["503", "500"]}
 
 
 def named(inside: str) -> str:
@@ -146,6 +151,24 @@ def positional(text: str) -> str:
     return re.sub(r"((?:than|above|below|last|threshold (?:of|is)|[(>]) ?)%[sd](?!\w{3})", r"\g<1>10", text)
 
 
+def one_branch(text: str) -> str:
+    """What a template says when its first condition holds: {{ if a }}x{{ else }}y{{ end }} never says both."""
+    tag = r"\{\{-?\s*(?:end|else|if|with|range)\b"
+    block = re.compile(rf"\{{\{{-?\s*(if|with|range)\s+((?:(?!\}}\}}).)*?)\s*-?\}}\}}((?:(?!{tag}).)*)(\{{\{{-?\s*else\b"
+                       r"(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*)\{\{-?\s*end\s*-?\}\}", re.S)
+
+    def one(found):
+        # Inside of "with", the dot is its value.
+        first = re.sub(r"\{\{-?\s*\.\s*-?\}\}", lambda _: f"{{{{ {found[2]} }}}}", found[3]) if found[1] == "with" else found[3]
+        # Some say nothing in the first one: the next that says something.
+        others = re.split(r"\{\{-?\s*else\b(?:(?!\}\}).)*\}\}", found[4])
+        return next((branch for branch in (first, *others) if branch.strip()), "")
+
+    while (less := block.sub(one, text)) != text:     # from the inside to the outside
+        text = less
+    return text
+
+
 def fill(text: str, key: str | None = "") -> str:
     """The same text and key always give the same values, and a name has the same value in all of it.
 
@@ -164,6 +187,9 @@ def fill(text: str, key: str | None = "") -> str:
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
         some = values(name)
+        # In Prometheus, the state of something is a label, and never a number.
+        if state := re.search(r"labels\.\w*(state|status|phase|condition)$", inside.split("|")[0].strip(), re.I):
+            some = STATES["http" if state[1].lower() == "status" and "HTTP" in match.string and not re.match(r"\s*(state|phase|condition)\b", rest) else state[1].lower().replace("phase", "state").replace("status", "state")]
         if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
             some = WORDS["value"]
         percent = re.match(r"%(?![sdv]\b|\()", rest)     # not %s, which is another placeholder
@@ -179,9 +205,14 @@ def fill(text: str, key: str | None = "") -> str:
         again = re.fullmatch(r"([a-z]\w*?)_again(\d+)", which)
         number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
         value = start + of[number % len(of)]
-        return beyond(value, key, rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and not limit(match[0], name) and "threshold" not in which else value
+        return beyond(value, key, rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and of is not STATES["http"] and not limit(match[0], name) and "threshold" not in which else value
 
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
+    text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)
+    # What it asks for can have a usual value, after an else.
+    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}(?:\s*\{\{-?\s*"([^"]*)"\s*-?\}\}\s*|([^{}]*))\{\{-?\s*end\s*-?\}\}', r"\1\2", text, flags=re.S)
+    text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
+    text = one_branch(text)
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
@@ -193,4 +224,4 @@ def unfilled(text: str) -> bool:
 
     Nobody can tell what regsub() and the expressions of Zabbix, {?...}, stand for, so they always count.
     """
-    return bool(re.search(r"\.i?regsub\(|\{\{|\}\}|\{[$#%?]|\{\d+:|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")
+    return bool(re.search(r"\.i?regsub\(|\[\[ ?\.|%[a-z]+\.[a-z]|%s\w|\{\{|\}\}|\{[$#%?]|\{\d+:|\$\{|<%|\[%key|%\(\w|\{[A-Za-z_][\w.]*\}", text)) or text.count("{") != text.count("}")

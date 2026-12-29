@@ -417,6 +417,25 @@ formats = [
   ["*.go", "{snap} was updated.", ""],
 ]
 
+[[tool]]
+name = "fail2ban/fail2ban"
+folder = "config/action.d/"
+formats = [
+  ["apprise.conf", "[Fail2Ban] {jail}: banned {attacker} from {host}", "The IP {attacker} has just been banned by Fail2Ban after {few} attempts against {jail}"],
+  ["sendmail.conf", "[Fail2Ban] {jail}: banned {attacker} from {host}", "Hi, The IP {attacker} has just been banned by Fail2Ban after {dozen} attempts against {jail}. Regards, Fail2Ban"],
+  ["sendmail-buffered.conf", "[Fail2Ban] {jail}: summary from {host}", "These hosts have been banned by Fail2Ban. {attacker}"],
+  ["apprise.conf", "[Fail2Ban] {jail}: started on {host}", "The jail {jail} has been started successfully."],
+  ["apprise.conf", "[Fail2Ban] {jail}: stopped on {host}", "The jail {jail} has been stopped."],
+]
+
+[[tool]]
+name = "crowdsecurity/crowdsec"
+folder = "cmd/"
+formats = [
+  ["notification-email/email.yaml", "{attacker} will get {ban} for next {ban_time} for triggering {scenario} on machine {host}.", ""],
+  ["notification-email/email.yaml", "CrowdSec Notification", "{attacker} will get {ban} for next {ban_time} for triggering {scenario} on machine {host}."],
+]
+
 [support]
 name = "endoflife-date/endoflife.date"
 before = [
@@ -528,6 +547,11 @@ desktop_app = ["Firefox", "LibreOffice", "Thunderbird", "GIMP", "VLC"]
 snap = ["firefox", "chromium", "nextcloud", "thunderbird", "code"]
 system = ["Fedora Linux 44", "Debian 13", "Ubuntu 26.04"]
 acme = ["acme.sh"]
+# Names of jail.conf of fail2ban, and of scenarios of the hub of CrowdSec.
+jail = ["sshd", "sshd", "nginx-http-auth", "nginx-botsearch", "apache-auth", "apache-badbots", "postfix", "postfix-sasl", "dovecot", "recidive", "vaultwarden", "proxmox", "grafana", "gitlab", "authelia", "traefik-auth", "mysqld-auth", "openvpn", "phpmyadmin-syslog", "xrdp"]
+scenario = ["crowdsecurity/ssh-bf", "crowdsecurity/ssh-slow-bf", "crowdsecurity/http-probing", "crowdsecurity/http-crawl-non_statics", "crowdsecurity/http-sensitive-files", "crowdsecurity/http-bad-user-agent", "crowdsecurity/http-cve-2021-41773", "crowdsecurity/http-path-traversal-probing", "crowdsecurity/postfix-spam", "crowdsecurity/iptables-scan-multi_ports", "crowdsecurity/http-admin-interface-probing", "crowdsecurity/grafana-cve-2021-43798"]
+ban = ["ban", "ban", "captcha"]
+ban_time = ["4h", "12h", "24h", "168h"]
 
 [values.package]
 name = ["openssl", "linux-image-amd64", "nginx", "postgresql-17", "curl", "openssh-server", "libc6"]
