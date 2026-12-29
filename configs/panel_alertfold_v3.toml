@@ -101,17 +101,30 @@ model = "deepseek-flash"
 base_url = "https://api.deepseek.com/v1"
 api_key_env = "DEEPSEEK_API_KEY"
 pricing_id = "deepseek/deepseek-flash"
+# OpenRouter alternative (10x cheaper in models.dev):
+# model = "deepseek/deepseek-v4.1-flash-1214"
+# base_url = "https://openrouter.ai/api/v1"
+# api_key_env = "OPENROUTER_API_KEY"
+# pricing_id = "openrouter/deepseek/deepseek-v4.1-flash-1214"
 extra_body = { thinking = { type = "disabled" } }
 weight = 1.0
 parallel = 8
 
 [annotators.gemini-flash]
 adapter = "gemini_native"
-model = "gemini-2.5-flash-lite"
+model = "gemini-3.1-flash-lite"
 api_key_env = "GEMINI_API_KEY"
-pricing_id = "google/gemini-2.5-flash-lite"
+pricing_id = "google/gemini-3.1-flash-lite"
 weight = 1.0
 parallel = 8
+
+[annotators.gemini-helium]
+adapter = "gemini_native"
+model = "gemini-helium"
+api_key_env = "GEMINI_API_KEY"
+pricing_id = "google/gemini-helium"
+weight = 1.5
+parallel = 4
 
 [annotators.claude-haiku]
 adapter = "openai_compat"
