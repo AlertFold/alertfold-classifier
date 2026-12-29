@@ -391,7 +391,7 @@ def test_alertfold_profile_loads_and_stats_cli(tmp_path: Path, capsys: pytest.Ca
     est_rows, grand, _, _ = estimate_panel_cost(
         cfg,
         ["api-1 down"],
-        {"deepseek": {"models": {"deepseek-chat": {"cost": {"input": 0.27, "output": 1.1, "cache_read": 0.07}}}}},
+        {"deepseek": {"models": {"deepseek-flash": {"cost": {"input": 0.15, "output": 0.60, "cache_read": 0.003}}}}},
     )
     assert grand > 0.0 and any(r.total_usd == 0.0 for r in est_rows)
 
@@ -405,3 +405,63 @@ def test_alertfold_profile_loads_and_stats_cli(tmp_path: Path, capsys: pytest.Ca
     out = capsys.readouterr().out
     assert "100.0%" in out
     assert "Pairwise Agreement Matrix" in out
+
+
+def test_hitl_export_and_import_review_roundtrip(tmp_path: Path) -> None:
+    import csv
+
+    splits_path = tmp_path / "splits.jsonl"
+    splits_path.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "item_hash": "low1",
+                        "reason": "below_consensus_ratio",
+                        "vote_counts": {"errors": 3, "slow": 2},
+                        "text": "elevated latency",
+                        "proposals": {"a": {"label": "errors", "rationale": "r1"}},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "item_hash": "tie1",
+                        "reason": "tie",
+                        "vote_counts": {"down": 2, "errors": 2, "other": 1},
+                        "text": "node unresponsive",
+                        "proposals": {"a": {"label": "down", "rationale": "r2"}},
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    csv_path = tmp_path / "review.csv"
+    with pytest.raises(SystemExit) as exc:
+        cli_main(["export-review", "--splits", str(splits_path), "--out", str(csv_path)])
+    assert exc.value.code == 0
+
+    rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
+    assert [r["item_hash"] for r in rows] == ["tie1", "low1"]  # tie sorted ahead of below_consensus_ratio
+    rows[0]["human_label"] = "down"
+    rows[0]["human_secondary"] = "outage"
+    rows[0]["notes"] = "confirmed outage"
+    rows[1]["human_label"] = "not-a-valid-kind"  # rejected when config passed
+
+    with csv_path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+
+    profile = Path(__file__).resolve().parents[3] / "configs/panel_alertfold_v3.toml"
+    hitl_cache = tmp_path / "hitl_cache.jsonl"
+    with pytest.raises(SystemExit) as exc2:
+        cli_main(["import-review", "--csv", str(csv_path), "--cache", str(hitl_cache), "--config", str(profile)])
+    assert exc2.value.code == 0
+
+    loaded = JsonlCache(hitl_cache)
+    assert len(loaded) == 1
+    got = loaded.get("tie1", "human", "kinds-v3")
+    assert got is not None and got.label == "down" and got.secondary == "outage" and got.rationale == "confirmed outage"

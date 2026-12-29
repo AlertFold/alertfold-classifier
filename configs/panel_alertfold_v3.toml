@@ -60,7 +60,7 @@ annotators = [
 arbiter = "claude-cli"
 min_consensus_ratio = 0.8
 arbitrate_splits = true
-arbitrate_3_2 = true
+arbitrate_3_2 = false
 blend_mode = "weighted"
 priority_choices = [
     "success",
@@ -107,18 +107,18 @@ parallel = 8
 
 [annotators.gemini-flash]
 adapter = "gemini_native"
-model = "gemini-2.5-flash"
+model = "gemini-2.5-flash-lite"
 api_key_env = "GEMINI_API_KEY"
-pricing_id = "google/gemini-2.5-flash"
+pricing_id = "google/gemini-2.5-flash-lite"
 weight = 1.0
 parallel = 8
 
 [annotators.claude-haiku]
 adapter = "openai_compat"
-model = "anthropic/claude-haiku-4-5"
+model = "anthropic/claude-haiku-5-5"
 base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
-pricing_id = "anthropic/claude-haiku-4-5"
+pricing_id = "anthropic/claude-haiku-5-5"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 weight = 1.0
 parallel = 8

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
 import json
 import sys
 from collections import Counter, defaultdict
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from panel_labeler.adapters import build_adapter
+from panel_labeler.adapters.base import AnnotatorResult
 from panel_labeler.cache import JsonlCache
 from panel_labeler.config import LabelerConfig, load_config
 from panel_labeler.engine import PanelEngine
@@ -157,6 +159,171 @@ def cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+_REASON_PRIORITY = {
+    "tie": 0,
+    "priority_choice_split": 1,
+    "below_consensus_ratio": 2,
+}
+
+
+def _sort_splits(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(
+        rows,
+        key=lambda r: (
+            _REASON_PRIORITY.get(str(r.get("reason", "")), 9),
+            -len(r.get("vote_counts") or {}),
+            str(r.get("item_hash", "")),
+        ),
+    )
+
+
+def _format_proposals_summary(proposals: dict[str, Any]) -> str:
+    parts = []
+    for name, p in sorted((proposals or {}).items()):
+        lbl = p.get("label", "?")
+        rat = str(p.get("rationale", "")).replace("\n", " ")[:120]
+        parts.append(f"{name}={lbl} ({rat})" if rat else f"{name}={lbl}")
+    return " | ".join(parts)
+
+
+def cmd_export_review(args: argparse.Namespace) -> int:
+    splits = _load_jsonl(Path(args.splits))
+    if args.priority_only:
+        splits = [r for r in splits if r.get("reason") in ("tie", "priority_choice_split")]
+    splits = _sort_splits(splits)
+    if args.max_items is not None:
+        splits = splits[: args.max_items]
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_suffix(out_path.suffix + ".tmp")
+    fields = [
+        "item_hash",
+        "reason",
+        "vote_counts",
+        "text",
+        "proposals_summary",
+        "suggested_label",
+        "human_label",
+        "human_secondary",
+        "notes",
+    ]
+    with tmp.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        for r in splits:
+            arb = r.get("arbiter") or {}
+            vc = r.get("vote_counts") or {}
+            suggested = arb.get("label") or (max(vc.items(), key=lambda kv: kv[1])[0] if vc else "")
+            writer.writerow(
+                {
+                    "item_hash": r.get("item_hash", ""),
+                    "reason": r.get("reason", ""),
+                    "vote_counts": json.dumps(vc, sort_keys=True),
+                    "text": r.get("text", ""),
+                    "proposals_summary": _format_proposals_summary(r.get("proposals") or {}),
+                    "suggested_label": suggested,
+                    "human_label": "",
+                    "human_secondary": "",
+                    "notes": "",
+                }
+            )
+    tmp.replace(out_path)
+    print(f"Exported {len(splits):,} review rows -> {out_path}")
+    return 0
+
+
+def cmd_import_review(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config) if args.config else None
+    allowed = set(cfg.task.choices) if cfg else None
+    prompt_tag = args.prompt_tag or (cfg.task.prompt_tag if cfg else "human")
+    cache = JsonlCache(args.cache)
+
+    imported = 0
+    skipped_empty = 0
+    invalid = 0
+    with Path(args.csv).open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            label = (row.get("human_label") or "").strip()
+            if not label:
+                skipped_empty += 1
+                continue
+            if allowed is not None and label not in allowed:
+                print(f"WARN: invalid label {label!r} for {row.get('item_hash')}; skipping", file=sys.stderr)
+                invalid += 1
+                continue
+            sec = (row.get("human_secondary") or "").strip() or None
+            if sec and cfg and cfg.task.secondary_choices and sec not in cfg.task.secondary_choices:
+                print(f"WARN: ignoring unknown secondary {sec!r} for {row.get('item_hash')}", file=sys.stderr)
+                sec = None
+            item_h = (row.get("item_hash") or "").strip()
+            if not item_h:
+                invalid += 1
+                continue
+            res = AnnotatorResult(
+                label=label,
+                secondary=sec,
+                confidence="high",
+                rationale=(row.get("notes") or "human review").strip(),
+            )
+            cache.put(item_h, args.reviewer, prompt_tag, res, is_arbiter=True)
+            imported += 1
+
+    print(f"Imported {imported:,} human labels into {args.cache} (empty={skipped_empty:,}, invalid={invalid:,})")
+    return 1 if (invalid and not imported) else 0
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    cache = JsonlCache(args.cache)
+    prompt_tag = args.prompt_tag or cfg.task.prompt_tag
+    splits = _sort_splits(_load_jsonl(Path(args.splits)))
+    pending = [r for r in splits if not cache.has(str(r.get("item_hash", "")), args.reviewer, prompt_tag)]
+    if not pending:
+        print("All split items already reviewed.")
+        return 0
+
+    choices = cfg.task.choices
+    print(f"Reviewing {len(pending):,} pending split(s) as '{args.reviewer}' (tag={prompt_tag}). Enter=accept suggested, s=skip, q=quit.")
+    saved = 0
+    for idx, r in enumerate(pending, start=1):
+        ih = str(r.get("item_hash", ""))
+        vc = r.get("vote_counts") or {}
+        arb = r.get("arbiter") or {}
+        suggested = str(arb.get("label") or (max(vc.items(), key=lambda kv: kv[1])[0] if vc else ""))
+        print(f"\n[{idx}/{len(pending)}] {ih} | reason={r.get('reason')} | votes={vc}")
+        print(f"Text: {r.get('text', '')}")
+        for name, p in sorted((r.get("proposals") or {}).items()):
+            print(f"  - {name}: {p.get('label')} ({str(p.get('rationale', ''))[:140]})")
+        print("Choices: " + ", ".join(f"{i}:{c}" for i, c in enumerate(choices)))
+
+        raw = input(f"Label [Enter={suggested}, index/name, s=skip, q=quit]: ").strip()
+        if raw.lower() == "q":
+            break
+        if raw.lower() == "s":
+            continue
+        if raw == "":
+            chosen = suggested
+        elif raw.isdigit() and 0 <= int(raw) < len(choices):
+            chosen = choices[int(raw)]
+        elif raw in choices:
+            chosen = raw
+        else:
+            print(f"  Unknown choice {raw!r}; skipped.")
+            continue
+        cache.put(
+            ih,
+            args.reviewer,
+            prompt_tag,
+            AnnotatorResult(label=chosen, confidence="high", rationale="interactive human review"),
+            is_arbiter=True,
+        )
+        saved += 1
+
+    print(f"Saved {saved:,} review decision(s) to {args.cache}.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="panel-labeler", description="Multi-model consensus labeling CLI.")
     sub = p.add_subparsers(dest="command", required=True)
@@ -191,6 +358,29 @@ def build_parser() -> argparse.ArgumentParser:
     ps = sub.add_parser("stats", help="Summarize cache agreement matrix, labels, and latency.")
     ps.add_argument("--cache", required=True)
     ps.set_defaults(func=cmd_stats)
+
+    px = sub.add_parser("export-review", help="Export prioritized split items to CSV for human review.")
+    px.add_argument("--splits", required=True)
+    px.add_argument("--out", required=True)
+    px.add_argument("--max-items", type=int, default=None)
+    px.add_argument("--priority-only", action="store_true")
+    px.set_defaults(func=cmd_export_review)
+
+    pi = sub.add_parser("import-review", help="Import reviewed CSV labels back into the append-only cache.")
+    pi.add_argument("--csv", required=True)
+    pi.add_argument("--cache", required=True)
+    pi.add_argument("--config", default=None)
+    pi.add_argument("--reviewer", default="human")
+    pi.add_argument("--prompt-tag", default=None)
+    pi.set_defaults(func=cmd_import_review)
+
+    pv = sub.add_parser("review", help="Interactively review pending splits and persist each decision.")
+    pv.add_argument("--config", required=True)
+    pv.add_argument("--splits", required=True)
+    pv.add_argument("--cache", required=True)
+    pv.add_argument("--reviewer", default="human")
+    pv.add_argument("--prompt-tag", default=None)
+    pv.set_defaults(func=cmd_review)
 
     return p
 
