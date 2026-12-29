@@ -540,6 +540,16 @@ def calls(names: str, code: str):
     return (found for found in re.finditer(rf"{LETTER}|{names}\(", code) if found[0][0] not in "\"`'")
 
 
+def of_a_value(code: str, start: int, inside: bool) -> bool:
+    """Whether this brace opens a value like Pod{Name: "a"}, and not a block. Inside of one, {{A: 1}, {B: 2}} are values too."""
+    if re.match(r"[\w\]}]", code[start - 1:start]):
+        return True
+    before = start - 1
+    while before > 0 and code[before].isspace():
+        before -= 1
+    return inside and code[before] in "{,:"
+
+
 def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     """The last text of each variable at the end of a piece of Go. Empty if the code doesn't say it.
 
@@ -548,13 +558,18 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     # In one line, what a long text says doesn't look like code.
     before = re.sub(GO, lambda text: text[0].replace("\n", " "), before)
     # What an if declares before its condition is there in its else too, but not what its blocks declare.
-    scopes, following, chain = [{}], {}, []
+    scopes, following, chain, is_value = [{}], {}, [], []
     for found in re.finditer(rf"{LETTER}|[{{}}]|(?:^|(?<=[{{}};]))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
         if found[0] == "{":
+            is_value.append(of_a_value(before, found.start(), bool(is_value) and is_value[-1]))
+            if is_value[-1]:
+                continue
             chain.append(following)
             scopes += [dict(following), {}]
             following = {}
         elif found[0] == "}":
+            if is_value and is_value.pop():
+                continue
             scopes = scopes[:-2] or [{}]
             declared = chain.pop() if chain else {}
             following = declared if re.match(r"\s*else\b", before[found.end():]) else {}
