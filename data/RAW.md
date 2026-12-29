@@ -29,9 +29,9 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 49,109 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 49,081 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,761 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,727 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 242 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -46,21 +46,21 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `deadline` | task | 330 | 93 | 33 | **Look for more** |
 | `redundancy` | degradation | 379 | 125 | 41 | Enough with variations |
 | `success` | none | 415 | 451 | 47 | Enough with variations |
-| `no-data` | outage | 447 | 15 | 38 | **Look for more** |
-| `job-failed` | task | 457 | 384 | 56 | Enough with variations |
+| `no-data` | outage | 451 | 15 | 38 | **Look for more** |
+| `job-failed` | task | 456 | 384 | 55 | Enough with variations |
 | `other` | none | 463 | 66 | 23 | Enough with variations |
-| `deploy-failed` | task | 534 | 221 | 48 | Enough |
+| `deploy-failed` | task | 533 | 221 | 48 | Enough |
 | `attack` | security | 719 | 95 | 17 | Enough |
-| `unreachable` | outage | 1,364 | 5 | 34 | Enough |
+| `unreachable` | outage | 1,362 | 5 | 33 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
-| `hardware` | degradation | 1,782 | 0 | 27 | Enough |
-| `capacity` | degradation | 2,100 | 42 | 61 | Enough |
-| `software-flaw` | vulnerability | 2,108 | 0 | 6 | Enough |
+| `hardware` | degradation | 1,780 | 0 | 27 | Enough |
+| `capacity` | degradation | 2,103 | 42 | 62 | Enough |
+| `software-flaw` | vulnerability | 2,109 | 0 | 7 | Enough |
 | `down` | outage | 3,332 | 51 | 58 | Enough |
 | `misconfiguration` | vulnerability | 3,671 | 0 | 27 | Enough |
-| `intrusion` | security | 4,535 | 0 | 16 | Enough |
-| `slow` | degradation | 5,392 | 0 | 54 | Enough |
-| `errors` | degradation | 10,497 | 165 | 80 | Enough |
+| `intrusion` | security | 4,533 | 0 | 16 | Enough |
+| `slow` | degradation | 5,391 | 0 | 53 | Enough |
+| `errors` | degradation | 10,504 | 165 | 79 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -108,7 +108,6 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [openshift/elasticsearch-operator](https://github.com/openshift/elasticsearch-operator) | Elasticsearch | Apache-2.0 | [`81cd6e70c1`](https://github.com/openshift/elasticsearch-operator/tree/81cd6e70c15eea7c947e5f2aee3a9a2ba3b0806e) | 1 | 10 KB |
 | [apache/solr](https://github.com/apache/solr) | Solr | Apache-2.0 | [`ac63fa007d`](https://github.com/apache/solr/tree/ac63fa007d3726dc782e42fa8bdd53853074f292) | 1 | 13 KB |
 | [VictoriaMetrics/VictoriaLogs](https://github.com/VictoriaMetrics/VictoriaLogs) | VictoriaLogs and what collects its logs | Apache-2.0 | [`b1d78c266e`](https://github.com/VictoriaMetrics/VictoriaLogs/tree/b1d78c266e169d14ffde702586793e9ccc5ab90b) | 3 | 17 KB |
-| [thanos-io/thanos](https://github.com/thanos-io/thanos) | Thanos | Apache-2.0 | [`2c2b49a519`](https://github.com/thanos-io/thanos/tree/2c2b49a5196d3e24c321acca47dd8d0826b8920c) | 10 | 39 KB |
 | [metallb/metallb](https://github.com/metallb/metallb) | Addresses that MetalLB gives | Apache-2.0 | [`ef9ab5d843`](https://github.com/metallb/metallb/tree/ef9ab5d843dacd7368f1b62e0c8a62547e815e91) | 1 | 4 KB |
 | [openshift/cluster-monitoring-operator](https://github.com/openshift/cluster-monitoring-operator) | Clusters of OpenShift | Apache-2.0 | [`6471cbc3b1`](https://github.com/openshift/cluster-monitoring-operator/tree/6471cbc3b19a2544940628dd31a21eb7c75ba7af) | 13 | 135 KB |
 | [openshift/cluster-etcd-operator](https://github.com/openshift/cluster-etcd-operator) | etcd of OpenShift | Apache-2.0 | [`e4a5c63a29`](https://github.com/openshift/cluster-etcd-operator/tree/e4a5c63a29e84fc834334f58dba39ad73cf30acc) | 3 | 58 KB |

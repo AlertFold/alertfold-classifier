@@ -355,15 +355,6 @@ commit = "b1d78c266e169d14ffde702586793e9ccc5ab90b"
 files = ["/deployment/docker/rules/*.yml"]
 
 [[repository]]
-name = "thanos-io/thanos"
-group = "Prometheus rules"
-use = "alerts"
-what = "Thanos"
-license = "Apache-2.0"
-commit = "2c2b49a5196d3e24c321acca47dd8d0826b8920c"
-files = ["/mixin/alerts/*.libsonnet"]
-
-[[repository]]
 name = "metallb/metallb"
 group = "Prometheus rules"
 use = "alerts"

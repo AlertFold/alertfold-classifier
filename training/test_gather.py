@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import MAIL, WANTED, clean, english, events, failures, falco, go_text, message, parameters, percona, rule_texts, same, says, value, yunohost
+from gather import MAIL, WANTED, assigned, calls, clean, english, events, failures, falco, go_text, message, parameters, percona, rule_texts, same, says, value, yunohost
 from raw import SOURCES
 from rough import ALL, KINDS, kind
 
@@ -283,13 +283,63 @@ func mount() {
                 (Path(folder) / package / "a.go").write_text(f'package {package}\nconst (\n\tReason = "From{package}"\n)\n')
             self.assertEqual(list(events(Path(folder))), [("The disk is 80%full already", ""), ("Fromnames", "The disk is 100%done")])
 
+    def test_variables_of_go(self):
+        code = """
+	help := `r.Event(pod, "Warning", "Help", "Only an example of one")`
+	one := "The first message here"
+	one = describe(pod)
+	two, err := "Nobody knows", check()
+	three := "Rollout is not healthy"
+	three += fmt.Sprintf(": %d of %d pods, %v%s",
+		ready, wanted, cerr, detail)
+	var four = "Waiting for " + time.Since(start).Round(time.Second)
+	four += explain()
+	if five := unknown + "certificate is not a CA"; five == "" {
+	r.Event(pod, "Warning", "Rollout", three)
+	r.Event(pod, "Warning", "Later", one)
+"""
+        names = assigned(code, {})
+        self.assertEqual({name: names[name] for name in ("one", "two", "three", "four", "five")},
+                         {"one": "", "two": "", "three": "Rollout is not healthy: {{ count }} of {{ count2 }} pods, {{ error }}", "four": "", "five": ""})
+        self.assertEqual(len(list(calls(r"\.Event", code))), 2)
+
+    def test_values_that_fit(self):
+        for text, wanted in {"High CPU load: {{ $value }}%": "9698", "Low disk space: {{ $value }} %": "34", "DiskSpaceLow {{ $value | humanizePercentage }}": "34", "Only {{ $value }}% free, more than usual": "34", "CPU over {$MAX.LIMIT}%": "8075"}.items():
+            for turn in range(9):
+                self.assertIn(re.search(r"(\d+) ?%", fill(text, f"{turn}/{text}"))[1], wanted, text)
+        text = "Usage is above {{ $threshold }}%: {{ $value }}%"
+        limit, now = re.findall(r"\d+", fill(text, text))
+        self.assertLess(int(limit), int(now))
+        self.assertRegex(fill("Thanos Query {{$labels.job}}%s is failing", "x"), "Query [a-z]+ is failing")
+        for turn in range(9):
+            server, labels = re.findall("(?:instance |instance=)([\\w-]+)", fill("Slow (instance {{ $labels.instance }}) LABELS: {{ $labels }}", str(turn)))
+            self.assertEqual(server, labels)
+            self.assertNotRegex(fill("Scaled from {{ count }} to {{ count2 }}", str(turn)), r"from (\d+) to \1$")
+        self.assertEqual(clean("Check your <a href='x'>settings</a>. It <b>fails</b> now", None), "Check your settings. It fails now")
+
+    def test_states(self):
+        self.assertRegex(fill("Pool is in {{ $labels.pool_state }} state"), "in (failed|degraded|unknown) state")
+        self.assertRegex(fill("Node has {{ $labels.condition }}"), "has (Disk|Memory)Pressure")
+        self.assertRegex(fill("Many HTTP {{ $labels.status }} errors"), "HTTP 50[03] errors")
+        self.assertRegex(fill("It answers {{ $labels.status_code }}"), r"\d+$")
+
+    def test_positional_values(self):
+        for text, wanted in {"is above the threshold of %s%%.": "is above the threshold of 80%.", "is more than %ss behind%s.": "is more than 10s behind.", "expires in less than %s%s.": "expires in less than 15m.",
+                             "above the threshold of %(limit)s%%s.": "above the threshold of 7.", "Cluster%s has failed": "Cluster has failed", "in the last %d minutes": "in the last 10 minutes"}.items():
+            self.assertEqual(fill(text), wanted)
+
+    def test_links(self):
+        for text, wanted in {"Scrapes fail. Check <https://example.com/a?b=1>.": "Scrapes fail.", "Scrapes fail. Messages are in https://example.com/a. Restart it.": "Scrapes fail. Restart it.",
+                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "'As part of content migration, this file is moved": ""}.items():
+            self.assertEqual(clean(text, None), wanted)
+
     def test_numbered_fields(self):
         for code, wanted in (("'{1} of {0}'.format(host, disk)", "{{ disk }} of {{ host }}"), ("'{} of {}'.format(disk, host)", "{{ disk }} of {{ host }}"), ("'{disk:>4}'.format(disk=x)", "{{ disk }}"), ("'{{a}} {0} times'.format(3)", "{a} {{ value }} times")):
             self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):
