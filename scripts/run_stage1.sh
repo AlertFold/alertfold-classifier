@@ -397,7 +397,8 @@ exec_step() {
         --dedup-pairs data/labels/v1_dedup_pairs.jsonl \
         --issue-pairs data/labels/v1_issue_pairs.jsonl \
         --out-dir data/splits/v1 \
-        --max-pairs-per-template 8
+        --max-pairs-per-template 8 \
+        --pin-synthetic-to-train
       ;;
     7)
       run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" \
@@ -407,6 +408,7 @@ exec_step() {
         --rare-min 500 \
         --out-json data/splits/v1/audit_report.json
       if [ "$SKIP_SYNC" -eq 0 ]; then
+        run_cmd ssh -o BatchMode=yes "$SPARK_HOST" "mkdir -p '$SPARK_REPO/data/splits/v1'"
         run_cmd rsync -avz --progress data/splits/v1/ "$SPARK_HOST:$SPARK_REPO/data/splits/v1/"
       elif [ "$DRY_RUN" -eq 1 ]; then
         printf '  # skipped rsync (--skip-sync)\n'

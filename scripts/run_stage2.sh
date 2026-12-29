@@ -481,7 +481,8 @@ exec_step() {
         --freeze-splits-from data/splits/v1 \
         --new-items-split train \
         --out-dir data/splits/v2 \
-        --max-pairs-per-template 8
+        --max-pairs-per-template 8 \
+        --pin-synthetic-to-train
       run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" \
         training/audit_splits.py \
         --splits-dir data/splits/v2 \
@@ -489,6 +490,7 @@ exec_step() {
         --rare-min 500 \
         --out-json data/splits/v2/audit_report.json
       if [ "$SKIP_SYNC" -eq 0 ]; then
+        run_cmd ssh -o BatchMode=yes "$SPARK_HOST" "mkdir -p '$SPARK_REPO/data/splits/v2'"
         run_cmd rsync -avz --progress data/splits/v2/ "$SPARK_HOST:$SPARK_REPO/data/splits/v2/"
       elif [ "$DRY_RUN" -eq 1 ]; then
         printf '  # skipped rsync (--skip-sync)\n'

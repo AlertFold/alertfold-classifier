@@ -298,6 +298,57 @@ class TestSplitFreezeAndNatureSync(unittest.TestCase):
             self.assertEqual(fr_emitted[raw_d]["also"], "task")
             self.assertIsNotNone(pp.mask_message(raw_a))
 
+    def test_pin_synthetic_to_train_and_collision_guard(self) -> None:
+        pp = LogPreprocessor()
+
+        def _mk(tag: str, kind: str, src: str, inc: str | None = None) -> dict:
+            msg = f"unique pin test alert {tag} on svc"
+            m = pp.mask_message(msg)
+            return {
+                "template_hash": template_hash(m),
+                "raw_message": msg,
+                "masked_template": m,
+                "kind": kind,
+                "nature": canonical_nature(kind),
+                "label_source": src,
+                "incident_id": inc,
+            }
+
+        real_rows = [_mk(f"real_{i}", "installed" if i % 2 == 0 else "available", "matched", f"inc_r_{i}") for i in range(30)]
+        synth_rows = [_mk(f"syn_{i}", "installed", "backfill", f"inc_s_{i}") for i in range(15)]
+        sp = sd.split_templates(real_rows + synth_rows, val_ratio=0.2, test_ratio=0.2, seed=42, pin_synthetic_to_train=True)
+
+        # (a) Zero synthetic rows in val/test; all 15 in train
+        self.assertEqual(sum(1 for r in sp["val"] if sd.is_synthetic_row(r)), 0)
+        self.assertEqual(sum(1 for r in sp["test"] if sd.is_synthetic_row(r)), 0)
+        self.assertEqual(sum(1 for r in sp["train"] if sd.is_synthetic_row(r)), 15)
+
+        # (b) Real rare-8 rows remain in both val and test
+        self.assertGreater(sum(1 for r in sp["val"] if r["kind"] == "installed"), 0)
+        self.assertGreater(sum(1 for r in sp["test"] if r["kind"] == "installed"), 0)
+
+        # (c) Zero hash/incident/pair leakage; pair linking synth <-> val dropped
+        sd.assert_zero_leakage(sp)
+        t2s = {r["template_hash"]: s for s, srows in sp.items() for r in srows}
+        val_r = sp["val"][0]
+        train_r = next(r for r in sp["train"] if not sd.is_synthetic_row(r))
+        pairs = [
+            {"a": synth_rows[0]["raw_message"], "b": train_r["raw_message"], "score": 0.9, "template_hash_a": synth_rows[0]["template_hash"], "template_hash_b": train_r["template_hash"]},
+            {"a": synth_rows[1]["raw_message"], "b": val_r["raw_message"], "score": 0.9, "template_hash_a": synth_rows[1]["template_hash"], "template_hash_b": val_r["template_hash"]},
+        ]
+        ps = sd.split_and_cap_pairs(pairs, t2s, max_pairs_per_template=8, seed=42, label="pin_test")
+        self.assertEqual(len(ps["train"]), 1)
+        self.assertEqual(len(ps["val"]), 0)
+        self.assertEqual(len(ps["test"]), 0)
+
+        # (d) Collision with val/test incident_id or template_hash MUST fail fast
+        collide_hash = {**val_r, "label_source": "backfill"}
+        with self.assertRaises(ValueError):
+            sd.split_templates(real_rows + [collide_hash], val_ratio=0.2, test_ratio=0.2, seed=42, pin_synthetic_to_train=True)
+        collide_inc = _mk("syn_collide_inc", "installed", "backfill", val_r["incident_id"])
+        with self.assertRaises(ValueError):
+            sd.split_templates(real_rows + [collide_inc], val_ratio=0.2, test_ratio=0.2, seed=42, pin_synthetic_to_train=True)
+
 
 if __name__ == "__main__":
     unittest.main()

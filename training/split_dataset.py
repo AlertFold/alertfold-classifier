@@ -47,6 +47,20 @@ def _stable_rank(key: str, seed: int) -> str:
     return hashlib.sha256(f"{seed}:{key}".encode("utf-8")).hexdigest()
 
 
+_SYNTH_TOKENS = ("backfill", "synth", "generated", "gen_")
+
+
+def is_synthetic_row(row: dict[str, Any]) -> bool:
+    """Detect synthetic backfill rows across canonical schema markers."""
+    if row.get("is_synthetic") is True or row.get("synthetic") is True:
+        return True
+    for key in ("label_source", "synthetic_source"):
+        val = str(row.get(key) or "").lower()
+        if val and any(tok in val for tok in _SYNTH_TOKENS):
+            return True
+    return False
+
+
 def split_templates(
     rows: list[dict[str, Any]],
     val_ratio: float = 0.10,
@@ -54,13 +68,55 @@ def split_templates(
     holdout_services: set[str] | None = None,
     holdout_sources: set[str] | None = None,
     seed: int = 42,
+    pin_synthetic_to_train: bool = False,
 ) -> dict[str, list[dict[str, Any]]]:
     """Group by connected components over (incident_id, template_hash) only.
 
     source_system is never unioned globally (otherwise large sources collapse into one component);
     use holdout_sources/holdout_services explicitly for zero-shot test slices.
+    When `pin_synthetic_to_train=True`, real rows are split first and all synthetic rows are
+    pinned exclusively into `train` (failing fast on any val/test hash or incident collision).
     """
     pp = LogPreprocessor()
+    if pin_synthetic_to_train:
+        real_rows: list[dict[str, Any]] = []
+        synth_rows: list[dict[str, Any]] = []
+        for row in rows:
+            t_id = _template_id(row, pp)
+            rc = dict(row, template_hash=t_id)
+            if is_synthetic_row(rc):
+                synth_rows.append(rc)
+            else:
+                real_rows.append(rc)
+        splits = split_templates(
+            real_rows,
+            val_ratio=val_ratio,
+            test_ratio=test_ratio,
+            holdout_services=holdout_services,
+            holdout_sources=holdout_sources,
+            seed=seed,
+            pin_synthetic_to_train=False,
+        )
+        eval_hashes = {r["template_hash"] for s in ("val", "test") for r in splits[s]}
+        eval_incs = {
+            str(r["incident_id"])
+            for s in ("val", "test")
+            for r in splits[s]
+            if r.get("incident_id") is not None
+        }
+        for sr in synth_rows:
+            if sr["template_hash"] in eval_hashes:
+                raise ValueError(
+                    f"Pinned synthetic template collides with val/test template_hash={sr['template_hash']!r}"
+                )
+            inc = sr.get("incident_id")
+            if inc is not None and str(inc) in eval_incs:
+                raise ValueError(
+                    f"Pinned synthetic template collides with val/test incident_id={inc!r}"
+                )
+            splits["train"].append(sr)
+        assert_zero_leakage(splits)
+        return splits
     holdout_services = {s.strip().lower() for s in (holdout_services or set()) if s.strip()}
     holdout_sources = {s.strip().lower() for s in (holdout_sources or set()) if s.strip()}
     uf = _UnionFind()
@@ -238,6 +294,7 @@ def apply_frozen_splits(
     *,
     new_items_split: str = "train",
     allow_eval_updates: bool = False,
+    pin_synthetic_to_train: bool = False,
     val_ratio: float = 0.10,
     test_ratio: float = 0.10,
     holdout_services: set[str] | None = None,
@@ -274,6 +331,10 @@ def apply_frozen_splits(
                 t2s[th] = locked
 
         if locked in ("val", "test"):
+            if pin_synthetic_to_train and is_synthetic_row(rc):
+                raise ValueError(
+                    f"Pinned synthetic template collides with frozen {locked} template_hash={th!r}"
+                )
             if allow_eval_updates:
                 out_tpl[locked][th] = rc
             else:
@@ -309,7 +370,13 @@ def apply_frozen_splits(
                 new_templates_routed["train"] += 1
         else:
             auto_sp = split_templates(
-                new_tpl_rows, val_ratio, test_ratio, holdout_services, holdout_sources, seed
+                new_tpl_rows,
+                val_ratio,
+                test_ratio,
+                holdout_services,
+                holdout_sources,
+                seed,
+                pin_synthetic_to_train=pin_synthetic_to_train,
             )
             for sname, srows in auto_sp.items():
                 for rc in srows:
@@ -411,6 +478,7 @@ def main() -> None:
     p.add_argument("--freeze-splits-from", default=None, help="Freeze train/val/test membership from an existing split dir (e.g. data/splits/v1).")
     p.add_argument("--new-items-split", choices=["train", "auto"], default="train", help="Where to route brand-new items when --freeze-splits-from is set (default: train).")
     p.add_argument("--allow-eval-updates", action="store_true", help="Permit incoming label overrides on frozen val/test hashes.")
+    p.add_argument("--pin-synthetic-to-train", action="store_true", help="Split real rows first and pin all synthetic backfill rows to train only.")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--check-only", action="store_true")
     p.add_argument("--self-test", action="store_true")
@@ -470,6 +538,7 @@ def main() -> None:
             Path(args.freeze_splits_from),
             new_items_split=args.new_items_split,
             allow_eval_updates=args.allow_eval_updates,
+            pin_synthetic_to_train=args.pin_synthetic_to_train,
             val_ratio=args.val_ratio,
             test_ratio=args.test_ratio,
             holdout_services=holdout_svc,
@@ -490,10 +559,19 @@ def main() -> None:
     for r in rows:
         if r.get("kind") is not None and sync_row_nature(r):
             nature_resynced += 1
-    splits = split_templates(rows, args.val_ratio, args.test_ratio, holdout_svc, holdout_src, args.seed)
+    splits = split_templates(
+        rows,
+        args.val_ratio,
+        args.test_ratio,
+        holdout_svc,
+        holdout_src,
+        args.seed,
+        pin_synthetic_to_train=args.pin_synthetic_to_train,
+    )
     for name, srows in splits.items():
         _write_jsonl(out / f"{name}_templates.jsonl", srows)
-    print(f"Wrote splits: { {k: len(v) for k, v in splits.items()} } (nature_resynced={nature_resynced})")
+    pinned_n = sum(1 for r in splits["train"] if is_synthetic_row(r)) if args.pin_synthetic_to_train else 0
+    print(f"Wrote splits: { {k: len(v) for k, v in splits.items()} } (nature_resynced={nature_resynced}, pinned_synth_train={pinned_n})")
 
     t2s = {r["template_hash"]: name for name, srows in splits.items() for r in srows}
     pp = LogPreprocessor()
