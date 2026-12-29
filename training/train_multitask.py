@@ -136,6 +136,9 @@ class AlertFoldMultiTaskEncoder(nn.Module):
             attn_implementation=attn_implementation,
             dtype=torch.float32,
         )
+        # Disable transformers v5 hub-kernel auto-download so training uses native PyTorch ops offline.
+        if hasattr(self.backbone, "use_kernels"):
+            self.backbone.use_kernels = False
         hidden = self.backbone.config.hidden_size
         self.dedup_proj = nn.Linear(hidden, proj_dim)
         self.issue_proj = nn.Linear(hidden, proj_dim)
