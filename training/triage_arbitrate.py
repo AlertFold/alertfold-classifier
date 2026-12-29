@@ -146,8 +146,10 @@ def load_live_counts(
     cal_dir: Path,
     existing_arb: list[dict[str, Any]],
     kind_to_nature: dict[str, str],
-) -> tuple[Counter[str], bool]:
-    counts: Counter[str] = Counter()
+) -> tuple[Counter[str], Counter[str], bool]:
+    """Return (row_counts, unique_template_counts, loaded)."""
+    row_counts: Counter[str] = Counter()
+    tpl_counts: Counter[str] = Counter()
     loaded = False
 
     matched_path = cal_dir / "matched_counts.json"
@@ -162,7 +164,8 @@ def load_live_counts(
                 src = data
             for k, v in src.items():
                 if k in kind_to_nature and isinstance(v, (int, float)):
-                    counts[k] += int(v)
+                    row_counts[k] += int(v)
+                    tpl_counts[k] += int(v)
             loaded = True
 
     for name in ("consensus_v3.jsonl", "auto_resolved_qwen4.jsonl"):
@@ -171,15 +174,17 @@ def load_live_counts(
             for row in read_jsonl(p):
                 k = row.get("kind") or row.get("label") or row.get("final_kind")
                 if isinstance(k, str) and k in kind_to_nature:
-                    counts[k] += int(row.get("row_count", 1))
+                    row_counts[k] += int(row.get("row_count", 1))
+                    tpl_counts[k] += 1
             loaded = True
 
     for row in existing_arb:
         k = row.get("kind")
         if isinstance(k, str) and k in kind_to_nature:
-            counts[k] += 1
+            row_counts[k] += int(row.get("row_count", 1))
+            tpl_counts[k] += 1
 
-    return counts, loaded
+    return row_counts, tpl_counts, loaded
 
 
 def normalize_also(
@@ -396,7 +401,7 @@ def main() -> int:
 
     done_hashes = {h for r in existing_arb if (h := row_hash(r))}
     skipped_hashes = {h for r in existing_skips if (h := row_hash(r))}
-    counts, counts_loaded = load_live_counts(args.cal_dir, existing_arb, kind_to_nature)
+    row_counts, tpl_counts, counts_loaded = load_live_counts(args.cal_dir, existing_arb, kind_to_nature)
 
     queue: list[dict[str, Any]] = []
     missing_hash = 0
@@ -438,8 +443,8 @@ def main() -> int:
         "l=list kinds | s=skip | u=undo | q=quit"
     )
 
-    # (action, hash, kind_or_none, path, prev_size, existed)
-    session_writes: list[tuple[str, str, str | None, Path, int, bool]] = []
+    # (action, hash, kind_or_none, row_weight, path, prev_size, existed)
+    session_writes: list[tuple[str, str, str | None, int, Path, int, bool]] = []
     session_arb = 0
     session_skip = 0
     idx = 0
@@ -470,8 +475,12 @@ def main() -> int:
                 for ci, ck in enumerate(cands, 1):
                     nat = kind_to_nature[ck]
                     if counts_loaded:
-                        gap = max(0, args.floor - counts[ck])
-                        stat = f"count={counts[ck]}, gap={gap}" if gap > 0 else f"count={counts[ck]}, ok"
+                        gap_tpl = max(0, args.floor - tpl_counts[ck])
+                        stat = (
+                            f"tpl={tpl_counts[ck]}/rows={row_counts[ck]}, gap_tpl={gap_tpl}"
+                            if gap_tpl > 0
+                            else f"tpl={tpl_counts[ck]}/rows={row_counts[ck]}, ok"
+                        )
                         print(f"  {ci}. {ck:<28} [{nat}] ({stat})")
                     else:
                         print(f"  {ci}. {ck:<28} [{nat}]")
@@ -487,19 +496,20 @@ def main() -> int:
                 if low == "q":
                     raise KeyboardInterrupt
                 if low == "l":
-                    print_kinds_by_nature(kind_to_nature, counts, counts_loaded, args.floor)
+                    print_kinds_by_nature(kind_to_nature, tpl_counts, counts_loaded, args.floor)
                     continue
                 if low == "u":
                     if not session_writes:
                         print("  Nothing to undo in this session.")
                         continue
-                    action, uh, ukind, upath, prev_sz, existed = session_writes.pop()
+                    action, uh, ukind, urc, upath, prev_sz, existed = session_writes.pop()
                     if not args.dry_run:
                         truncate_undo(upath, prev_sz, existed)
                     if action == "arb":
                         done_hashes.discard(uh)
                         if ukind:
-                            counts[ukind] = max(0, counts[ukind] - 1)
+                            tpl_counts[ukind] = max(0, tpl_counts[ukind] - 1)
+                            row_counts[ukind] = max(0, row_counts[ukind] - urc)
                         session_arb -= 1
                     else:
                         skipped_hashes.discard(uh)
@@ -520,7 +530,7 @@ def main() -> int:
                     if not args.dry_run:
                         prev_sz, existed = append_jsonl_fsync(skip_path, skip_entry)
                     skipped_hashes.add(h)
-                    session_writes.append(("skip", h, None, skip_path, prev_sz, existed))
+                    session_writes.append(("skip", h, None, 0, skip_path, prev_sz, existed))
                     session_skip += 1
                     idx += 1
                     print(f"  Skipped {h}" + (" (dry-run)" if args.dry_run else f" -> {skip_path.name}"))
@@ -567,6 +577,7 @@ def main() -> int:
                 if canceled_back:
                     continue
 
+                rc = int(row.get("row_count", 1))
                 entry: dict[str, Any] = {
                     "template_hash": h,
                     "kind": chosen_kind,
@@ -576,31 +587,37 @@ def main() -> int:
                     "reviewer": args.reviewer,
                     "arbitrated_at": datetime.now(timezone.utc).isoformat(),
                     "tier": t,
+                    "row_count": rc,
                     "prior_candidates": cands,
                 }
                 if isinstance(row.get("source_system"), str):
                     entry["source_system"] = row["source_system"]
                 elif isinstance(row.get("source"), str):
                     entry["source_system"] = row["source"]
-                if isinstance(row.get("masked_template"), str):
-                    entry["masked_template"] = row["masked_template"]
-                text_val = row_text(row)
-                if text_val != "<no text field found>":
-                    entry["raw_message"] = text_val
-                    entry["text"] = text_val
+                # Keep unmasked raw_message display-only; persist masked_template (avoid PII/secret leakage).
+                masked_val = row.get("masked_template")
+                if isinstance(masked_val, str) and masked_val.strip():
+                    entry["masked_template"] = masked_val.rstrip("\n")
+                    entry["text"] = masked_val.rstrip("\n")
+                else:
+                    text_val = row_text(row)
+                    if text_val != "<no text field found>":
+                        entry["text"] = text_val
 
                 prev_sz, existed = (0, False)
                 if not args.dry_run:
                     prev_sz, existed = append_jsonl_fsync(output_path, entry)
                 done_hashes.add(h)
-                counts[chosen_kind] += 1
-                session_writes.append(("arb", h, chosen_kind, output_path, prev_sz, existed))
+                tpl_counts[chosen_kind] += 1
+                row_counts[chosen_kind] += rc
+                session_writes.append(("arb", h, chosen_kind, rc, output_path, prev_sz, existed))
                 session_arb += 1
                 idx += 1
 
                 also_msg = f", also={also_val}" if also_val else ""
                 tail = (
-                    f" | new_count={counts[chosen_kind]}, gap={max(0, args.floor - counts[chosen_kind])}"
+                    f" | tpl={tpl_counts[chosen_kind]}/rows={row_counts[chosen_kind]}, "
+                    f"gap_tpl={max(0, args.floor - tpl_counts[chosen_kind])}"
                     if counts_loaded
                     else ""
                 )
