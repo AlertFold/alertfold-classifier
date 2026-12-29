@@ -701,7 +701,7 @@ def main() -> None:
     p.add_argument("--head-lr", type=float, default=float(cfg.get("head_lr", 1e-4)))
     p.add_argument("--issue-weight", type=float, default=1.0)
     p.add_argument("--dedup-weight", type=float, default=0.8)
-    p.add_argument("--issue-anchor-weight", type=float, default=0.2)
+    p.add_argument("--issue-anchor-weight", type=float, default=0.1)
     p.add_argument("--dedup-anchor-weight", type=float, default=0.0)
     p.add_argument("--nature-weight", type=float, default=0.6)
     p.add_argument("--kind-weight", type=float, default=0.4)
