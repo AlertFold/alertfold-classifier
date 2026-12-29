@@ -215,12 +215,24 @@ class ClassificationDataset(Dataset):
             nature_probs[NATURE_TO_ID[also]] = 0.3
         else:
             nature_probs[primary_id] = 1.0
+        # Parse optional 22-kind soft_probs dict for KL-divergence distillation.
+        raw_soft = r.get("soft_probs") or r.get("soft_kind_probs")
+        soft_kind_probs = [0.0] * len(KIND_LABELS)
+        has_soft_kind = 0.0
+        if isinstance(raw_soft, dict) and raw_soft:
+            s_vals = [max(0.0, float(raw_soft.get(k, 0.0))) for k in KIND_LABELS]
+            s_sum = sum(s_vals)
+            if s_sum > 0.0:
+                soft_kind_probs = [v / s_sum for v in s_vals]
+                has_soft_kind = 1.0
         return {
             "text": text,
             "nature_probs": nature_probs,
             "nature_id": primary_id,
             "also_id": NATURE_TO_ID[also] if (also and also in NATURE_TO_ID) else -1,
             "kind_id": kind_id,
+            "soft_kind_probs": soft_kind_probs,
+            "has_soft_kind": has_soft_kind,
         }
 
 
@@ -267,6 +279,8 @@ class ClsCollate:
             "nature_id": torch.tensor([b["nature_id"] for b in batch], dtype=torch.long),
             "also_id": torch.tensor([b["also_id"] for b in batch], dtype=torch.long),
             "kind_id": torch.tensor([b["kind_id"] for b in batch], dtype=torch.long),
+            "soft_kind_probs": torch.tensor([b["soft_kind_probs"] for b in batch], dtype=torch.float32),
+            "has_soft_kind": torch.tensor([b["has_soft_kind"] for b in batch], dtype=torch.float32),
         }
 
 
@@ -464,7 +478,18 @@ def train(args: argparse.Namespace) -> None:
         head_tokens=args.head_tokens,
         tail_tokens=args.tail_tokens,
     )
-    tokenizer = AutoTokenizer.from_pretrained(args.model_name, revision=args.revision)
+    if args.dummy_backbone:
+        class _DummyTok:
+            pad_token_id = 0
+            def num_special_tokens_to_add(self, pair: bool = False) -> int:
+                return 0
+            def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+                return [(hash(w) % 250) + 1 for w in text.split()][: args.max_length] or [1]
+            def build_inputs_with_special_tokens(self, ids: list[int]) -> list[int]:
+                return ids
+        tokenizer = _DummyTok()
+    else:
+        tokenizer = AutoTokenizer.from_pretrained(args.model_name, revision=args.revision)
     cls_collate = ClsCollate(preprocessor, tokenizer)
     pair_collate = PairCollate(preprocessor, tokenizer)
     g = torch.Generator().manual_seed(args.seed)
@@ -481,14 +506,26 @@ def train(args: argparse.Namespace) -> None:
     val_dedup_loader = DataLoader(TextPairDataset(args.val_dedup_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if args.val_dedup_pairs and Path(args.val_dedup_pairs).exists() else None
     val_issue_loader = DataLoader(TextPairDataset(args.val_issue_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if args.val_issue_pairs and Path(args.val_issue_pairs).exists() else None
 
-    model = AlertFoldMultiTaskEncoder(
-        model_name=args.model_name,
-        pooling=pooling,
-        num_kinds=len(KIND_LABELS),
-        proj_dim=args.proj_dim,
-        revision=args.revision,
-        attn_implementation=args.attn_impl,
-    ).to(device)
+    if args.dummy_backbone:
+        backbone = _TinyDummyBackbone()
+        model = AlertFoldMultiTaskEncoder(
+            model_name="tiny-dummy",
+            pooling=pooling,
+            num_kinds=len(KIND_LABELS),
+            proj_dim=args.proj_dim,
+            backbone=backbone,
+        ).to(device)
+        tokenizer = None
+    else:
+        tokenizer = AutoTokenizer.from_pretrained(args.model_name, revision=args.revision)
+        model = AlertFoldMultiTaskEncoder(
+            model_name=args.model_name,
+            pooling=pooling,
+            num_kinds=len(KIND_LABELS),
+            proj_dim=args.proj_dim,
+            revision=args.revision,
+            attn_implementation=args.attn_impl,
+        ).to(device)
 
     cosent_fn = CoSENTLoss(scale=20.0, scale_by_log_pairs=args.scale_cosent_by_batch)
     kind_w = class_weights(
@@ -540,9 +577,12 @@ def train(args: argparse.Namespace) -> None:
         cls_iter = itertools.cycle(cls_loader) if len(cls_loader) < steps_per_epoch else iter(cls_loader)
         dedup_iter = itertools.cycle(dedup_loader) if len(dedup_loader) < steps_per_epoch else iter(dedup_loader)
         issue_iter = itertools.cycle(issue_loader) if len(issue_loader) < steps_per_epoch else iter(issue_loader)
-        totals = {"issue": 0.0, "dedup": 0.0, "nature": 0.0, "kind": 0.0}
+        totals = {"issue": 0.0, "dedup": 0.0, "nature": 0.0, "kind": 0.0, "kind_soft": 0.0}
+        soft_steps = 0
 
-        for _ in range(steps_per_epoch):
+        for step_idx in range(steps_per_epoch):
+            if args.max_steps and step_idx >= args.max_steps:
+                break
             cb = {k: v.to(device) for k, v in next(cls_iter).items()}
             db = {k: v.to(device) for k, v in next(dedup_iter).items()}
             ib = {k: v.to(device) for k, v in next(issue_iter).items()}
@@ -558,7 +598,16 @@ def train(args: argparse.Namespace) -> None:
             # Hierarchical 22->7 rollup & CoSENT strictly in float32 outside bf16 autocast.
             l_nature = rolled_up_nature_loss(kind_l, cb["nature_probs"], m_22_to_7)
             valid_k = cb["kind_id"] >= 0
-            l_kind = kind_ce(kind_l[valid_k].float(), cb["kind_id"][valid_k]) if valid_k.any() else kind_l.sum().float() * 0.0
+            l_kind_ce = kind_ce(kind_l[valid_k].float(), cb["kind_id"][valid_k]) if valid_k.any() else kind_l.sum().float() * 0.0
+            has_sk = cb["has_soft_kind"] > 0.5
+            if has_sk.any():
+                log_p = F.log_softmax(kind_l[has_sk].float(), dim=-1)
+                l_kind_soft = -(cb["soft_kind_probs"][has_sk] * log_p).sum(dim=-1).mean()
+                l_kind = 0.5 * l_kind_ce + 0.5 * l_kind_soft
+                totals["kind_soft"] += l_kind_soft.item()
+                soft_steps += 1
+            else:
+                l_kind = l_kind_ce
             l_dedup = cosent_fn(d_a, d_b, db["score"])
             l_issue = cosent_fn(i_a, i_b, ib["score"])
             loss = l_issue + 0.8 * l_dedup + 0.6 * l_nature + 0.4 * l_kind
@@ -573,14 +622,18 @@ def train(args: argparse.Namespace) -> None:
             totals["kind"] += l_kind.item()
 
         metrics = evaluate(model, val_cls_loader, val_dedup_loader, val_issue_loader, m_22_to_7, device)
-        avg = {k: round(v / steps_per_epoch, 4) for k, v in totals.items()}
+        ran_steps = min(steps_per_epoch, args.max_steps) if args.max_steps else steps_per_epoch
+        avg = {k: round(v / max(ran_steps, 1), 4) for k, v in totals.items() if k != "kind_soft"}
+        avg["kind_soft"] = round(totals["kind_soft"] / max(soft_steps, 1), 4) if soft_steps else 0.0
+        avg["soft_batches"] = soft_steps
         print(f"Epoch {epoch}/{args.epochs} | loss={avg} | val={json.dumps({k: round(v, 4) for k, v in metrics.items()})}", flush=True)
 
         payload = {
-            "model_name": args.model_name,
+            "model_name": "tiny-dummy" if args.dummy_backbone else args.model_name,
             "revision": args.revision,
             "pooling": pooling,
             "proj_dim": args.proj_dim,
+            "dummy_backbone": bool(args.dummy_backbone),
             "seed": args.seed,
             "max_length": args.max_length,
             "head_tokens": args.head_tokens,
@@ -597,7 +650,8 @@ def train(args: argparse.Namespace) -> None:
         if metrics["composite"] > best_score:
             best_score = metrics["composite"]
             _atomic_torch_save(payload, out / "best_model.pt")
-            tokenizer.save_pretrained(out)
+            if tokenizer is not None and hasattr(tokenizer, "save_pretrained"):
+                tokenizer.save_pretrained(out)
             print(f"  -> saved best_model.pt (composite={best_score:.4f})", flush=True)
 
         _atomic_torch_save(
@@ -647,6 +701,8 @@ def main() -> None:
     p.add_argument("--head-lr", type=float, default=float(cfg.get("head_lr", 1e-4)))
     p.add_argument("--scale-cosent-by-batch", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--resume", action="store_true", help="Resume from <output-dir>/last_checkpoint.pt if present.")
+    p.add_argument("--max-steps", type=int, default=0, help="Optional cap on steps per epoch (smoke tests).")
+    p.add_argument("--dummy-backbone", action="store_true", help="Use tiny local dummy encoder (offline smoke tests only).")
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()
     if args.smoke_overfit:

@@ -205,19 +205,49 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
     ckpt_sha = _sha256_file(ckpt_path)
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
 
-    model = AlertFoldMultiTaskEncoder(
-        model_name=ckpt["model_name"],
-        pooling=ckpt["pooling"],
-        num_kinds=len(ckpt["kind_labels"]),
-        proj_dim=ckpt["proj_dim"],
-        revision=ckpt.get("revision"),
-        dropout=0.0,
-        attn_implementation="eager",
-    )
+    is_dummy = bool(ckpt.get("dummy_backbone", False))
+    if is_dummy:
+        model = AlertFoldMultiTaskEncoder(
+            model_name="tiny-dummy",
+            pooling=ckpt["pooling"],
+            num_kinds=len(ckpt["kind_labels"]),
+            proj_dim=ckpt["proj_dim"],
+            dropout=0.0,
+            backbone=_TinyDummyBackbone(),
+        )
+    else:
+        model = AlertFoldMultiTaskEncoder(
+            model_name=ckpt["model_name"],
+            pooling=ckpt["pooling"],
+            num_kinds=len(ckpt["kind_labels"]),
+            proj_dim=ckpt["proj_dim"],
+            revision=ckpt.get("revision"),
+            dropout=0.0,
+            attn_implementation="eager",
+        )
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
 
-    tokenizer = AutoTokenizer.from_pretrained(ckpt_dir)
+    if is_dummy:
+        class _DummyTok:
+            pad_token_id = 0
+            def num_special_tokens_to_add(self, pair: bool = False) -> int:
+                return 0
+            def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+                return [(hash(w) % 250) + 1 for w in text.split()][: ckpt["max_length"]] or [1]
+            def build_inputs_with_special_tokens(self, ids: list[int]) -> list[int]:
+                return ids
+            def __call__(self, texts: list[str], **_: Any) -> dict[str, torch.Tensor]:
+                enc = [self.encode(t) for t in texts]
+                ml = max(len(x) for x in enc)
+                ids = [x + [0] * (ml - len(x)) for x in enc]
+                msk = [[1] * len(x) + [0] * (ml - len(x)) for x in enc]
+                return {"input_ids": torch.tensor(ids, dtype=torch.long), "attention_mask": torch.tensor(msk, dtype=torch.long)}
+            def save_pretrained(self, *_: Any, **__: Any) -> None:
+                return None
+        tokenizer = _DummyTok()
+    else:
+        tokenizer = AutoTokenizer.from_pretrained(ckpt_dir)
     preprocessor = LogPreprocessor(
         max_length=ckpt["max_length"],
         head_tokens=ckpt["head_tokens"],
@@ -254,46 +284,55 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
             "attention_mask": np.array([tok["attention_mask"]], dtype=np.int64),
         })
 
-    if not (same_source and gather_path.exists() and gather_path.stat().st_size > 0):
-        tmp_g = gather_path.with_suffix(".onnx.tmp")
-        quantize_dynamic(fp32_path, tmp_g, weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])
-        tmp_g.replace(gather_path)
-    else:
-        print(f"Resumed: keeping existing {gather_path.name}", flush=True)
+    want_all = args.quant_mode == "all"
+    want_gather = want_all or args.quant_mode == "gather-i8"
+    want_dyn = want_all or args.quant_mode == "dynamic-i8"
+    want_static = want_all or args.quant_mode == "static-i8"
 
-    if not (same_source and dyn_path.exists() and dyn_path.stat().st_size > 0):
-        tmp_d = dyn_path.with_suffix(".onnx.tmp")
-        quantize_dynamic(fp32_path, tmp_d, weight_type=QuantType.QInt8)
-        tmp_d.replace(dyn_path)
-    else:
-        print(f"Resumed: keeping existing {dyn_path.name}", flush=True)
+    if want_gather:
+        if not (same_source and gather_path.exists() and gather_path.stat().st_size > 0):
+            tmp_g = gather_path.with_suffix(".onnx.tmp")
+            quantize_dynamic(fp32_path, tmp_g, weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])
+            tmp_g.replace(gather_path)
+        else:
+            print(f"Resumed: keeping existing {gather_path.name}", flush=True)
 
-    static_ok = same_source and static_path.exists() and static_path.stat().st_size > 0
-    if not static_ok:
-        try:
-            quant_pre_process(str(fp32_path), str(prep_path))
-            src_for_static = prep_path
-        except Exception:
-            src_for_static = fp32_path
-        try:
-            cal_subset = encoded_val[: min(500, len(encoded_val))]
-            tmp_s = static_path.with_suffix(".onnx.tmp")
-            quantize_static(
-                src_for_static,
-                tmp_s,
-                LogCalibrationReader(cal_subset),
-                quant_format=QuantFormat.QDQ,
-                activation_type=QuantType.QUInt8,
-                weight_type=QuantType.QInt8,
-            )
-            tmp_s.replace(static_path)
-            static_ok = True
-        except Exception as err:
-            print(f"WARN: static quantization skipped ({err})", flush=True)
-        if prep_path.exists():
-            prep_path.unlink()
-    else:
-        print(f"Resumed: keeping existing {static_path.name}", flush=True)
+    if want_dyn:
+        if not (same_source and dyn_path.exists() and dyn_path.stat().st_size > 0):
+            tmp_d = dyn_path.with_suffix(".onnx.tmp")
+            quantize_dynamic(fp32_path, tmp_d, weight_type=QuantType.QInt8)
+            tmp_d.replace(dyn_path)
+        else:
+            print(f"Resumed: keeping existing {dyn_path.name}", flush=True)
+
+    static_ok = False
+    if want_static:
+        static_ok = same_source and static_path.exists() and static_path.stat().st_size > 0
+        if not static_ok:
+            try:
+                quant_pre_process(str(fp32_path), str(prep_path))
+                src_for_static = prep_path
+            except Exception:
+                src_for_static = fp32_path
+            try:
+                cal_subset = encoded_val[: min(500, len(encoded_val))]
+                tmp_s = static_path.with_suffix(".onnx.tmp")
+                quantize_static(
+                    src_for_static,
+                    tmp_s,
+                    LogCalibrationReader(cal_subset),
+                    quant_format=QuantFormat.QDQ,
+                    activation_type=QuantType.QUInt8,
+                    weight_type=QuantType.QInt8,
+                )
+                tmp_s.replace(static_path)
+                static_ok = True
+            except Exception as err:
+                print(f"WARN: static quantization skipped ({err})", flush=True)
+            if prep_path.exists():
+                prep_path.unlink()
+        else:
+            print(f"Resumed: keeping existing {static_path.name}", flush=True)
 
     m_22_to_7 = KIND_TO_NATURE_MATRIX
     nat_truth = np.array([
@@ -312,7 +351,13 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
     fp32_kind_p = softmax(fp32_kind)
     fp32_nat_p = fp32_kind_p @ m_22_to_7
 
-    candidates = [fp32_path, gather_path, dyn_path] + ([static_path] if static_ok else [])
+    candidates = [fp32_path]
+    if want_gather and gather_path.exists():
+        candidates.append(gather_path)
+    if want_dyn and dyn_path.exists():
+        candidates.append(dyn_path)
+    if want_static and static_ok:
+        candidates.append(static_path)
     report: dict[str, dict] = {}
     for path in candidates:
         sess = make_ort_session(path)
@@ -343,7 +388,8 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
         print(path.name, json.dumps(entry), flush=True)
 
     stride = max(len(val_rows) // 40, 1)
-    parity_sess = make_ort_session(gather_path)
+    parity_target = gather_path if gather_path.exists() else candidates[-1]
+    parity_sess = make_ort_session(parity_target)
     expected = []
     for r in val_rows[::stride][:40]:
         masked = preprocessor.mask_message(r["raw_message"])
@@ -408,6 +454,12 @@ def main() -> None:
     p.add_argument("--val-issue-pairs", default="data/val_issue_pairs.jsonl")
     p.add_argument("--onnx-dir", default="onnx_artifacts/alertfold_v1")
     p.add_argument("--opset", type=int, default=int(cfg.get("opset", 17)))
+    p.add_argument(
+        "--quant-mode",
+        choices=["all", "gather-i8", "dynamic-i8", "static-i8"],
+        default=str(cfg.get("quant_mode", "all")),
+        help="Quantization variant(s) to build (default: all).",
+    )
     p.add_argument("--resume", action="store_true", help="Reuse existing ONNX files if best_model.pt SHA-256 matches.")
     args = p.parse_args()
     if args.smoke_export:

@@ -252,11 +252,43 @@ def main() -> None:
     print(f"Wrote splits: { {k: len(v) for k, v in splits.items()} }")
 
     t2s = {r["template_hash"]: name for name, srows in splits.items() for r in srows}
+    pp = LogPreprocessor()
+    pair_data: dict[str, list[dict[str, Any]]] = {}
     for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
         pair_path = getattr(args, key)
         if pair_path and Path(pair_path).exists():
+            pair_data[key] = _load_jsonl(Path(pair_path))
+
+    # Assign pair-only synthetic endpoints (absent from templates) cleanly by (incident_id, template_hash)
+    # connected components so synthetic pairs aren't silently dropped as cross-split.
+    unindexed: dict[str, dict[str, Any]] = {}
+    for prows in pair_data.values():
+        for pr in prows:
+            inc = pr.get("incident_id")
+            if inc and str(inc).startswith("xneg_"):
+                inc = None
+            for side, hkey in (("a", "template_hash_a"), ("b", "template_hash_b")):
+                th = str(pr.get(hkey) or _template_id(pr[side], pp))
+                if th not in t2s and th not in unindexed:
+                    unindexed[th] = {
+                        "raw_message": _text_of(pr[side]),
+                        "template_hash": th,
+                        "incident_id": inc,
+                        "source_system": str(pr.get("source_system", "synth")),
+                    }
+    if unindexed:
+        pair_only_splits = split_templates(
+            list(unindexed.values()), args.val_ratio, args.test_ratio, holdout_svc, holdout_src, args.seed
+        )
+        for sname, prows in pair_only_splits.items():
+            for r in prows:
+                t2s[r["template_hash"]] = sname
+        print(f"Assigned {len(unindexed)} pair-only synthetic templates: { {k: len(v) for k, v in pair_only_splits.items()} }")
+
+    for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
+        if key in pair_data:
             pair_splits = split_and_cap_pairs(
-                _load_jsonl(Path(pair_path)), t2s, args.max_pairs_per_template, args.seed, label=key
+                pair_data[key], t2s, args.max_pairs_per_template, args.seed, label=key
             )
             for name, prows in pair_splits.items():
                 _write_jsonl(out / f"{name}_{fname}", prows)
