@@ -1,10 +1,10 @@
-# Example profile: AlertFold 22-kind taxonomy (kinds-v3) using panel-labeler.
-# Adjust base_url / api_key_env / annotators as needed for your environment.
+# AlertFold 5-annotator consensus profile for tools/panel_labeler.
+# Kept outside tools/panel_labeler/ so the package remains zero-coupling and extractable.
 
 [task]
 name = "alertfold_kinds"
 prompt_tag = "kinds-v3"
-system_prompt_file = "../../../data/KINDS.md"
+system_prompt_file = "../data/KINDS.md"
 user_template = "Alert:\n{text}"
 choices = [
     "down",
@@ -50,10 +50,17 @@ Scrape/collector failures and stopped data feeds are no-data, not down or other;
 """
 
 [panel]
-annotators = ["nemotron", "qwen4"]
-arbiter = "claude_arbiter"
+annotators = [
+    "perplexity-decider-v1.3",
+    "qwen4-35b-a3b",
+    "deepseek-flash",
+    "gemini-flash",
+    "claude-haiku",
+]
+arbiter = "claude-cli"
 min_consensus_ratio = 0.8
 arbitrate_splits = true
+arbitrate_3_2 = true
 blend_mode = "weighted"
 priority_choices = [
     "success",
@@ -66,27 +73,39 @@ priority_choices = [
     "deadline",
 ]
 
-[annotators.nemotron]
+[annotators."perplexity-decider-v1.3"]
 adapter = "decider"
-model = "nemotron-decision"
+model = "perplexity-decider-v1.3"
 base_url = "http://127.0.0.1:18330"
 endpoint_path = "/v1/systemone"
 choice_key = "kind"
+pricing_id = "local/free"
 weight = 1.0
-parallel = 12
+parallel = 16
 timeout_s = 60.0
 
-[annotators.qwen4]
+[annotators.qwen4-35b-a3b]
 adapter = "openai_compat"
 model = "qwen4-35b-a3b"
 base_url = "http://127.0.0.1:18311/v1"
+pricing_id = "local/free"
 logprobs = true
 weight = 1.5
-parallel = 4
+parallel = 16
 timeout_s = 90.0
 extra_body = { chat_template_kwargs = { enable_thinking = false } }
 
-[annotators.gemini_flash]
+[annotators.deepseek-flash]
+adapter = "openai_compat"
+model = "deepseek-flash"
+base_url = "https://api.deepseek.com/v1"
+api_key_env = "DEEPSEEK_API_KEY"
+pricing_id = "deepseek/deepseek-flash"
+extra_body = { thinking = { type = "disabled" } }
+weight = 1.0
+parallel = 8
+
+[annotators.gemini-flash]
 adapter = "gemini_native"
 model = "gemini-2.5-flash"
 api_key_env = "GEMINI_API_KEY"
@@ -94,18 +113,17 @@ pricing_id = "google/gemini-2.5-flash"
 weight = 1.0
 parallel = 8
 
-[annotators.openrouter_deepseek]
+[annotators.claude-haiku]
 adapter = "openai_compat"
-model = "deepseek/deepseek-chat"
+model = "anthropic/claude-haiku-4-5"
 base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
-pricing_id = "deepseek/deepseek-chat"
+pricing_id = "anthropic/claude-haiku-4-5"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
-extra_body = { thinking = { type = "disabled" } }
 weight = 1.0
 parallel = 8
 
-[annotators.claude_arbiter]
+[annotators.claude-cli]
 adapter = "cli"
 preset = "claude"
 model = "claude-cli"
@@ -113,11 +131,3 @@ pricing_id = "anthropic/claude-sonnet-5-6"
 parallel = 2
 timeout_s = 120.0
 unset_env = ["ANTHROPIC_API_KEY"]
-
-[annotators.codex_arbiter]
-adapter = "cli"
-preset = "codex"
-model = "codex-cli"
-parallel = 1
-timeout_s = 180.0
-unset_env = ["OPENAI_API_KEY"]

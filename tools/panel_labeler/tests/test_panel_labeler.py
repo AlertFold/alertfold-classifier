@@ -16,10 +16,11 @@ from panel_labeler.adapters.base import AnnotatorResult
 from panel_labeler.adapters.cli_tool import parse_cli_stdout
 from panel_labeler.adapters.gemini_native import to_gemini_schema
 from panel_labeler.aggregator import aggregate_votes, blend_soft_probs
-from panel_labeler.cache import JsonlCache, compute_item_hash
+from panel_labeler.cache import JsonlCache, compute_item_hash, import_run_labeling_cache
 from panel_labeler.cli import main as cli_main
 from panel_labeler.config import AnnotatorConfig, LabelerConfig, PanelConfig, TaskConfig, load_config
 from panel_labeler.engine import PanelEngine
+from panel_labeler.estimator import estimate_panel_cost, parse_cost_entry
 
 
 class _MockServer:
@@ -283,10 +284,16 @@ def test_five_annotator_voting_and_soft_prob_blending() -> None:
     o4 = aggregate_votes(v4, weights, choices, panel)
     assert o4.status == "consensus" and o4.winning_label == "outage" and not o4.needs_arbiter and o4.consensus_ratio == 0.8
 
-    # 3/2 -> 0.6 < 0.8 -> split -> routed to arbiter
+    # 3/2 -> 0.6 < 0.8 -> split -> routed to arbiter when arbitrate_3_2=True
     v32 = {"a": _r("outage"), "b": _r("outage"), "c": _r("outage"), "d": _r("degradation"), "e": _r("degradation")}
     o32 = aggregate_votes(v32, weights, choices, panel)
     assert o32.status == "split" and o32.needs_arbiter and o32.reason == "below_consensus_ratio"
+
+    # 3/2 with arbitrate_3_2=False -> consensus with minority captured as `secondary`
+    panel_no_32 = panel.model_copy(update={"arbitrate_3_2": False})
+    o32_ok = aggregate_votes(v32, weights, choices, panel_no_32)
+    assert o32_ok.status == "consensus" and not o32_ok.needs_arbiter
+    assert o32_ok.winning_label == "outage" and o32_ok.secondary == "degradation"
 
     # 2-2-1 tie -> split -> routed to arbiter (touches priority choice `security` too)
     v221 = {"a": _r("outage"), "b": _r("outage"), "c": _r("degradation"), "d": _r("degradation"), "e": _r("security")}
@@ -349,11 +356,44 @@ async def test_cache_resume_when_adding_new_annotator(tmp_path: Path, mock_http:
 
 
 def test_alertfold_profile_loads_and_stats_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    profile = Path(__file__).resolve().parent.parent / "configs/alertfold_kinds_v3.toml"
+    profile = Path(__file__).resolve().parents[3] / "configs/panel_alertfold_v3.toml"
     cfg = load_config(profile)
     assert len(cfg.task.choices) == 22
+    assert len(cfg.panel.annotators) == 5
     assert cfg.task.prompt_tag == "kinds-v3"
     assert "misconfiguration, end-of-support, hardware, and errors are never other." in cfg.task.resolved_system_prompt(cfg.config_dir)
+
+    # Verify import helper for legacy run_labeling.py cache JSONL rows
+    legacy_path = tmp_path / "legacy_cache.jsonl"
+    legacy_path.write_text(
+        json.dumps(
+            {
+                "template_hash": "h99",
+                "prompt_tag": "kinds-v3",
+                "model_id": "nemotron-decision",
+                "soft_probs": {"down": 0.9, "errors": 0.1},
+                "parsed": {"kind": "down", "also": "degradation", "confidence": "high", "rationale": "ok"},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    imported_cache = JsonlCache(tmp_path / "imported.jsonl")
+    assert import_run_labeling_cache(legacy_path, imported_cache, name_map={"nemotron-decision": "perplexity-decider-v1.3"}) == 1
+    got = imported_cache.get("h99", "perplexity-decider-v1.3", "kinds-v3")
+    assert got is not None and got.label == "down" and got.secondary == "degradation"
+
+    # Verify estimator handles flat, nested, missing (None), and local/free
+    assert parse_cost_entry({"input": 1.0, "output": 5.0, "cache_read": 0.1}) is not None
+    assert parse_cost_entry({"text": {"input": {"price": 2.0, "cache": {"read": 0.2}}, "output": {"price": 8.0}}}) is not None
+    assert parse_cost_entry({"input": 1.0}) is None
+    assert parse_cost_entry(None) is None
+    est_rows, grand, _, _ = estimate_panel_cost(
+        cfg,
+        ["api-1 down"],
+        {"deepseek": {"models": {"deepseek-chat": {"cost": {"input": 0.27, "output": 1.1, "cache_read": 0.07}}}}},
+    )
+    assert grand > 0.0 and any(r.total_usd == 0.0 for r in est_rows)
 
     cache_path = tmp_path / "stats_cache.jsonl"
     c = JsonlCache(cache_path)

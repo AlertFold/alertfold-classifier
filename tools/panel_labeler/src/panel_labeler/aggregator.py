@@ -107,6 +107,7 @@ def aggregate_votes(
 
     soft_probs = blend_soft_probs(results, weights, choices, blend_mode=panel.blend_mode)
     top_secondary = secondary_votes.most_common(1)[0][0] if secondary_votes else None
+    is_3_2_split = len(results) == 5 and len(ranked) == 2 and ranked[0][1] > ranked[1][1] and vote_counts[top_label] == 3
 
     if is_tie:
         reason = "tie"
@@ -116,6 +117,12 @@ def aggregate_votes(
         reason = "priority_choice_split"
         needs_arbiter = panel.arbitrate_splits and bool(panel.arbiter)
         status = "split"
+    elif is_3_2_split and not panel.arbitrate_3_2:
+        reason = "majority_3_2"
+        needs_arbiter = False
+        status = "consensus"
+        if top_secondary is None:
+            top_secondary = ranked[1][0]
     elif consensus_ratio + 1e-9 < panel.min_consensus_ratio:
         reason = "below_consensus_ratio"
         needs_arbiter = panel.arbitrate_splits and bool(panel.arbiter)

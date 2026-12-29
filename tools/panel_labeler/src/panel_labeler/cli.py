@@ -5,10 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import math
 import sys
-import time
-import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -17,9 +14,7 @@ from panel_labeler.adapters import build_adapter
 from panel_labeler.cache import JsonlCache
 from panel_labeler.config import LabelerConfig, load_config
 from panel_labeler.engine import PanelEngine
-
-MODELS_DEV_URL = "https://models.dev/api.json"
-DEFAULT_MODELS_CACHE = Path("/tmp/models_dev_api.json")
+from panel_labeler.estimator import DEFAULT_MODELS_CACHE, estimate_panel_cost, load_models_dev
 
 
 def _load_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
@@ -32,48 +27,6 @@ def _load_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
             if limit is not None and len(rows) >= limit:
                 break
     return rows
-
-
-def _load_models_dev(cache_path: Path = DEFAULT_MODELS_CACHE, refresh: bool = False) -> dict[str, Any]:
-    fresh = (
-        cache_path.exists()
-        and not refresh
-        and (time.time() - cache_path.stat().st_mtime) < 86400
-    )
-    if fresh:
-        return json.loads(cache_path.read_text(encoding="utf-8"))
-    req = urllib.request.Request(MODELS_DEV_URL, headers={"User-Agent": "panel-labeler/0.1"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        raw = resp.read().decode("utf-8")
-    tmp = cache_path.with_suffix(cache_path.suffix + ".tmp")
-    tmp.write_text(raw, encoding="utf-8")
-    tmp.replace(cache_path)
-    return json.loads(raw)
-
-
-def _lookup_price(catalog: dict[str, Any], key: str) -> tuple[float, float, float | None] | None:
-    if "/" not in key:
-        return None
-    provider, model_id = key.split("/", 1)
-    mdata = ((catalog.get(provider) or {}).get("models") or {}).get(model_id)
-    if not isinstance(mdata, dict):
-        return None
-    cost = mdata.get("cost")
-    if not isinstance(cost, dict):
-        return None
-    if isinstance(cost.get("text"), dict):
-        in_blk = cost["text"].get("input") or {}
-        out_blk = cost["text"].get("output") or {}
-        ip = in_blk.get("price")
-        op = out_blk.get("price")
-        cp = (in_blk.get("cache") or {}).get("read")
-    else:
-        ip = cost.get("input")
-        op = cost.get("output")
-        cp = cost.get("cache_read")
-    if not isinstance(ip, (int, float)) or not isinstance(op, (int, float)):
-        return None
-    return float(ip), float(op), float(cp) if isinstance(cp, (int, float)) else None
 
 
 def cmd_check(args: argparse.Namespace) -> int:
@@ -114,40 +67,33 @@ def cmd_check(args: argparse.Namespace) -> int:
 def cmd_estimate(args: argparse.Namespace) -> int:
     cfg: LabelerConfig = load_config(args.config)
     items = _load_jsonl(Path(args.input), limit=args.limit)
-    sys_prompt = cfg.task.resolved_system_prompt(cfg.config_dir)
-    sys_tok = max(1, math.ceil(len(sys_prompt) / 4.0))
-    texts = [str(it.get("text") or it.get("masked_template") or it.get("raw_message") or "") for it in items]
-    avg_user_tok = sum(max(1, math.ceil(len(t) / 4.0)) for t in texts) / max(len(texts), 1)
-    catalog = _load_models_dev(Path(args.models_cache), refresh=args.refresh)
+    texts = [
+        str(
+            it.get("text")
+            or it.get("masked_template")
+            or it.get("raw_message")
+            or f"{it.get('title', '')}\n{it.get('summary', '')}".strip()
+        )
+        for it in items
+    ]
+    catalog = load_models_dev(Path(args.models_cache), refresh=args.refresh)
+    rows, grand, sys_tok, avg_user_tok = estimate_panel_cost(
+        cfg,
+        texts,
+        catalog,
+        disagree_pct=args.disagree_pct,
+        cache_hit_pct=args.cache_hit_pct,
+        out_tokens=args.out_tokens,
+    )
 
     print(f"Items: {len(items):,} | avg_user_tok={avg_user_tok:.1f} | sys_prompt_tok={sys_tok:,} | disagree={args.disagree_pct:.1f}%")
-    print(f"{'Role / Annotator':<24} {'Pricing ID':<32} {'Calls':>8} {'Total $':>10}")
-    print("-" * 78)
-    grand = 0.0
-    names = [*cfg.panel.annotators]
-    if cfg.panel.arbiter:
-        names.append(cfg.panel.arbiter)
-
-    for idx, name in enumerate(names):
-        is_arb = cfg.panel.arbiter == name and idx >= len(cfg.panel.annotators)
-        acfg = cfg.annotators[name]
-        calls = int(round(len(items) * (args.disagree_pct / 100.0))) if is_arb else len(items)
-        pid = acfg.pricing_id or acfg.model
-        price = _lookup_price(catalog, pid)
-        if price is None:
-            print(f"{name:<24} {pid:<32} {calls:>8,} {'(unpriced)':>10}")
-            continue
-        in_p, out_p, cr_p = price
-        hit = (args.cache_hit_pct / 100.0) if cr_p is not None else 0.0
-        cached_in = calls * sys_tok * hit
-        uncached_in = calls * (sys_tok * (1.0 - hit) + avg_user_tok + (250.0 if is_arb else 20.0))
-        out_tok = calls * (args.out_tokens + (40 if is_arb else 0))
-        cost = (uncached_in * in_p + cached_in * (cr_p or 0.0) + out_tok * out_p) / 1_000_000.0
-        grand += cost
-        tag = f"{name} (arb)" if is_arb else name
-        print(f"{tag:<24} {pid:<32} {calls:>8,} ${cost:>9.4f}")
-    print("-" * 78)
-    print(f"{'GRAND TOTAL':<24} {'':<32} {'':>8} ${grand:>9.4f}")
+    print(f"{'Role / Annotator':<26} {'Pricing ID':<30} {'Calls':>8} {'Total $':>11}")
+    print("-" * 80)
+    for r in rows:
+        cost_str = f"${r.total_usd:>10.4f}" if r.total_usd is not None else f"{'(unpriced)':>11}"
+        print(f"{r.role:<26} {r.pricing_id:<30} {r.calls:>8,} {cost_str}")
+    print("-" * 80)
+    print(f"{'GRAND TOTAL':<26} {'':<30} {'':>8} ${grand:>10.4f}")
     return 0
 
 

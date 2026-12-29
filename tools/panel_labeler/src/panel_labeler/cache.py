@@ -104,3 +104,46 @@ class JsonlCache:
 
     def __len__(self) -> int:
         return len(self._entries)
+
+
+def import_run_labeling_cache(
+    src_path: str | Path,
+    dst_cache: JsonlCache,
+    *,
+    prompt_tag_override: str | None = None,
+    name_map: dict[str, str] | None = None,
+) -> int:
+    """Import legacy run_labeling.py JSONL cache rows into a JsonlCache."""
+    imported = 0
+    src = Path(src_path)
+    if not src.exists():
+        return 0
+    with src.open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                parsed = row["parsed"]
+                item_h = str(row["template_hash"])
+                model_id = str(row["model_id"])
+            except (json.JSONDecodeError, KeyError, TypeError):
+                continue
+            ann_name = (name_map or {}).get(model_id, model_id)
+            tag = prompt_tag_override or str(row.get("prompt_tag") or row.get("prompt_version") or "imported")
+            if dst_cache.has(item_h, ann_name, tag):
+                continue
+            label = str(parsed.get("kind") or parsed.get("label") or "").strip()
+            if not label:
+                continue
+            res = AnnotatorResult(
+                label=label,
+                secondary=parsed.get("also") or parsed.get("secondary"),
+                confidence=parsed.get("confidence"),
+                probs=row.get("soft_probs") if isinstance(row.get("soft_probs"), dict) else None,
+                rationale=str(parsed.get("rationale") or parsed.get("resolution_rationale") or ""),
+                drop_item=bool(parsed.get("drop_sample", False)),
+            )
+            dst_cache.put(item_h, ann_name, tag, res, is_arbiter="resolution_rationale" in parsed)
+            imported += 1
+    return imported

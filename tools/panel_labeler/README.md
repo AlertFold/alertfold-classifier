@@ -1,38 +1,40 @@
 # panel-labeler
 
-Standalone, taxonomy-agnostic multi-model consensus labeling CLI.
+Standalone, taxonomy-agnostic multi-model consensus labeling, soft-probability blending, and arbitration CLI. Zero coupling to any specific domain rubric—ready to extract into an independent repository.
 
-## Install
-
-```bash
-cd tools/panel_labeler
-uv sync --extra dev
-```
-
-## Commands
+## Quick Start
 
 ```bash
-# Validate config, check env vars / CLI binaries, optional 1-item live probe
-uv run panel-labeler check --config configs/alertfold_kinds_v3.toml
-
-# Estimate per-model USD cost from live models.dev pricing (24h cached at /tmp/models_dev_api.json)
-uv run panel-labeler estimate --config configs/alertfold_kinds_v3.toml --input items.jsonl
-
-# Run consensus labeling with append-only JSONL cache & SIGINT/SIGTERM safety
-uv run panel-labeler run \
-  --config configs/alertfold_kinds_v3.toml \
+uv run --directory tools/panel_labeler panel-labeler check --config ../../configs/panel_alertfold_v3.toml
+uv run --directory tools/panel_labeler panel-labeler estimate --config ../../configs/panel_alertfold_v3.toml --input items.jsonl
+uv run --directory tools/panel_labeler panel-labeler run \
+  --config ../../configs/panel_alertfold_v3.toml \
   --input items.jsonl \
   --cache labels_cache.jsonl \
   --out-consensus consensus.jsonl \
   --out-splits splits.jsonl
-
-# Inspect cache agreement matrix, class distribution, and latency percentiles
-uv run panel-labeler stats --cache labels_cache.jsonl
+uv run --directory tools/panel_labeler panel-labeler stats --cache labels_cache.jsonl
 ```
 
-## Adapters
+## TOML Configuration Reference
 
-- `openai_compat` — OpenAI, OpenRouter (custom `headers`), DeepSeek (`extra_body`), local vLLM/llama.cpp/Ollama (`logprobs`, `response_format`).
-- `gemini_native` — Native `/v1beta/models/{model}:generateContent` with `x-goog-api-key` and `responseSchema`.
-- `decider` — Perplexity Decider v1.3 / `/v1/systemone` calibrated choice-probability vector.
-- `cli` — Generic subprocess adapter with built-in presets for `claude`, `opencode`, `codex`, and `gemini`, plus custom `cmd`, `stdin_mode`, `unset_env`, and stdout parsers (`json_field`, `jsonl_events`, `jsonl_last`, `fenced_json`, `regex_json`).
+- **`[task]`**: `name`, `choices`, optional `secondary_choices`, `system_prompt` / `system_prompt_file`, `prompt_tag`, `user_template`, optional `choice_descriptions` and custom `output_schema`.
+- **`[annotators.<name>]`**: `adapter`, `model`, `base_url`, `api_key_env`, `pricing_id` (optional `models.dev` key or `local/free`), `weight`, `parallel`, `rpm_limit`, `timeout_s`, `retries`, `logprobs`, `extra_body`, `headers`, plus CLI fields (`preset`, `cmd`, `stdin_mode`, `unset_env`, `parser`, `json_field`).
+- **`[panel]`**: `annotators`, `arbiter`, `min_consensus_ratio`, `arbitrate_splits`, `arbitrate_3_2`, `priority_choices`, `blend_mode` (`weighted` | `equal`).
+
+## Adapter Matrix
+
+| Adapter | Targets | Key Features |
+|---|---|---|
+| `openai_compat` | OpenAI, OpenRouter, DeepSeek, local vLLM / llama.cpp / Ollama | Custom `headers`, `extra_body`, `response_format`, anchored first-token `logprobs` |
+| `gemini_native` | Google Gemini `/v1beta/models/{model}:generateContent` | `x-goog-api-key`, `responseMimeType: "application/json"`, OpenAPI-subset `responseSchema` |
+| `decider` | Perplexity Decider v1.3 / System One (`/decisions`, `/v1/systemone`) | Full per-option calibrated probability vector |
+| `cli` | Headless CLIs (`claude`, `opencode`, `codex`, `gemini`, or custom `cmd`) | Stdin piping, `unset_env`, `timeout_s`, parsers (`json_field`, `jsonl_events`, `jsonl_last`, `fenced_json`, `regex_json`) |
+
+> **Note:** Automating third-party CLI tools via the `cli` adapter is subject to each provider's Terms of Service and usage limits. Prefer official HTTP APIs for high-volume production runs.
+
+## Development
+
+```bash
+uv run --directory tools/panel_labeler pytest -v
+```
