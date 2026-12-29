@@ -107,27 +107,32 @@ weight = 1.0
 parallel = 8
 
 [annotators.gemini-flash]
-adapter = "gemini_native"
-model = "gemini-3.1-flash-lite"
-api_key_env = "GEMINI_API_KEY"
+adapter = "openai_compat"
+model = "google/gemini-3.1-flash-lite"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "google/gemini-3.1-flash-lite"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+extra_body = { reasoning = { enabled = false } }
 weight = 1.0
 parallel = 8
 
 [annotators.gemini-helium]
-adapter = "gemini_native"
-model = "gemini-helium"
-api_key_env = "GEMINI_API_KEY"
+adapter = "openai_compat"
+model = "google/gemini-helium"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "google/gemini-helium"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 weight = 1.5
 parallel = 4
 
 [annotators.claude-haiku]
 adapter = "openai_compat"
-model = "anthropic/claude-haiku-5-5"
+model = "anthropic/claude-haiku-5.5"
 base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
-pricing_id = "anthropic/claude-haiku-5-5"
+pricing_id = "anthropic/claude-haiku-5.5"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 weight = 1.0
 parallel = 8
