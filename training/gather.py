@@ -274,6 +274,12 @@ def message(node: ast.expr) -> str:
         return str(node.value)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return message(node.left) + message(node.right)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant):
+        given = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
+        return written(str(node.left.value), [ast.unparse(part) for part in given])
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format" and isinstance(node.func.value, ast.Constant):
+        given = iter(ast.unparse(part) for part in node.args)
+        return re.sub(r"\{([\w.\[\]]*)[^{}]*\}", lambda name: placeholder(name[1] or next(given, "value")), node.func.value.value)
     if not isinstance(node, ast.JoinedStr):
         return "{{ value }}"
     text = ""
@@ -387,6 +393,126 @@ def trivy(folder):
             yield str(about.get("title") or ""), str(about.get("description") or "")
 
 
+# A text of Go in quotes, or between `.
+GO = r'"(?:\\.|[^"\\\n])*"|`[^`]*`'
+
+
+def arguments(text: str) -> list[str]:
+    """What is between the parentheses at the start of a text of Go, by its commas."""
+    parts, depth, last = [], 0, 1
+    for found in re.finditer(rf"{GO}|//[^\n]*|[()\[\]{{}},]", text):
+        sign = found[0]
+        if sign in "([{":
+            depth += 1
+        elif sign in ")]}":
+            depth -= 1
+        if (sign == "," and depth == 1) or depth == 0:
+            parts.append(text[last:found.start()].strip())
+            last = found.end()
+        if depth == 0:
+            break
+    return parts
+
+
+def go_text(node: str, names: dict[str, str]) -> str:
+    """The text that an expression of Go gives, with a placeholder for each value. Empty if it isn't in the code."""
+    node = node.strip()
+    if call := re.match(r"(fmt\.Sprintf|string)\(", node):
+        first, *others = arguments(node[call.end() - 1:])
+        return written(go_text(first, names), others) if others else go_text(first, names)
+    pieces = [piece for piece in re.split(rf"({GO})|\+", node) if piece and piece.strip()]
+    if any(piece[0] in '"`' for piece in pieces):
+        return "".join(piece[1:-1].replace('\\"', '"') if piece[0] in '"`' else placeholder(piece) for piece in pieces)
+    return names.get(node.split(".")[-1], "") if re.fullmatch(r"[\w.]+", node) else ""
+
+
+def placeholder(node: str) -> str:
+    """pod.Name is a pod, and err.Error() an error."""
+    words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta")]
+    return "{{ " + (words[-1] if words else "error") + " }}"
+
+
+def written(text: str, values: list[str]) -> str:
+    """A format like "Created pod %s" with the names of its values."""
+    left = iter(values)
+    return re.sub(r"%[-+#0-9.]*([a-zA-Z])", lambda sign: "{{ count }}" if [value := next(left, "value")] and sign[1] == "d" else placeholder(value), text)
+
+
+def events(folder):
+    """What a program reports to Kubernetes, from the calls in its code: a reason and a message."""
+    found = [file.read_text() for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts]
+    # The names of the reasons are the same in the whole program, and start with a capital.
+    shared = {name: text for code in found for name, text in re.findall(r'^\s*([A-Z]\w*)(?:\s+[\w.]+)?\s*=\s*"([^"\n]+)"', code, re.M)}
+    for code in found:
+        for call in re.finditer(r"\.(?:Annotated)?(?:Event|Warn|Normal)f?\(", code):
+            given = arguments(code[call.end() - 1:])
+            kind = next((n for n, part in enumerate(given) if re.search(r'EventType(Normal|Warning)|EventOptions\{|^"(Normal|Warning)"$', part)), None)
+            if kind is None:
+                continue
+            # A message can be a variable: its last value before the call, in the same function.
+            names = dict(shared)
+            before = code[max(code.rfind("\nfunc ", 0, call.start()), 0):call.start()]
+            for name, value in re.findall(rf"^\s*([a-z]\w*)\s*:?=\s*((?:fmt\.Sprintf\(|(?={GO})).*)", before, re.M):
+                names[name] = go_text(value if value.count("(") == value.count(")") else value + ")", shared)
+            option = re.search(r"EventReason:\s*([^,}]+)", given[kind])
+            texts = [go_text(part, names) for part in given[kind + 1:]]
+            message = next((n for n, text in enumerate(texts) if " " in text or "%" in text), None)
+            if message is None:
+                continue
+            reason = go_text(option[1], names) if option else next((text for text in texts[:message] if text), "")
+            text = re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", written(texts[message], given[kind + 2 + message:]))
+            if says(text):
+                yield (reason, text) if re.search(r"[A-Za-z]{3}", reason) and "{" not in reason else (text, "")
+
+
+def firewall(folder):
+    """The message of each rule of the OWASP CRS. The ones that only count the points of other rules have placeholders."""
+    for file in files(folder, ".conf"):
+        for text in re.findall(r"msg:'([^']+)'", file.read_text()):
+            if "%{" not in text:
+                yield text, ""
+
+
+def librenms(folder):
+    for rule in json.loads((folder / "resources/definitions/alert_rules.json").read_text()):
+        yield rule["name"], rule.get("notes") or ""
+
+
+def sonarr(folder):
+    for name, text in json.loads((folder / "src/NzbDrone.Core/Localization/Core/en.json").read_text()).items():
+        if "HealthCheck" in name and says(text):
+            yield named(text), ""
+
+
+# Values that only make sense together.
+TOGETHER = {"ipversion": "4", "free": "12 GB", "free_percent": "8", "total": "150 GB", "available": "0.3 GB", "available_percent": "8", "recommended": "512 MB", "this_ver": "v74", "latest_ver": "v75"}
+
+
+def named(text: str) -> str:
+    """The placeholders of a text like "{app} upgraded", for fill.py."""
+    return re.sub(r"\{(\w+)\}", lambda name: TOGETHER.get(name[1]) or "{{ " + name[1] + " }}", text)
+
+
+def yunohost(folder):
+    texts = json.loads((folder / "locales/en.json").read_text())
+    for name, text in texts.items():
+        # The results of its work, and what its daily check finds. The others are for its own pages.
+        if re.search(r"^diagnosis_(?!.*(_details|_description|_ignored\w*|_cache\w*)$)|(success|succeeded|failed|failure|upgraded|updated|created|removed|deleted|renewed|completed?|done|started|stopped|enabled|disabled|required)$", name) and says(text):
+            yield named(text), named(texts.get(f"{name}_details", ""))
+
+
+def mail_server(folder):
+    for node in ast.walk(ast.parse((folder / "management/status_checks.py").read_text())):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("print_ok", "print_warning", "print_error") and says(text := message(node.args[0])):
+            yield re.sub(r"\{\{ (\w+) \}\}", lambda name: TOGETHER.get(name[1], name[0]), text), ""
+
+
+def discourse(folder):
+    for text in yaml.load((folder / "config/locales/server.en.yml").read_text(), LOADER)["en"]["dashboard"]["problem"].values():
+        text = text["other"] if isinstance(text, dict) else text
+        yield named(re.sub(r"\{\{setting:(\w+)\}\}", r"\1", text).replace("%{", "{")), ""
+
+
 def table(name, title, summary):
     def read(folder):
         with (folder / name).open() as opened:
@@ -415,6 +541,11 @@ def reports(folder):
                 yield title or first, row.get("service") or row.get("service_name") or "Azure"
 
 
+def both(folder):
+    yield from prometheus(folder)
+    yield from events(folder)
+
+
 OTHERS = {
     "netdata/netdata": netdata, "zabbix/community-templates": zabbix, "DataDog/integrations-core": datadog,
     "Azure/azure-monitor-baseline-alerts": fields("name", "description", "alerts.yaml"),
@@ -424,7 +555,8 @@ OTHERS = {
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
-    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy,
+    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "Sonarr/Sonarr": sonarr,
+    "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
 
@@ -453,10 +585,19 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
 def clean(text: str, key: str | None, template: bool = True) -> str:
     text = text.replace("\\n", " ")
     text = re.sub(r"<[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
-    text = re.sub(r"https?://\S+", "", fill(text, key) if template else " ".join(text.split())).replace("`", "").replace("**", "").strip(" -:|'")
-    if about := ABOUT.match(text):
-        text = text[about.end():]
+    text = re.sub(r"https?://\S+", "", fill(text, key) if template else " ".join(text.split())).replace("`", "").replace("**", "").strip(" -:|")
+    if about := ABOUT.match(text.lstrip("'")):
+        text = text.lstrip("'")[about.end():]
         text = text[:1].upper() + text[1:]
+    # A quote at the start or the end stays only with its other half, inside of the text.
+    quotes = len(re.findall(r"(?<!\w)'|'(?!\w)", text))
+    if quotes == 2 and text[0] == text[-1] == "'":
+        text = text[1:-1]
+    elif quotes % 2 and text[-1] == "'" and (text[0] != "'" or text[-2] in ".:!?"):
+        text = text[:-1]
+    elif quotes % 2 and text[0] == "'":
+        text = text[1:]
+    text = text.strip(" -:|")
     if len(text) <= LENGTH:
         return text
     cut = text[:LENGTH]
@@ -476,7 +617,7 @@ def main():
     (ROOT / "data/texts.version").unlink(missing_ok=True)
     reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
     for source in SOURCES["repository"] + SOURCES["dataset"]:
-        if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or (prometheus if source["group"] == "Prometheus rules" else None)):
+        if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
         # Detections and incidents have no placeholders: what looks like one is part of the text.
         template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities"), []

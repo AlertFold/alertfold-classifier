@@ -100,7 +100,7 @@ use = "alerts"
 what = "PostgreSQL in Kubernetes"
 license = "Apache-2.0"
 commit = "2a11e517e49d608d1ce8c07e34deef5990086b9e"
-files = ["/docs/src/samples/monitoring/"]
+files = ["/docs/src/samples/monitoring/", "/internal/**/*.go", "/pkg/**/*.go"]
 
 [[repository]]
 name = "strimzi/strimzi-kafka-operator"
@@ -618,6 +618,221 @@ what = "Dates of the end of support of 490 products"
 license = "MIT"
 commit = "04b0732fbc1f428c0aa32d78d678acec1f13e551"
 files = ["/products/*.md"]
+
+[[repository]]
+name = "kubernetes/kubernetes"
+group = "Kubernetes events"
+use = "alerts"
+what = "What Kubernetes reports about its nodes, pods, volumes and jobs"
+license = "Apache-2.0"
+commit = "61b3841fb8dc311affbbc448a5a98760ee44a363"
+files = ["/pkg/kubelet/**/*.go", "/pkg/controller/**/*.go", "/pkg/scheduler/**/*.go", "/pkg/proxy/**/*.go"]
+
+[[repository]]
+name = "longhorn/longhorn-manager"
+group = "Kubernetes events"
+use = "alerts"
+what = "Replicated volumes, snapshots and backups"
+license = "Apache-2.0"
+commit = "f71d69dd41a3d7635162ca422b0f895b7d02c59b"
+files = ["/controller/*.go", "/constant/*.go"]
+
+[[repository]]
+name = "cert-manager/cert-manager"
+group = "Kubernetes events"
+use = "alerts"
+what = "Certificates that are issued and renewed"
+license = "Apache-2.0"
+commit = "d8585dac781523e0638d7c583c7e7a4793d8ec3a"
+files = ["/pkg/**/*.go", "/internal/**/*.go"]
+
+[[repository]]
+name = "zalando/postgres-operator"
+group = "Kubernetes events"
+use = "alerts"
+what = "PostgreSQL clusters of another operator"
+license = "MIT"
+commit = "0124cf077d39380536a0ca31b552ec3005c90f8c"
+files = ["/pkg/**/*.go"]
+
+[[repository]]
+name = "argoproj/argo-rollouts"
+group = "Kubernetes events"
+use = "alerts"
+what = "Deployments in steps"
+license = "Apache-2.0"
+commit = "0c1c2cd923e07bb3b64cd8f3c0d61d8a66198d32"
+files = ["/**/*.go"]
+
+[[repository]]
+name = "argoproj/argo-workflows"
+group = "Kubernetes events"
+use = "alerts"
+what = "Jobs with several steps"
+license = "Apache-2.0"
+commit = "5f1984c0e85f7290b1275a0eef5eccd4e18cd4b4"
+files = ["/workflow/**/*.go"]
+
+[[repository]]
+name = "kedacore/keda"
+group = "Kubernetes events"
+use = "alerts"
+what = "Applications that grow with their work"
+license = "Apache-2.0"
+commit = "37545b82d82f44e02db88dc32659b5521d652298"
+files = ["/pkg/**/*.go", "/controllers/**/*.go"]
+
+[[repository]]
+name = "coreruleset/coreruleset"
+group = "Security detections"
+use = "alerts"
+what = "Attacks on websites that a firewall sees"
+license = "Apache-2.0"
+commit = "b8531dd5b73cff9adf30bc3f05cc393c25cbd3f2"
+files = ["/rules/*.conf"]
+
+[[repository]]
+name = "librenms/librenms"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Recommended alerts of LibreNMS for network devices, servers and applications"
+license = "GPL-3.0"
+license-file = "LICENSE.txt"
+commit = "f9a3c3eeddcdcaee922bd83964a8ea1ae0aaf75a"
+files = ["/resources/definitions/alert_rules.json"]
+
+[[repository]]
+name = "gitlabhq/gitlabhq"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Pipelines, tokens and domains: the mails of GitLab, without its paid part"
+license = "MIT"
+commit = "d7b9a6176ab4e279465ba3ee09922cde2b74de47"
+files = ["/app/views/notify/*.text.erb", "/app/mailers/emails/*.rb"]
+
+[[repository]]
+name = "WordPress/WordPress"
+group = "Updates"
+use = "alerts"
+what = "Updates of WordPress, its plugins and themes: its mails"
+license = "GPL-2.0-or-later"
+license-file = "license.txt"
+commit = "2c2ad8bf7e54457732aa89a3d62f3bc299710898"
+files = ["/wp-admin/includes/class-wp-automatic-updater.php"]
+
+[[repository]]
+name = "louislam/uptime-kuma"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Websites that are down or back, and their certificates and domains"
+license = "MIT"
+commit = "45eaf9d33836029ea6376b68468a2e744824db23"
+files = ["/server/model/monitor.js", "/server/model/domain_expiry.js"]
+
+[[repository]]
+name = "opnsense/core"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What the firewall OPNsense says about its own state"
+license = "BSD-2-Clause"
+commit = "e4d087bf172edaf93158757e89a23957b87a9b41"
+files = ["/src/opnsense/mvc/app/library/OPNsense/System/Status/"]
+
+[[repository]]
+name = "pfsense/pfsense"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Notices of the firewall pfSense"
+license = "Apache-2.0"
+commit = "9363ac5b8651a1c7a333180425ce7719070f95f9"
+files = ["/src/etc/inc/certs.inc", "/src/etc/inc/upgrade_config.inc", "/src/etc/inc/filter.inc", "/src/etc/rc.carpmaster", "/src/etc/rc.carpbackup", "/src/etc/rc.bootup"]
+
+[[repository]]
+name = "dani-garcia/vaultwarden"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Logins and access to a password manager: its mails"
+license = "AGPL-3.0"
+commit = "967a1c785fe1afd841329199d1ac460645185caf"
+files = ["/src/static/templates/email/*.hbs"]
+
+[[repository]]
+name = "md-raid-utilities/mdadm"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Disks of a RAID that fail, and copies that are missing"
+license = "GPL-2.0-or-later"
+license-file = "mdmonitor.c"
+commit = "cd51e8a4f9f59535115cbf4c5b88036d47a70494"
+files = ["/mdmonitor.c"]
+
+[[repository]]
+name = "Sonarr/Sonarr"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Health checks of a program that people run at home"
+license = "GPL-3.0"
+license-file = "LICENSE.md"
+commit = "f8e9c8e6c363f4d8a225332f772afcff858f1109"
+files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
+
+[[repository]]
+name = "YunoHost/yunohost"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What a server for people who host at home says about its programs, backups and domains"
+license = "AGPL-3.0"
+commit = "c1525fd466eb8cc028fd75062fadbac9e63eed97"
+files = ["/locales/en.json"]
+
+[[repository]]
+name = "mail-in-a-box/mailinabox"
+group = "Alerts of other tools"
+use = "alerts"
+what = "The daily checks of a mail server"
+license = "CC0-1.0"
+commit = "85f1d9d11fd9b79bfa576e3541b3f55557103254"
+files = ["/management/status_checks.py"]
+
+[[repository]]
+name = "discourse/discourse"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Problems that a forum shows to its administrator"
+license = "GPL-2.0-or-later"
+license-file = "COPYRIGHT.md"
+commit = "a953071b55bf6d70e0252e922725ccb3d4abc251"
+files = ["/config/locales/server.en.yml"]
+
+[[repository]]
+name = "GNOME/gnome-software"
+group = "Updates"
+use = "alerts"
+what = "Updates of a Linux desktop: its notices"
+license = "GPL-2.0-or-later"
+license-file = "src/gs-update-monitor.c"
+commit = "481bab7891b3aa4d3bcd9dc5a95f92faf6e6d035"
+files = ["/src/gs-update-monitor.c", "/src/gs-updates-page.c"]
+
+[[repository]]
+name = "acmesh-official/acme.sh"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Certificates that are renewed or not: its notices"
+license = "GPL-3.0"
+license-file = "LICENSE.md"
+commit = "f5e0d74f8472e1088ee9c9b116da1e1ef609fe75"
+files = ["/acme.sh"]
+
+[[repository]]
+name = "canonical/snapd"
+group = "Updates"
+use = "alerts"
+what = "Updates of snaps: its notices"
+license = "GPL-3.0"
+license-file = "COPYING"
+commit = "d0b0555ad2209da2ca42d570da1bee6fc1320eb1"
+files = ["/usersession/agent/*.go"]
 
 [[dataset]]
 name = "status-pages"

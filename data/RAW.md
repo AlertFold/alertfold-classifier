@@ -29,38 +29,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 45,900 alerts, without what repeats. With them and the 151 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 47,414 alerts, without what repeats. With them and the 235 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,390 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,461 texts fit no words. We want at least 500 of each kind, from several sources.
 
-[formats.toml](formats.toml) has 151 messages. Tools really send them, and their text is copied from the code of each one, except
+[formats.toml](formats.toml) has 235 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
-2,044 variations apart, because they say almost the same. 214 of them fit no words. They must never be used to test a model.
+2,676 variations apart, because they say almost the same. 208 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `success` | none | 81 | 317 | 24 | **Look for more** |
-| `installed` | update | 90 | 78 | 15 | **Look for more** |
-| `available` | update | 110 | 173 | 21 | **Look for more** |
-| `action-needed` | task | 139 | 47 | 21 | **Look for more** |
-| `end-of-support` | update | 172 | 424 | 12 | Enough with variations |
-| `other` | none | 177 | 7 | 8 | **Look for more** |
-| `redundancy` | degradation | 279 | 0 | 19 | **Look for more** |
-| `deadline` | task | 292 | 26 | 18 | **Look for more** |
-| `no-data` | outage | 338 | 15 | 24 | **Look for more** |
-| `job-failed` | task | 445 | 384 | 40 | Enough with variations |
-| `deploy-failed` | task | 465 | 123 | 31 | Enough with variations |
-| `attack` | security | 480 | 0 | 11 | **Look for more** |
-| `sensitive-change` | security | 1,417 | 0 | 9 | Enough |
-| `unreachable` | outage | 1,574 | 43 | 25 | Enough |
-| `capacity` | degradation | 1,593 | 42 | 30 | Enough |
-| `hardware` | degradation | 1,659 | 0 | 19 | Enough |
-| `software-flaw` | vulnerability | 2,106 | 0 | 4 | Enough |
-| `down` | outage | 3,132 | 32 | 30 | Enough |
-| `misconfiguration` | vulnerability | 3,665 | 0 | 22 | Enough |
-| `intrusion` | security | 4,413 | 0 | 13 | Enough |
-| `slow` | degradation | 5,154 | 0 | 31 | Enough |
-| `errors` | degradation | 9,880 | 119 | 40 | Enough |
+| `installed` | update | 103 | 162 | 20 | **Look for more** |
+| `available` | update | 124 | 213 | 29 | **Look for more** |
+| `end-of-support` | update | 182 | 427 | 18 | Enough with variations |
+| `action-needed` | task | 187 | 51 | 33 | **Look for more** |
+| `deadline` | task | 316 | 93 | 27 | **Look for more** |
+| `redundancy` | degradation | 341 | 89 | 31 | **Look for more** |
+| `no-data` | outage | 408 | 15 | 25 | **Look for more** |
+| `success` | none | 412 | 451 | 43 | Enough with variations |
+| `other` | none | 456 | 28 | 18 | **Look for more** |
+| `job-failed` | task | 459 | 420 | 44 | Enough with variations |
+| `deploy-failed` | task | 521 | 221 | 42 | Enough |
+| `attack` | security | 707 | 0 | 13 | Enough |
+| `unreachable` | outage | 1,345 | 5 | 26 | Enough |
+| `sensitive-change` | security | 1,424 | 33 | 11 | Enough |
+| `hardware` | degradation | 1,724 | 0 | 21 | Enough |
+| `capacity` | degradation | 1,814 | 42 | 41 | Enough |
+| `software-flaw` | vulnerability | 2,106 | 0 | 5 | Enough |
+| `down` | outage | 3,167 | 53 | 39 | Enough |
+| `misconfiguration` | vulnerability | 3,669 | 0 | 25 | Enough |
+| `intrusion` | security | 4,456 | 0 | 15 | Enough |
+| `slow` | degradation | 5,170 | 0 | 37 | Enough |
+| `errors` | degradation | 10,097 | 165 | 57 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -79,7 +79,7 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [grafana/mimir](https://github.com/grafana/mimir) | Mimir | AGPL-3.0 | [`51a27f6d15`](https://github.com/grafana/mimir/tree/51a27f6d15a213283f9e21d663500c69d6a82f27) | 1 | 109 KB |
 | [grafana/tempo](https://github.com/grafana/tempo) | Tempo | AGPL-3.0 | [`97820b5198`](https://github.com/grafana/tempo/tree/97820b5198e0a016ca9e56b89ea8e8f3bde9a1a9) | 1 | 20 KB |
 | [rook/rook](https://github.com/rook/rook) | Ceph | Apache-2.0 | [`70af48482a`](https://github.com/rook/rook/tree/70af48482a352d9891f64fa1dc79c49120da7f61) | 2 | 64 KB |
-| [cloudnative-pg/cloudnative-pg](https://github.com/cloudnative-pg/cloudnative-pg) | PostgreSQL in Kubernetes | Apache-2.0 | [`2a11e517e4`](https://github.com/cloudnative-pg/cloudnative-pg/tree/2a11e517e49d608d1ce8c07e34deef5990086b9e) | 4 | 7 KB |
+| [cloudnative-pg/cloudnative-pg](https://github.com/cloudnative-pg/cloudnative-pg) | PostgreSQL in Kubernetes | Apache-2.0 | [`2a11e517e4`](https://github.com/cloudnative-pg/cloudnative-pg/tree/2a11e517e49d608d1ce8c07e34deef5990086b9e) | 852 | 6 MB |
 | [strimzi/strimzi-kafka-operator](https://github.com/strimzi/strimzi-kafka-operator) | Kafka | Apache-2.0 | [`c1a8b31bee`](https://github.com/strimzi/strimzi-kafka-operator/tree/c1a8b31beeb25be98d0ba81d98442132917e327e) | 48 | 954 KB |
 | [VictoriaMetrics/VictoriaMetrics](https://github.com/VictoriaMetrics/VictoriaMetrics) | VictoriaMetrics | Apache-2.0 | [`dc941f10a3`](https://github.com/VictoriaMetrics/VictoriaMetrics/tree/dc941f10a3c03c11f20aad378fb9d73b340ee0a9) | 9 | 90 KB |
 | [pingcap/tidb](https://github.com/pingcap/tidb) | TiDB | Apache-2.0 | [`0a1dcb4f6b`](https://github.com/pingcap/tidb/tree/0a1dcb4f6b886d7b3327a119eff2cfbbc33d465d) | 2 | 8 KB |
@@ -100,6 +100,17 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [Azure/azure-monitor-baseline-alerts](https://github.com/Azure/azure-monitor-baseline-alerts) | Services of Azure | MIT | [`3c1180e84e`](https://github.com/Azure/azure-monitor-baseline-alerts/tree/3c1180e84e0456ae5174a1147e4422c5502964e6) | 78 | 531 KB |
 | [DataDog/integrations-core](https://github.com/DataDog/integrations-core) | Recommended monitors of Datadog | BSD-3-Clause | [`d509c7a653`](https://github.com/DataDog/integrations-core/tree/d509c7a65391fc73efbb7f35e72384865bebff3f) | 395 | 634 KB |
 | [newrelic/newrelic-quickstarts](https://github.com/newrelic/newrelic-quickstarts) | Recommended alerts of New Relic | Apache-2.0 | [`eaa51b7532`](https://github.com/newrelic/newrelic-quickstarts/tree/eaa51b753299bd901f3742e8f2b699bf7822bdd5) | 1,024 | 1 MB |
+| [librenms/librenms](https://github.com/librenms/librenms) | Recommended alerts of LibreNMS for network devices, servers and applications | GPL-3.0 | [`f9a3c3eedd`](https://github.com/librenms/librenms/tree/f9a3c3eeddcdcaee922bd83964a8ea1ae0aaf75a) | 1 | 129 KB |
+| [louislam/uptime-kuma](https://github.com/louislam/uptime-kuma) | Websites that are down or back, and their certificates and domains | MIT | [`45eaf9d338`](https://github.com/louislam/uptime-kuma/tree/45eaf9d33836029ea6376b68468a2e744824db23) | 2 | 104 KB |
+| [opnsense/core](https://github.com/opnsense/core) | What the firewall OPNsense says about its own state | BSD-2-Clause | [`e4d087bf17`](https://github.com/opnsense/core/tree/e4d087bf172edaf93158757e89a23957b87a9b41) | 18 | 45 KB |
+| [pfsense/pfsense](https://github.com/pfsense/pfsense) | Notices of the firewall pfSense | Apache-2.0 | [`9363ac5b86`](https://github.com/pfsense/pfsense/tree/9363ac5b8651a1c7a333180425ce7719070f95f9) | 6 | 579 KB |
+| [dani-garcia/vaultwarden](https://github.com/dani-garcia/vaultwarden) | Logins and access to a password manager: its mails | AGPL-3.0 | [`967a1c785f`](https://github.com/dani-garcia/vaultwarden/tree/967a1c785fe1afd841329199d1ac460645185caf) | 67 | 95 KB |
+| [md-raid-utilities/mdadm](https://github.com/md-raid-utilities/mdadm) | Disks of a RAID that fail, and copies that are missing | GPL-2.0-or-later | [`cd51e8a4f9`](https://github.com/md-raid-utilities/mdadm/tree/cd51e8a4f9f59535115cbf4c5b88036d47a70494) | 1 | 36 KB |
+| [Sonarr/Sonarr](https://github.com/Sonarr/Sonarr) | Health checks of a program that people run at home | GPL-3.0 | [`f8e9c8e6c3`](https://github.com/Sonarr/Sonarr/tree/f8e9c8e6c363f4d8a225332f772afcff858f1109) | 1 | 182 KB |
+| [YunoHost/yunohost](https://github.com/YunoHost/yunohost) | What a server for people who host at home says about its programs, backups and domains | AGPL-3.0 | [`c1525fd466`](https://github.com/YunoHost/yunohost/tree/c1525fd466eb8cc028fd75062fadbac9e63eed97) | 1 | 113 KB |
+| [mail-in-a-box/mailinabox](https://github.com/mail-in-a-box/mailinabox) | The daily checks of a mail server | CC0-1.0 | [`85f1d9d11f`](https://github.com/mail-in-a-box/mailinabox/tree/85f1d9d11fd9b79bfa576e3541b3f55557103254) | 1 | 55 KB |
+| [discourse/discourse](https://github.com/discourse/discourse) | Problems that a forum shows to its administrator | GPL-2.0-or-later | [`a953071b55`](https://github.com/discourse/discourse/tree/a953071b55bf6d70e0252e922725ccb3d4abc251) | 1 | 461 KB |
+| [acmesh-official/acme.sh](https://github.com/acmesh-official/acme.sh) | Certificates that are renewed or not: its notices | GPL-3.0 | [`f5e0d74f84`](https://github.com/acmesh-official/acme.sh/tree/f5e0d74f8472e1088ee9c9b116da1e1ef609fe75) | 1 | 337 KB |
 
 ## Security detections
 
@@ -110,6 +121,7 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [panther-labs/panther-analysis](https://github.com/panther-labs/panther-analysis) | Panther | Apache-2.0 | [`18dd7fcd82`](https://github.com/panther-labs/panther-analysis/tree/18dd7fcd821a5f3547f4ac9358e29e9142437f11) | 877 | 4 MB |
 | [crowdsecurity/hub](https://github.com/crowdsecurity/hub) | CrowdSec: attacks on web servers and SSH | MIT | [`a84cc3d901`](https://github.com/crowdsecurity/hub/tree/a84cc3d9012d412f48597a670f3735f1e151984e) | 804 | 1 MB |
 | [chainguard-dev/osquery-defense-kit](https://github.com/chainguard-dev/osquery-defense-kit) | osquery | Apache-2.0 | [`7993e824af`](https://github.com/chainguard-dev/osquery-defense-kit/tree/7993e824afd068b0f936b6ab820de532782dab2f) | 163 | 739 KB |
+| [coreruleset/coreruleset](https://github.com/coreruleset/coreruleset) | Attacks on websites that a firewall sees | Apache-2.0 | [`b8531dd5b7`](https://github.com/coreruleset/coreruleset/tree/b8531dd5b73cff9adf30bc3f05cc393c25cbd3f2) | 27 | 758 KB |
 
 ## Documentation
 
@@ -142,6 +154,7 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [nicotsx/zerobyte](https://github.com/nicotsx/zerobyte) | Backups with Zerobyte: what it sends | AGPL-3.0 | [`28f268dcab`](https://github.com/nicotsx/zerobyte/tree/28f268dcab80a43afc1f075b16e043c8f2f62f80) | 1 | 17 KB |
 | [coollabsio/coolify](https://github.com/coollabsio/coolify) | Deployments, backups and servers: what Coolify sends | Apache-2.0 | [`93b31072a0`](https://github.com/coollabsio/coolify/tree/93b31072a023f48bc26a1fc873e4be7d19028672) | 55 | 222 KB |
 | [jenkinsci/jenkins](https://github.com/jenkinsci/jenkins) | What Jenkins shows to its administrators | MIT | [`74f27134e6`](https://github.com/jenkinsci/jenkins/tree/74f27134e6c6ae99013cca60309fe8f9880c1abd) | 33 | 26 KB |
+| [gitlabhq/gitlabhq](https://github.com/gitlabhq/gitlabhq) | Pipelines, tokens and domains: the mails of GitLab, without its paid part | MIT | [`d7b9a6176a`](https://github.com/gitlabhq/gitlabhq/tree/d7b9a6176ab4e279465ba3ee09922cde2b74de47) | 124 | 121 KB |
 
 ## Updates
 
@@ -156,6 +169,9 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [nextcloud/server](https://github.com/nextcloud/server) | Updates of Nextcloud and its apps: what it sends | AGPL-3.0 | [`9bc20d5a1b`](https://github.com/nextcloud/server/tree/9bc20d5a1b7e1e1aa502208cbc8bf44291f3d39a) | 2 | 8 KB |
 | [getwud/wud](https://github.com/getwud/wud) | New container images: what What's up Docker sends | MIT | [`49de2a56c6`](https://github.com/getwud/wud/tree/49de2a56c629a960b31129304bc788b800955963) | 1 | 52 KB |
 | [endoflife-date/endoflife.date](https://github.com/endoflife-date/endoflife.date) | Dates of the end of support of 490 products | MIT | [`04b0732fbc`](https://github.com/endoflife-date/endoflife.date/tree/04b0732fbc1f428c0aa32d78d678acec1f13e551) | 490 | 3 MB |
+| [WordPress/WordPress](https://github.com/WordPress/WordPress) | Updates of WordPress, its plugins and themes: its mails | GPL-2.0-or-later | [`2c2ad8bf7e`](https://github.com/WordPress/WordPress/tree/2c2ad8bf7e54457732aa89a3d62f3bc299710898) | 1 | 69 KB |
+| [GNOME/gnome-software](https://github.com/GNOME/gnome-software) | Updates of a Linux desktop: its notices | GPL-2.0-or-later | [`481bab7891`](https://github.com/GNOME/gnome-software/tree/481bab7891b3aa4d3bcd9dc5a95f92faf6e6d035) | 2 | 108 KB |
+| [canonical/snapd](https://github.com/canonical/snapd) | Updates of snaps: its notices | GPL-3.0 | [`d0b0555ad2`](https://github.com/canonical/snapd/tree/d0b0555ad2209da2ca42d570da1bee6fc1320eb1) | 6 | 94 KB |
 
 ## Messages about attacks
 
@@ -171,6 +187,18 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [prowler-cloud/prowler](https://github.com/prowler-cloud/prowler) | Unsafe settings in clouds, Kubernetes, GitHub and Microsoft 365: what Prowler says when a check fails, in the code | Apache-2.0 | [`f15e0fbc29`](https://github.com/prowler-cloud/prowler/tree/f15e0fbc29140fedd21736588cf2cc5bec4a4194) | 5,936 | 11 MB |
 | [Checkmarx/kics](https://github.com/Checkmarx/kics) | Unsafe settings in Terraform, Kubernetes, Docker and others | Apache-2.0 | [`535abc54eb`](https://github.com/Checkmarx/kics/tree/535abc54eb2aa5e09b2800e0a008b10e2bf2296b) | 1,813 | 1 MB |
 | [aquasecurity/trivy-checks](https://github.com/aquasecurity/trivy-checks) | Unsafe settings that Trivy finds | MIT | [`fd2e4aa176`](https://github.com/aquasecurity/trivy-checks/tree/fd2e4aa176435993db3234b315a0fd87232efaff) | 1,103 | 2 MB |
+
+## Kubernetes events
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) | What Kubernetes reports about its nodes, pods, volumes and jobs | Apache-2.0 | [`61b3841fb8`](https://github.com/kubernetes/kubernetes/tree/61b3841fb8dc311affbbc448a5a98760ee44a363) | 1,756 | 29 MB |
+| [longhorn/longhorn-manager](https://github.com/longhorn/longhorn-manager) | Replicated volumes, snapshots and backups | Apache-2.0 | [`f71d69dd41`](https://github.com/longhorn/longhorn-manager/tree/f71d69dd41a3d7635162ca422b0f895b7d02c59b) | 86 | 3 MB |
+| [cert-manager/cert-manager](https://github.com/cert-manager/cert-manager) | Certificates that are issued and renewed | Apache-2.0 | [`d8585dac78`](https://github.com/cert-manager/cert-manager/tree/d8585dac781523e0638d7c583c7e7a4793d8ec3a) | 742 | 8 MB |
+| [zalando/postgres-operator](https://github.com/zalando/postgres-operator) | PostgreSQL clusters of another operator | MIT | [`0124cf077d`](https://github.com/zalando/postgres-operator/tree/0124cf077d39380536a0ca31b552ec3005c90f8c) | 129 | 2 MB |
+| [argoproj/argo-rollouts](https://github.com/argoproj/argo-rollouts) | Deployments in steps | Apache-2.0 | [`0c1c2cd923`](https://github.com/argoproj/argo-rollouts/tree/0c1c2cd923e07bb3b64cd8f3c0d61d8a66198d32) | 437 | 7 MB |
+| [argoproj/argo-workflows](https://github.com/argoproj/argo-workflows) | Jobs with several steps | Apache-2.0 | [`5f1984c0e8`](https://github.com/argoproj/argo-workflows/tree/5f1984c0e85f7290b1275a0eef5eccd4e18cd4b4) | 521 | 6 MB |
+| [kedacore/keda](https://github.com/kedacore/keda) | Applications that grow with their work | Apache-2.0 | [`37545b82d8`](https://github.com/kedacore/keda/tree/37545b82d82f44e02db88dc32659b5521d652298) | 373 | 4 MB |
 
 ## Incidents
 

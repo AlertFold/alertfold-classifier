@@ -2,11 +2,13 @@
 
 import ast
 import re
+import tempfile
 import unittest
+from pathlib import Path
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import WANTED, clean, english, failures, message, parameters, rule_texts, same, says, value
+from gather import WANTED, clean, english, events, failures, message, parameters, rule_texts, same, says, value
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -220,8 +222,34 @@ class Formats(unittest.TestCase):
         for code, wanted in {"f'User {user.name} has not signed in for {days_since} days.'": "User {{ user.name }} has not signed in for {{ count }} days.",
                              "f'{len(keys)} keys in ' + 'use'": "{{ count }} keys in use", "f'Open: {\", \".join(ports)}'": "Open: {{ ports }}"}.items():
             self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
-        self.assertEqual(message(ast.parse("'%s failed' % host", mode="eval").body), "{{ value }}")
+        self.assertEqual(message(ast.parse("'%s failed after %d days' % (host, days)", mode="eval").body), "{{ host }} failed after {{ count }} days")
         self.assertRegex(fill("Open: {{ ports }}"), r"^Open: \d+$")
+
+    def test_events_of_kubernetes(self):
+        code = '''package x
+const (
+	FailedMount = "FailedMountVolume"
+)
+func other() { message := "Not this one here" }
+func mount(pod *Pod) {
+	r.Eventf(pod, v1.EventTypeWarning, events.FailedMount, "Unable to mount %q of %s, retry %d: %v", volume, pod.Name, tries, err)
+	message := fmt.Sprintf("Backup of %s completed", cluster.Name)
+	r.Event(cluster, "Normal", "Completed", message)
+	r.Event(cluster, corev1.EventTypeWarning, "Unknown", err.Error())
+	log.Warnf("Not an event %s", pod)
+}
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a.go").write_text(code)
+            (Path(folder) / "a_test.go").write_text(code)
+            self.assertEqual(list(events(Path(folder))), [
+                ("FailedMountVolume", "Unable to mount {{ volume }} of {{ pod }}, retry {{ count }}: {{ err }}"),
+                ("Completed", "Backup of {{ cluster }} completed")])
+
+    def test_quotes_at_the_end(self):
+        for text, wanted in (("Unable to stop the service 'wiki'", "Unable to stop the service 'wiki'"), ("'apt-get' missing", "'apt-get' missing"),
+                             ("'All of it'", "All of it"), ("'Identifies when 'x' reads the disk.'", "'x' reads the disk."), ("desired weight 12'", "desired weight 12"), ("Don't use the users' folder", "Don't use the users' folder")):
+            self.assertEqual(clean(text, None), wanted)
 
     def test_failures_in_nested_blocks(self):
         for code, wanted in (
