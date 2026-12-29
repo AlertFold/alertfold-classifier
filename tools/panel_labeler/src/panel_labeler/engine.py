@@ -111,7 +111,29 @@ class PanelEngine:
                     res = await adapter.label(
                         self.system_prompt, user_prompt, schema, is_arbiter=is_arbiter
                     )
-                    self.cache.put(item_hash, name, prompt_tag, res, is_arbiter=is_arbiter)
+                    raw = res.raw_response if isinstance(res.raw_response, dict) else {}
+                    raw_usage = raw.get("usage") if isinstance(raw.get("usage"), dict) else {}
+                    cost_usd = raw_usage.get("cost")
+                    meta_extra: dict[str, Any] = {
+                        "adapter": acfg.adapter,
+                        "model": acfg.model,
+                    }
+                    if raw.get("model"):
+                        meta_extra["model_served"] = str(raw["model"])
+                    if raw.get("provider"):
+                        meta_extra["provider_served"] = str(raw["provider"])
+                    if acfg.extra_body.get("provider"):
+                        meta_extra["provider_pin"] = acfg.extra_body["provider"]
+                    if isinstance(cost_usd, (int, float)):
+                        meta_extra["cost_usd"] = float(cost_usd)
+                    self.cache.put(
+                        item_hash,
+                        name,
+                        prompt_tag,
+                        res,
+                        is_arbiter=is_arbiter,
+                        extra=meta_extra,
+                    )
                     return res
                 except AdapterError as exc:
                     last_err = exc
@@ -169,6 +191,7 @@ class PanelEngine:
         *,
         out_consensus: Path | None = None,
         out_splits: Path | None = None,
+        out_all: Path | None = None,
         progress_every: int = 50,
     ) -> dict[str, int]:
         loop = asyncio.get_running_loop()
@@ -182,6 +205,7 @@ class PanelEngine:
 
         consensus_rows: list[dict[str, Any]] = []
         split_rows: list[dict[str, Any]] = []
+        all_rows: list[dict[str, Any]] = []
         t0 = time.monotonic()
 
         try:
@@ -192,6 +216,15 @@ class PanelEngine:
                 meta, outcome, arb_res = await fut
                 done += 1
                 self.stats["items"] += 1
+
+                proposals_compact = {
+                    k: v.model_dump(exclude={"raw_response"})
+                    for k, v in outcome.proposals.items()
+                }
+                arb_compact = arb_res.model_dump(exclude={"raw_response"}) if arb_res is not None else None
+                final_label = outcome.winning_label
+                final_secondary = outcome.secondary
+                final_source = outcome.reason
 
                 if outcome.status == "consensus" and outcome.winning_label is not None:
                     self.stats["consensus"] += 1
@@ -208,6 +241,9 @@ class PanelEngine:
                     )
                 elif arb_res is not None:
                     self.stats["arbitrated"] += 1
+                    final_label = None if arb_res.drop_item else arb_res.label
+                    final_secondary = None if arb_res.drop_item else arb_res.secondary
+                    final_source = "dropped" if arb_res.drop_item else f"arbiter:{self.cfg.panel.arbiter}"
                     if arb_res.drop_item:
                         self.stats["dropped"] += 1
                     else:
@@ -220,7 +256,7 @@ class PanelEngine:
                                 "consensus_ratio": outcome.consensus_ratio,
                                 "vote_counts": outcome.vote_counts,
                                 "winning_annotator": arb_res.winning_annotator,
-                                "source": f"arbiter:{self.cfg.panel.arbiter}",
+                                "source": final_source,
                             }
                         )
                     split_rows.append(
@@ -228,19 +264,37 @@ class PanelEngine:
                             **meta,
                             "reason": outcome.reason,
                             "vote_counts": outcome.vote_counts,
-                            "proposals": {k: v.model_dump(exclude={"raw_response"}) for k, v in outcome.proposals.items()},
-                            "arbiter": arb_res.model_dump(exclude={"raw_response"}),
+                            "proposals": proposals_compact,
+                            "arbiter": arb_compact,
                         }
                     )
                 else:
                     self.stats["splits_unresolved"] += 1
+                    final_source = "unresolved_split"
                     split_rows.append(
                         {
                             **meta,
                             "reason": outcome.reason,
                             "vote_counts": outcome.vote_counts,
-                            "proposals": {k: v.model_dump(exclude={"raw_response"}) for k, v in outcome.proposals.items()},
+                            "proposals": proposals_compact,
                             "arbiter": None,
+                        }
+                    )
+
+                if out_all is not None:
+                    all_rows.append(
+                        {
+                            **meta,
+                            "label": final_label,
+                            "secondary": final_secondary,
+                            "source": final_source,
+                            "status": outcome.status,
+                            "consensus_ratio": outcome.consensus_ratio,
+                            "vote_counts": outcome.vote_counts,
+                            "weighted_votes": outcome.weighted_votes,
+                            "soft_probs": outcome.soft_probs,
+                            "proposals": proposals_compact,
+                            "arbiter": arb_compact,
                         }
                     )
 
@@ -268,6 +322,8 @@ class PanelEngine:
                 _atomic_write_jsonl(out_consensus, consensus_rows)
             if out_splits is not None:
                 _atomic_write_jsonl(out_splits, split_rows)
+            if out_all is not None:
+                _atomic_write_jsonl(out_all, all_rows)
 
         return dict(self.stats)
 

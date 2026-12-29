@@ -437,6 +437,7 @@ exec_step() {
         --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl"
         --out-consensus "$REPO_ROOT/data/labels/v2_panel_consensus.jsonl"
         --out-splits "$REPO_ROOT/data/labels/v2_panel_splits.jsonl"
+        --out-all "$REPO_ROOT/data/labels/v2_panel_all.jsonl"
       )
       if [ -n "$ANNOTATORS" ]; then
         args+=(--annotators "$ANNOTATORS")
@@ -477,6 +478,7 @@ exec_step() {
             --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl"
             --out-consensus "$REPO_ROOT/data/labels/v2_panel_consensus.jsonl"
             --out-splits "$REPO_ROOT/data/labels/v2_panel_splits.jsonl"
+            --out-all "$REPO_ROOT/data/labels/v2_panel_all.jsonl"
           )
           if [ -n "$ANNOTATORS" ]; then
             args+=(--annotators "$ANNOTATORS")

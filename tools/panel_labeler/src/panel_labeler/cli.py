@@ -117,6 +117,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             items,
             out_consensus=Path(args.out_consensus) if args.out_consensus else None,
             out_splits=Path(args.out_splits) if args.out_splits else None,
+            out_all=Path(args.out_all) if args.out_all else None,
             progress_every=args.progress_every,
         )
     )
@@ -317,6 +318,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--arbiter", default=None, help="Override arbiter name (or 'none').")
     pr.add_argument("--out-consensus", default=None)
     pr.add_argument("--out-splits", default=None)
+    pr.add_argument("--out-all", default=None, help="Write per-item joined snapshot with every annotator proposal + arbiter.")
     pr.add_argument("--limit", type=int, default=None)
     pr.add_argument("--progress-every", type=int, default=50)
     pr.set_defaults(func=cmd_run)

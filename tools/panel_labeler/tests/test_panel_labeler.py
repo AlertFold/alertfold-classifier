@@ -722,6 +722,7 @@ pricing_id = "local/free"
     # Verify --arbiter none disables arbitration cleanly on 3-annotator subset
     cache_no_arb = tmp_path / "no_arb_cache.jsonl"
     splits_no_arb = tmp_path / "splits_no_arb.jsonl"
+    all_no_arb = tmp_path / "all_no_arb.jsonl"
     with pytest.raises(SystemExit) as na_exc:
         cli_main(
             [
@@ -732,10 +733,17 @@ pricing_id = "local/free"
                 "--annotators", "a,b,c",
                 "--arbiter", "none",
                 "--out-splits", str(splits_no_arb),
+                "--out-all", str(all_no_arb),
             ]
         )
     assert na_exc.value.code == 0
-    assert {r["annotator_name"] for r in JsonlCache(cache_no_arb).all_entries()} == {"a", "b", "c"}
+    cache_entries = JsonlCache(cache_no_arb).all_entries()
+    assert {r["annotator_name"] for r in cache_entries} == {"a", "b", "c"}
+    assert all("extra" in r and "model" in r["extra"] and "adapter" in r["extra"] for r in cache_entries)
+    all_rows = [json.loads(line) for line in all_no_arb.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(all_rows) == 1
+    assert set(all_rows[0]["proposals"]) == {"a", "b", "c"}
+    assert "weighted_votes" in all_rows[0] and "soft_probs" in all_rows[0]
 
     # Verify 3-annotator aggregator outcomes directly (3-0 consensus, 2-1 split, 1-1-1 tie)
     panel3 = PanelConfig(annotators=["a", "b", "c"], arbiter="arb", min_consensus_ratio=0.8, arbitrate_splits=True)
