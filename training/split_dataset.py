@@ -188,6 +188,7 @@ def split_and_cap_pairs(
     max_pairs_per_template: int = 8,
     seed: int = 42,
     label: str = "pairs",
+    incident_to_split: dict[str, str] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Assign each pair only if both endpoints belong to the same split; cap degree per template."""
     pp = LogPreprocessor()
@@ -198,6 +199,7 @@ def split_and_cap_pairs(
     out: dict[str, list[dict[str, Any]]] = {"train": [], "val": [], "test": []}
     degree: dict[str, Counter[str]] = {k: Counter() for k in out}
     dropped_cross_split = 0
+    dropped_incident_conflict = 0
     dropped_cap = 0
 
     for pair in shuffled:
@@ -208,6 +210,13 @@ def split_and_cap_pairs(
         if not sa or sa != sb:
             dropped_cross_split += 1
             continue
+        if incident_to_split is not None:
+            inc = pair.get("incident_id")
+            if inc and not str(inc).startswith("xneg_"):
+                locked_inc = incident_to_split.get(str(inc))
+                if locked_inc is not None and locked_inc != sa:
+                    dropped_incident_conflict += 1
+                    continue
         if (
             degree[sa][ta] >= max_pairs_per_template
             or degree[sa][tb] >= max_pairs_per_template
@@ -218,9 +227,10 @@ def split_and_cap_pairs(
         degree[sa][tb] += 1
         out[sa].append(pair)
 
+    extra = f", inc-conflict={dropped_incident_conflict}" if dropped_incident_conflict else ""
     print(
         f"{label} kept: train={len(out['train'])}, val={len(out['val'])}, test={len(out['test'])} "
-        f"(dropped cross-split={dropped_cross_split}, capped={dropped_cap})"
+        f"(dropped cross-split={dropped_cross_split}{extra}, capped={dropped_cap})"
     )
     return out
 
@@ -439,7 +449,14 @@ def apply_frozen_splits(
     for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
         if key not in pair_data:
             continue
-        ps = split_and_cap_pairs(pair_data[key], t2s, max_pairs_per_template, seed, label=key)
+        ps = split_and_cap_pairs(
+            pair_data[key],
+            t2s,
+            max_pairs_per_template,
+            seed,
+            label=key,
+            incident_to_split=frozen_i2s,
+        )
         # Preserve frozen val/test pairs verbatim if incoming eval updates are disallowed
         if not allow_eval_updates:
             for eval_split in ("val", "test"):

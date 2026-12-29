@@ -420,6 +420,72 @@ class TestSplitFreezeAndNatureSync(unittest.TestCase):
             self.assertEqual(fp["dedup_pairs"]["train"], [dp_tr])
             self.assertEqual(fp["dedup_pairs"]["val"], [dp_va])
 
+    def test_frozen_pair_incident_id_conflict_dropped(self) -> None:
+        pp = LogPreprocessor()
+        with tempfile.TemporaryDirectory() as tmp:
+            v1_dir = Path(tmp) / "v1"
+            v1_dir.mkdir()
+
+            def _mk(msg: str, kind: str, inc: str | None = None) -> dict:
+                m = pp.mask_message(msg)
+                return {
+                    "template_hash": template_hash(m),
+                    "raw_message": msg,
+                    "masked_template": m,
+                    "kind": kind,
+                    "nature": canonical_nature(kind),
+                    "incident_id": inc,
+                }
+
+            tr1 = _mk("rsnapshot daily completed with warnings", "errors")
+            tr2 = _mk("rsnapshot weekly completed with warnings", "errors")
+            te1 = _mk("nextcloud update available firing", "available", "dedup_te_1")
+            te2 = _mk("nextcloud update available resolved", "available", "dedup_te_1")
+
+            (v1_dir / "train_templates.jsonl").write_text(json.dumps(tr1) + "\n" + json.dumps(tr2) + "\n")
+            (v1_dir / "val_templates.jsonl").write_text("")
+            (v1_dir / "test_templates.jsonl").write_text(json.dumps(te1) + "\n" + json.dumps(te2) + "\n")
+
+            dp_tr = {
+                "a": tr1["raw_message"],
+                "b": tr2["raw_message"],
+                "score": 0.0,
+                "template_hash_a": tr1["template_hash"],
+                "template_hash_b": tr2["template_hash"],
+                "incident_id": "dedup_tr_1",
+            }
+            dp_te = {
+                "a": te1["raw_message"],
+                "b": te2["raw_message"],
+                "score": 0.9,
+                "template_hash_a": te1["template_hash"],
+                "template_hash_b": te2["template_hash"],
+                "incident_id": "dedup_te_1",
+            }
+            # Pair whose endpoints are both in train, yet incident_id is locked to frozen test!
+            dp_inc_leak = {
+                "a": tr1["raw_message"],
+                "b": tr2["raw_message"],
+                "score": 0.0,
+                "template_hash_a": tr1["template_hash"],
+                "template_hash_b": tr2["template_hash"],
+                "incident_id": "dedup_te_1",
+            }
+            (v1_dir / "train_dedup_pairs.jsonl").write_text(json.dumps(dp_tr) + "\n")
+            (v1_dir / "val_dedup_pairs.jsonl").write_text("")
+            (v1_dir / "test_dedup_pairs.jsonl").write_text(json.dumps(dp_te) + "\n")
+
+            _, fp, summary = sd.apply_frozen_splits(
+                [tr1, tr2, te1, te2],
+                {"dedup_pairs": [dp_tr, dp_te, dp_inc_leak]},
+                v1_dir,
+                new_items_split="train",
+                allow_eval_updates=False,
+            )
+            self.assertEqual(fp["dedup_pairs"]["train"], [dp_tr])
+            self.assertEqual(fp["dedup_pairs"]["test"], [dp_te])
+            self.assertEqual(summary["pairs_dropped_or_capped"]["dedup_pairs"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
