@@ -48,7 +48,7 @@ Options:
   --list-steps              Print step table (1..8) and exit
   --top-k <int>             Max mined hard examples in Step 1 (default: 2500)
   --rare-quota <int>        Reserved rare-8 slots in Step 1 (default: 400)
-  --annotators <csv>        Annotator subset override (panel-labeler run check)
+  --annotators <csv>        Comma-separated annotator subset for Steps 1, 2, and 4
   --reviewer <name>         Reviewer name for Step 3 HITL (default: $USER or human)
   --review-filter <mode>    splits|priority|low-confidence|all (default: priority)
   --skip-review             Skip interactive Step 3 cleanly
@@ -406,24 +406,29 @@ exec_step() {
       fi
       args+=(--out data/labels/v2_mined.jsonl)
       run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" "${args[@]}"
-      run_cmd uv run --directory tools/panel_labeler panel-labeler estimate \
-        --config "$PANEL_CONFIG_ABS" \
+      args=(
+        uv run --directory tools/panel_labeler panel-labeler estimate
+        --config "$PANEL_CONFIG_ABS"
         --input "$REPO_ROOT/data/labels/v2_mined.jsonl"
+      )
+      if [ -n "$ANNOTATORS" ]; then
+        args+=(--annotators "$ANNOTATORS")
+      fi
+      run_cmd "${args[@]}"
       ;;
     2)
-      if [ -n "$ANNOTATORS" ]; then
-        if [ "$DRY_RUN" -eq 1 ]; then
-          printf '  # WARN: panel-labeler run does not support --annotators (%s); point PANEL_CONFIG at a subset TOML\n' "$ANNOTATORS"
-        else
-          die "panel-labeler run does not support --annotators ($ANNOTATORS); set PANEL_CONFIG to a subset TOML instead"
-        fi
-      fi
-      run_cmd uv run --directory tools/panel_labeler panel-labeler run \
-        --config "$PANEL_CONFIG_ABS" \
-        --input "$REPO_ROOT/data/labels/v2_mined.jsonl" \
-        --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl" \
-        --out-consensus "$REPO_ROOT/data/labels/v2_panel_consensus.jsonl" \
+      args=(
+        uv run --directory tools/panel_labeler panel-labeler run
+        --config "$PANEL_CONFIG_ABS"
+        --input "$REPO_ROOT/data/labels/v2_mined.jsonl"
+        --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl"
+        --out-consensus "$REPO_ROOT/data/labels/v2_panel_consensus.jsonl"
         --out-splits "$REPO_ROOT/data/labels/v2_panel_splits.jsonl"
+      )
+      if [ -n "$ANNOTATORS" ]; then
+        args+=(--annotators "$ANNOTATORS")
+      fi
+      run_cmd "${args[@]}"
       run_cmd uv run --directory tools/panel_labeler panel-labeler stats \
         --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl"
       ;;
@@ -445,15 +450,22 @@ exec_step() {
       ;;
     4)
       if [ "$SKIP_REVIEW" -eq 0 ]; then
-        if [ "$DRY_RUN" -eq 1 ]; then
-          printf '  # note: re-run panel-labeler run (cache-only) after HITL review so human rows flush to v2_panel_consensus.jsonl\n'
-        elif [ -f "data/labels/v2_panel_cache.jsonl" ]; then
-          run_cmd uv run --directory tools/panel_labeler panel-labeler run \
-            --config "$PANEL_CONFIG_ABS" \
-            --input "$REPO_ROOT/data/labels/v2_mined.jsonl" \
-            --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl" \
-            --out-consensus "$REPO_ROOT/data/labels/v2_panel_consensus.jsonl" \
+        if [ "$DRY_RUN" -eq 1 ] && [ ! -f "data/labels/v2_panel_cache.jsonl" ]; then
+          printf '  # note: cache-only flush runs when v2_panel_cache.jsonl exists (preserves --annotators)\n'
+        fi
+        if [ "$DRY_RUN" -eq 1 ] || [ -f "data/labels/v2_panel_cache.jsonl" ]; then
+          args=(
+            uv run --directory tools/panel_labeler panel-labeler run
+            --config "$PANEL_CONFIG_ABS"
+            --input "$REPO_ROOT/data/labels/v2_mined.jsonl"
+            --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl"
+            --out-consensus "$REPO_ROOT/data/labels/v2_panel_consensus.jsonl"
             --out-splits "$REPO_ROOT/data/labels/v2_panel_splits.jsonl"
+          )
+          if [ -n "$ANNOTATORS" ]; then
+            args+=(--annotators "$ANNOTATORS")
+          fi
+          run_cmd "${args[@]}"
         fi
       fi
       run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" \

@@ -629,3 +629,167 @@ def test_sample_runner_and_reasoning_leak_detection(tmp_path: Path) -> None:
     assert rows[0]["avg_reas"] == 300.0
     assert rows[0]["thinking_leak"] is True
     assert grand > 0.0
+
+
+def test_run_and_estimate_annotators_subset_and_validation(
+    tmp_path: Path, mock_http: _MockServer, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg_path = tmp_path / "subset.toml"
+    # Note: `unused` points at an unreachable port — if it were called, the test would fail!
+    cfg_path.write_text(
+        f"""
+[task]
+name = "incidents"
+choices = ["outage", "degradation", "security"]
+prompt_tag = "t1"
+
+[panel]
+annotators = ["a", "b", "c", "unused"]
+arbiter = "arb"
+min_consensus_ratio = 0.8
+arbitrate_splits = true
+
+[annotators.a]
+adapter = "decider"
+model = "m-a"
+base_url = "{mock_http.base_url}"
+endpoint_path = "/v1/systemone"
+pricing_id = "p/cheap"
+
+[annotators.b]
+adapter = "decider"
+model = "m-b"
+base_url = "{mock_http.base_url}"
+endpoint_path = "/v1/systemone"
+pricing_id = "p/cheap"
+
+[annotators.c]
+adapter = "gemini_native"
+model = "gemini-2.5-flash"
+base_url = "{mock_http.base_url}"
+pricing_id = "p/cheap"
+
+[annotators.unused]
+adapter = "decider"
+model = "m-unused"
+base_url = "http://127.0.0.1:1"
+pricing_id = "p/expensive"
+
+[annotators.arb]
+adapter = "decider"
+model = "m-arb"
+base_url = "{mock_http.base_url}"
+endpoint_path = "/v1/systemone"
+pricing_id = "local/free"
+""",
+        encoding="utf-8",
+    )
+    items_path = tmp_path / "items.jsonl"
+    items_path.write_text(json.dumps({"text": "service returned 503"}) + "\n", encoding="utf-8")
+    cache_path = tmp_path / "subset_cache.jsonl"
+    cons_path = tmp_path / "cons.jsonl"
+    splits_path = tmp_path / "splits.jsonl"
+
+    # 1. Invalid annotator name & empty list fail fast with available names
+    with pytest.raises(SystemExit) as bad_exc:
+        cli_main(["run", "--config", str(cfg_path), "--input", str(items_path), "--cache", str(cache_path), "--annotators", "a,bogus"])
+    assert "bogus" in str(bad_exc.value) and "unused" in str(bad_exc.value)
+
+    with pytest.raises(SystemExit) as empty_exc:
+        cli_main(["estimate", "--config", str(cfg_path), "--input", str(items_path), "--annotators", " , "])
+    assert "empty" in str(empty_exc.value).lower()
+
+    # 2. 3-annotator run calls ONLY a, b, c (+ arb on 2-1 split), never `unused`
+    with pytest.raises(SystemExit) as run_exc:
+        cli_main(
+            [
+                "run",
+                "--config", str(cfg_path),
+                "--input", str(items_path),
+                "--cache", str(cache_path),
+                "--annotators", "a,b,c",
+                "--out-consensus", str(cons_path),
+                "--out-splits", str(splits_path),
+            ]
+        )
+    assert run_exc.value.code == 0
+    seen_anns = {r["annotator_name"] for r in JsonlCache(cache_path).all_entries()}
+    assert seen_anns == {"a", "b", "c", "arb"}
+    # a=outage, b=outage, c=degradation -> 2-1 (< 0.8) -> routed to `arb`!
+    cons_rows = [json.loads(ln) for ln in cons_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(cons_rows) == 1 and cons_rows[0]["source"] == "arbiter:arb"
+
+    # Verify --arbiter none disables arbitration cleanly on 3-annotator subset
+    cache_no_arb = tmp_path / "no_arb_cache.jsonl"
+    splits_no_arb = tmp_path / "splits_no_arb.jsonl"
+    with pytest.raises(SystemExit) as na_exc:
+        cli_main(
+            [
+                "run",
+                "--config", str(cfg_path),
+                "--input", str(items_path),
+                "--cache", str(cache_no_arb),
+                "--annotators", "a,b,c",
+                "--arbiter", "none",
+                "--out-splits", str(splits_no_arb),
+            ]
+        )
+    assert na_exc.value.code == 0
+    assert {r["annotator_name"] for r in JsonlCache(cache_no_arb).all_entries()} == {"a", "b", "c"}
+
+    # Verify 3-annotator aggregator outcomes directly (3-0 consensus, 2-1 split, 1-1-1 tie)
+    panel3 = PanelConfig(annotators=["a", "b", "c"], arbiter="arb", min_consensus_ratio=0.8, arbitrate_splits=True)
+    w3 = {"a": 1.0, "b": 1.0, "c": 1.0}
+    ch = ["outage", "degradation", "security"]
+    o30 = aggregate_votes({k: AnnotatorResult(label="outage") for k in ("a", "b", "c")}, w3, ch, panel3)
+    assert o30.status == "consensus" and not o30.needs_arbiter and o30.consensus_ratio == 1.0
+    o21 = aggregate_votes({"a": AnnotatorResult(label="outage"), "b": AnnotatorResult(label="outage"), "c": AnnotatorResult(label="degradation")}, w3, ch, panel3)
+    assert o21.status == "split" and o21.needs_arbiter and o21.reason == "below_consensus_ratio"
+    o111 = aggregate_votes({"a": AnnotatorResult(label="outage"), "b": AnnotatorResult(label="degradation"), "c": AnnotatorResult(label="security")}, w3, ch, panel3)
+    assert o111.status == "split" and o111.needs_arbiter and o111.reason == "tie"
+
+    # 3. `estimate --annotators a,b,c` excludes `unused` ($100/M) from projected USD cost
+    models_json = tmp_path / "models.json"
+    models_json.write_text(
+        json.dumps(
+            {
+                "p": {
+                    "models": {
+                        "cheap": {"cost": {"input": 1.0, "output": 1.0}},
+                        "expensive": {"cost": {"input": 100.0, "output": 100.0}},
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as est_exc:
+        cli_main(
+            [
+                "estimate",
+                "--config", str(cfg_path),
+                "--input", str(items_path),
+                "--annotators", "a,b,c",
+                "--models-cache", str(models_json),
+            ]
+        )
+    assert est_exc.value.code == 0
+    out_est = capsys.readouterr().out
+    assert "unused" not in out_est
+    assert "p/expensive" not in out_est
+    assert "p/cheap" in out_est
+
+    # Without --annotators, `unused` IS included and costs much more
+    with pytest.raises(SystemExit) as est_full:
+        cli_main(
+            [
+                "estimate",
+                "--config", str(cfg_path),
+                "--input", str(items_path),
+                "--models-cache", str(models_json),
+            ]
+        )
+    assert est_full.value.code == 0
+    out_full = capsys.readouterr().out
+    assert "unused" in out_full and "p/expensive" in out_full

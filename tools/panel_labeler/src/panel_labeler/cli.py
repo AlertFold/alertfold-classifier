@@ -12,7 +12,7 @@ from typing import Any
 
 from panel_labeler.adapters import build_adapter
 from panel_labeler.cache import JsonlCache
-from panel_labeler.config import LabelerConfig, load_config
+from panel_labeler.config import LabelerConfig, apply_panel_overrides, load_config
 from panel_labeler.engine import PanelEngine
 from panel_labeler.estimator import DEFAULT_MODELS_CACHE, estimate_panel_cost, load_models_dev
 from panel_labeler.review import (
@@ -73,6 +73,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def cmd_estimate(args: argparse.Namespace) -> int:
     cfg: LabelerConfig = load_config(args.config)
+    apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
     items = _load_jsonl(Path(args.input), limit=args.limit)
     texts = [
         str(
@@ -106,6 +107,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
+    apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
     items = _load_jsonl(Path(args.input), limit=args.limit)
     cache = JsonlCache(args.cache)
     engine = PanelEngine(cfg, cache)
@@ -200,19 +202,7 @@ def cmd_review(args: argparse.Namespace) -> int:
 
 def cmd_sample(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
-    if args.annotators:
-        picked = [a.strip() for a in args.annotators.split(",") if a.strip()]
-        bad = [a for a in picked if a not in cfg.annotators]
-        if bad:
-            raise SystemExit(f"Unknown annotator(s) in --annotators: {bad}")
-        cfg.panel.annotators = picked
-    if args.arbiter is not None:
-        if args.arbiter.lower() in ("none", "off", ""):
-            cfg.panel.arbiter = None
-        elif args.arbiter not in cfg.annotators:
-            raise SystemExit(f"Unknown arbiter: {args.arbiter!r}")
-        else:
-            cfg.panel.arbiter = args.arbiter
+    apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
 
     out_dir = Path(args.out_dir or f"/tmp/panel_sample_{args.size}")
     sample_path = out_dir / "sample.jsonl"
@@ -306,6 +296,8 @@ def build_parser() -> argparse.ArgumentParser:
     pe = sub.add_parser("estimate", help="Estimate labeling cost using models.dev/api.json.")
     pe.add_argument("--config", required=True)
     pe.add_argument("--input", required=True)
+    pe.add_argument("--annotators", default=None, help="Comma-separated subset of annotators from config.")
+    pe.add_argument("--arbiter", default=None, help="Override arbiter name (or 'none').")
     pe.add_argument("--limit", type=int, default=None)
     pe.add_argument("--disagree-pct", type=float, default=15.0)
     pe.add_argument("--cache-hit-pct", type=float, default=90.0)
@@ -318,6 +310,8 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--config", required=True)
     pr.add_argument("--input", required=True)
     pr.add_argument("--cache", required=True)
+    pr.add_argument("--annotators", default=None, help="Comma-separated subset of annotators from config.")
+    pr.add_argument("--arbiter", default=None, help="Override arbiter name (or 'none').")
     pr.add_argument("--out-consensus", default=None)
     pr.add_argument("--out-splits", default=None)
     pr.add_argument("--limit", type=int, default=None)

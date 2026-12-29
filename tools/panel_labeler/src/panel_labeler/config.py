@@ -162,6 +162,42 @@ class LabelerConfig(BaseModel):
         return self
 
 
+def apply_panel_overrides(
+    cfg: LabelerConfig,
+    *,
+    annotators: str | None = None,
+    arbiter: str | None = None,
+) -> LabelerConfig:
+    """Filter `cfg.panel.annotators` and optionally override `cfg.panel.arbiter` in place.
+
+    Raises `SystemExit` with a clear message listing available annotator names on invalid input.
+    """
+    available = sorted(cfg.annotators)
+    if annotators is not None:
+        picked = list(dict.fromkeys(a.strip() for a in annotators.split(",") if a.strip()))
+        if not picked:
+            raise SystemExit(
+                f"--annotators resolved to an empty list; available annotators: {available}"
+            )
+        bad = [a for a in picked if a not in cfg.annotators]
+        if bad:
+            raise SystemExit(
+                f"Unknown annotator(s) in --annotators: {bad}; available annotators: {available}"
+            )
+        cfg.panel.annotators = picked
+
+    if arbiter is not None:
+        arb = arbiter.strip()
+        if arb.lower() in ("none", "off", ""):
+            cfg.panel.arbiter = None
+        elif arb not in cfg.annotators:
+            raise SystemExit(f"Unknown arbiter: {arb!r}; available annotators: {available}")
+        else:
+            cfg.panel.arbiter = arb
+
+    return cfg
+
+
 def load_config(path: str | Path) -> LabelerConfig:
     cfg_path = Path(path).expanduser().resolve()
     raw = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
