@@ -1,7 +1,8 @@
 # Where the raw texts come from. training/raw.py downloads them to data/raw/sources, and writes
 # data/RAW.md from this file. A commit or a checksum fixes each one: the same is downloaded again.
 #
-# use: "alerts" are texts like those of an alert, to label. "text" is only to read.
+# use: "alerts" are texts like those of an alert, to label. "text" is only to read. "test" is labeled
+# by other people, and never trains a model.
 
 [[repository]]
 name = "kubernetes-sigs/kubernetes-mixin"
@@ -623,24 +624,6 @@ what = "Backups with borgmatic: its messages, in the code"
 license = "GPL-3.0"
 commit = "a218e95a565e16dfb7725020c2698ac1d1b90bbc"
 files = ["/borgmatic/hooks/monitoring/", "/borgmatic/actions/*.py"]
-
-[[repository]]
-name = "borgbackup/borg"
-group = "Backups, jobs and deployments"
-use = "alerts"
-what = "Backups with Borg: its errors, in the code"
-license = "BSD-3-Clause"
-commit = "16a9a2536b797b006bd49a97b34284f58ee7522f"
-files = ["/src/borg/archiver/", "/src/borg/helpers/"]
-
-[[repository]]
-name = "restic/restic"
-group = "Backups, jobs and deployments"
-use = "alerts"
-what = "Backups with restic: its messages, in the code"
-license = "BSD-2-Clause"
-commit = "eba42dac704a9731a134ac915a2b21b7bfb8faae"
-files = ["/cmd/restic/*.go", "/internal/ui/"]
 
 [[repository]]
 name = "kopia/kopia"
@@ -1835,15 +1818,6 @@ what = "What it writes in its log when its copies or members fail"
 license = "Apache-2.0"
 commit = "d8cd820487930c00bef1f6601bf112c7e5f35db1"
 files = ["/broker/src/main/**/*.java", "/controller/src/main/**/*.java", "/store/src/main/**/*.java", "/namesrv/src/main/**/*.java"]
-
-[[repository]]
-name = "apache/activemq-artemis"
-group = "Clusters and copies of data"
-use = "alerts"
-what = "What it writes in its log when its copies or members fail"
-license = "Apache-2.0"
-commit = "6bcdb8cb7f279bb3836997149037fa4c3e830a5e"
-files = ["/artemis-server/src/main/**/*.java"]
 
 [[repository]]
 name = "apache/bookkeeper"

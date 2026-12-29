@@ -119,6 +119,19 @@ python3 training/remote.py spark training/train.py small   # train on another ma
 `dataset.py` make `data/alerts.jsonl`. `zero_shot.py`, `trained.py`, `frozen.py`, `finetune.py`,
 `juri_zero_shot.py` and `report.py` are the comparison that chose the model.
 
+### More data
+
+The next model will learn from more sources. [data/RAW.md](data/RAW.md) lists them, and
+[data/KINDS.md](data/KINDS.md) has the finer kinds. Nothing of this has a label yet:
+
+```sh
+uv run python training/raw.py all           # downloads the sources, always the same version
+uv run python training/heldout.py           # data/heldout.jsonl, only to test a model
+uv run python training/gather.py            # sources -> data/texts.jsonl
+uv run python training/rough.py             # about how many texts each kind has
+uv run python training/raw.py all --page    # writes data/RAW.md again
+```
+
 ## License
 
 [AGPL-3.0](LICENSE). The texts in `data/` keep the licenses of their sources, which

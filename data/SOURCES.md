@@ -17,5 +17,27 @@ GitHub Advisory Database (CC BY 4.0), the releases of public GitHub repositories
 [global-cloud-incidents](https://huggingface.co/datasets/WadeHo/global-cloud-incidents) (CC BY 4.0).
 `generated.jsonl` was written by the model named in each line.
 
-[RAW.md](RAW.md) lists more sources, for the next training data. No model learned from them yet.
-`raw/more-releases.jsonl` is part of them: `training/releases.py` wrote it on 2026-12-28, with the license of each project.
+## For the next training data
+
+No model learned from these yet. [RAW.md](RAW.md) lists every source, with its license and version.
+Most of their texts aren't in the repository. These are:
+
+| Files | From | License |
+|---|---|---|
+| `raw/more-releases.jsonl` | Names and versions of releases on GitHub, by `training/releases.py` on 2026-12-28 | In each line |
+| `raw/release-notes.jsonl` | The first words of the notes of releases on GitHub, by `training/release_notes.py` on 2026-12-29 | In each line |
+| `formats.toml` | Messages copied from the code of the tool that each one names | That of the tool, in [RAW.md](RAW.md) |
+| `written.toml` | Written for this project | AGPL-3.0 |
+
+## Only to test
+
+No model may learn from these.
+
+| Files | From | License |
+|---|---|---|
+| `heldout.jsonl` | The sources "only to test" of [RAW.md](RAW.md#only-to-test), Emerging Threats, and the releases of one of ten projects | In each line |
+| `heldout.toml` | Messages copied from the code of the tool that each one names | That of the tool, in [RAW.md](RAW.md#only-to-test) |
+| `raw/emerging-threats.jsonl` | [Emerging Threats Open](https://rules.emergingthreats.net/open/), only the names of its own rules | [BSD-3-Clause](raw/emerging-threats.LICENSE) |
+
+Changes: what is different each time is filled with invented values. `training/heldout.py` turns the
+categories of the authors into our natures and kinds.

@@ -2,7 +2,8 @@
 
 Reads what training/raw.py downloaded. Then it removes what isn't in English, what repeats and
 what has no meaning, and marks as taken at most LIMIT texts of each source. Last, it adds the
-formats of data/formats.toml. Nothing gets a label here.
+formats of data/formats.toml and the alerts of data/written.toml. Nothing gets a label here: only
+what we wrote says its kind.
 """
 
 import ast
@@ -1126,7 +1127,7 @@ OTHERS = {
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
     "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "openbmc/bmcweb": openbmc, "starlingx/fault": starlingx, "OpenNMS/opennms": opennms, "Juniper/healthbot-rules": juniper, "proxmox/pve-ha-manager": proxmox_ha, "ntop/ntopng": ntopng, "PHPIDS/PHPIDS": phpids, "wargio/naxsi": naxsi, "zeek/zeek": zeek,
-    **dict.fromkeys(("apache/kafka", "apache/zookeeper", "apache/cassandra", "apache/hbase", "apache/hadoop", "apache/ozone", "apache/druid", "apache/pinot", "apache/rocketmq", "apache/activemq-artemis", "apache/bookkeeper", "apache/doris", "valkey-io/valkey", "corosync/corosync", "EnterpriseDB/repmgr", "hapostgres/pg_auto_failover", "sysown/proxysql", "postgres/postgres", "gluster/glusterfs"), cluster),
+    **dict.fromkeys(("apache/kafka", "apache/zookeeper", "apache/cassandra", "apache/hbase", "apache/hadoop", "apache/ozone", "apache/druid", "apache/pinot", "apache/rocketmq", "apache/bookkeeper", "apache/doris", "valkey-io/valkey", "corosync/corosync", "EnterpriseDB/repmgr", "hapostgres/pg_auto_failover", "sysown/proxysql", "postgres/postgres", "gluster/glusterfs"), cluster),
     "linuxserver/docker-documentation": linuxserver, "openshift/hive": hive, "saltstack/salt": python, "blakeblackshear/frigate": python, "freeipa/freeipa": python,
     **dict.fromkeys(("cilium/cilium", "rancher/rancher", "operator-framework/operator-lifecycle-manager", "kubernetes-sigs/cluster-api"), go),
     "apache/airflow": python, "EnterpriseDB/barman": python,
@@ -1263,6 +1264,9 @@ def main():
     made = formats()
     # What we wrote also passes the same checks.
     ours = our_own(lambda title, summary: not in_test(title, summary) and english(f"{title} {summary}") and same(title, summary) not in seen and not seen.add(same(title, summary)))
+    # A source without texts would be on the page for nothing.
+    if empty := {s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "alerts"} - {r["source"] for r in rows + made}:
+        raise SystemExit(f"No texts from {', '.join(sorted(empty))}. Write a reader, or take it out of data/sources.toml")
     (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made + ours))
     (ROOT / "data/texts.version").write_text(sources_version() + "\n")
     for name, count in counts.items():
