@@ -1,12 +1,12 @@
 {
- "sources": "dd2482fccb24",
- "texts": 50568,
- "taken": 20799,
+ "sources": "50c1e7d617da",
+ "texts": 50541,
+ "taken": 20771,
  "formats": 266,
  "variations": 3098,
  "unknown variations": 206,
  "right": 0.58,
- "unknown": 8631,
+ "unknown": 8604,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -50,27 +50,27 @@
    "variations": 483,
    "sources": 50
   },
-  "no-data": {
-   "nature": "outage",
-   "texts": 466,
-   "variations": 34,
-   "sources": 42
-  },
   "other": {
    "nature": "none",
    "texts": 468,
    "variations": 128,
    "sources": 24
   },
+  "no-data": {
+   "nature": "outage",
+   "texts": 469,
+   "variations": 34,
+   "sources": 42
+  },
   "job-failed": {
    "nature": "task",
-   "texts": 485,
+   "texts": 483,
    "variations": 388,
-   "sources": 60
+   "sources": 59
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 577,
+   "texts": 576,
    "variations": 221,
    "sources": 51
   },
@@ -82,9 +82,9 @@
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1363,
+   "texts": 1361,
    "variations": 5,
-   "sources": 36
+   "sources": 35
   },
   "sensitive-change": {
    "nature": "security",
@@ -94,21 +94,21 @@
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1781,
+   "texts": 1779,
    "variations": 0,
    "sources": 28
   },
   "software-flaw": {
    "nature": "vulnerability",
-   "texts": 2108,
+   "texts": 2109,
    "variations": 0,
-   "sources": 6
+   "sources": 7
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 2258,
+   "texts": 2261,
    "variations": 61,
-   "sources": 69
+   "sources": 70
   },
   "down": {
    "nature": "outage",
@@ -124,21 +124,21 @@
   },
   "intrusion": {
    "nature": "security",
-   "texts": 4535,
+   "texts": 4533,
    "variations": 0,
    "sources": 16
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5456,
+   "texts": 5455,
    "variations": 57,
-   "sources": 63
+   "sources": 62
   },
   "errors": {
    "nature": "degradation",
-   "texts": 11418,
+   "texts": 11421,
    "variations": 211,
-   "sources": 89
+   "sources": 88
   }
  }
 }
