@@ -210,7 +210,7 @@ def fill(text: str, key: str | None = "") -> str:
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)
     # What it asks for can have a usual value, after an else.
-    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}\s*(?:\{\{-?\s*"([^"]*)"\s*-?\}\}|([^{}]*?))\s*\{\{-?\s*end\s*-?\}\}', r"\1\2", text, flags=re.S)
+    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}(?:\s*\{\{-?\s*"([^"]*)"\s*-?\}\}\s*|([^{}]*))\{\{-?\s*end\s*-?\}\}', r"\1\2", text, flags=re.S)
     text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
     text = one_branch(text)
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
