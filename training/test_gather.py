@@ -1,9 +1,12 @@
 """uv run python -m unittest discover training"""
 
+import ast
+import re
 import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
-from gather import clean, english, parameters, rule_texts, same, value
+from formats import FORMATS, MOST, TODAY, tools, variations, written
+from gather import WANTED, clean, english, failures, message, parameters, rule_texts, same, says, value
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -182,6 +185,102 @@ class Clean(unittest.TestCase):
         for title, wanted in {"PortScan": "attack", "FailedLogin": "attack", "DDoS on edge-1": "attack", "MFADisabled": "sensitive-change"}.items():
             self.assertEqual(kind({"title": title, "summary": "", "source": "crowdsecurity/hub"})[0], wanted, title)
         self.assertEqual(kind({"title": "Certificate expires in 7 days", "summary": "", "source": ""})[0], "deadline")
+
+
+class Formats(unittest.TestCase):
+    def test_every_piece_has_to_be_in_the_code(self):
+        code = "$mail->subject(\"Coolify: Backup successfully done for {$this->database->name}\");"
+        self.assertTrue(written("Coolify: Backup successfully done for {database}", code))
+        self.assertFalse(written("Coolify: Backup finished for {database}", code))
+        self.assertTrue(written("Job ID: {job} Pruning failed: {error}", "Job ID:   {{jobname}}\nDatastore: {{store}}\n\nPruning failed: {{error}}"))
+
+    def test_variations(self):
+        for *_, format in tools():
+            made = variations(format)
+            self.assertEqual(made, variations(format))
+            self.assertEqual(len({tuple(texts) for texts in made}), len(made))
+            self.assertLessEqual(len(made), MOST)
+            self.assertNotRegex(" ".join(made[0]), r"[{}]|  ")
+
+    def test_values_that_go_together(self):
+        for name, group in FORMATS["values"].items():
+            if isinstance(group, dict):
+                self.assertEqual(len({len(some) for some in group.values()}), 1, name)
+
+        def hours(text):
+            return sum(int(n) * {"d": 24, "h": 1, "m": 1 / 60}[unit] for n, unit in re.findall(r"(\d+)([dhm])", text))
+
+        values = FORMATS["values"]
+        for old, limit in zip(values["snapshot"]["old"], values["snapshot"]["limit"]):
+            self.assertGreater(hours(old), hours(limit))
+        for end in values["os"]["end"] + values["java"]["end"]:
+            self.assertGreater(end, TODAY.isoformat())
+
+    def test_message_of_python(self):
+        for code, wanted in {"f'User {user.name} has not signed in for {days_since} days.'": "User {{ user.name }} has not signed in for {{ count }} days.",
+                             "f'{len(keys)} keys in ' + 'use'": "{{ count }} keys in use", "f'Open: {\", \".join(ports)}'": "Open: {{ ports }}"}.items():
+            self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
+        self.assertEqual(message(ast.parse("'%s failed' % host", mode="eval").body), "{{ value }}")
+        self.assertRegex(fill("Open: {{ ports }}"), r"^Open: \d+$")
+
+    def test_failures_in_nested_blocks(self):
+        for code, wanted in (
+            ("r.status_extended = 'Before'\nif bad:\n    r.status = 'FAIL'", ["Before"]),
+            ("if bad:\n    r.status = 'FAIL'\nr.status_extended = 'After'", ["After"]),
+            ("for p in ports:\n    if p.open:\n        r.status = 'FAIL'\n        break\nr.status_extended = 'After the loop'", ["After the loop"]),
+            # What it says about a PASS isn't about the FAIL that comes later.
+            ("r.status = 'PASS'\nr.status_extended = 'Fine'\nif bad:\n    r.status = 'FAIL'\nif bad:\n    r.status_extended = 'Bad'", ["Bad"]),
+            ("r.status = 'PASS'\nif bad:\n    r.status = 'FAIL'\nif names:\n    r.status_extended = 'Bad'\nelse:\n    r.status_extended = 'Fine'", ["Bad"]),
+            ("r.status = 'FAIL'\nif virtual:\n    r.status_extended = 'Virtual'\nelse:\n    r.status_extended = 'None'", ["Virtual", "None"]),
+            ("r.status = 'PASS'\nr.status_extended = 'Fine'\nif bad:\n    r.status_extended = 'Bad'\n    r.status = 'FAIL'", ["Bad"]),
+            ("r.status = 'PASS'\nif bad:\n    r.status = 'FAIL'\nif r.status == 'FAIL':\n    r.status_extended = 'Bad'\nelse:\n    r.status_extended = 'Fine'", ["Bad"]),
+            # Nobody gets a message that another one replaces.
+            ("r.status = 'FAIL'\nr.status_extended = 'Old'\nif few:\n    r.status_extended = 'Few'\nelse:\n    r.status_extended = 'Many'", ["Few", "Many"]),
+        ):
+            self.assertEqual(failures(ast.parse(code).body), wanted, code)
+
+    def test_titles_of_wanted_settings(self):
+        for title in ("Enable at-rest encryption for EMR clusters.", "Disable serial port connectivity", "Send notification emails", "Ensure that logs are kept", "Buckets should be private"):
+            self.assertTrue(WANTED.search(title), title)
+        for title in ("Legacy metadata endpoints enabled.", "Email Alerts Disabled", "No HEALTHCHECK defined", "Unencrypted S3 bucket."):
+            self.assertFalse(WANTED.search(title), title)
+
+    def test_old_expressions_of_zabbix(self):
+        self.assertTrue(unfilled('Disk {7:"7"} full'))
+        for text in ("Retry {1..5} times", "Queue {0,3} items"):
+            self.assertFalse(unfilled(text), text)
+
+    def test_a_message_needs_words(self):
+        for text in ("{{ value }}", "{{ value }}.", "{{ user.name }}: {{ value }}"):
+            self.assertFalse(says(text), text)
+        self.assertTrue(says("Bucket {{ bucket.name }} is public."))
+
+    def test_the_wording_of_the_end_of_support(self):
+        self.assertEqual(kind({"title": "Unsupported version of Yarn on backup-1", "summary": "", "source": "endoflife-date/endoflife.date"})[0], "end-of-support")
+
+    def test_every_failure_of_prowler(self):
+        code = """
+for host in hosts:
+    report = Report()
+    report.status = "FAIL"
+    report.status_extended = "First"
+    findings.append(report)
+    report = Report()
+    report.status_extended = "Second"
+    report.status = "FAIL"
+    report = Report()
+    report.status = "FAIL"
+    if host.old:
+        report.status_extended = "Third"
+    elif host.new:
+        report.status = "PASS"
+        report.status_extended = "Not one"
+    else:
+        report.status_extended = "Fourth"
+    report = Report()
+    report.status_extended = "Not one"
+"""
+        self.assertEqual(failures(ast.parse(code).body), ["First", "Second", "Third", "Fourth"])
 
 
 if __name__ == "__main__":

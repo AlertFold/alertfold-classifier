@@ -14,6 +14,7 @@ from common import ROOT, load
 from raw import sources_version
 
 SECURITY = {"Azure/Azure-Sentinel", "splunk/security_content", "panther-labs/panther-analysis", "crowdsecurity/hub", "chainguard-dev/osquery-defense-kit"}
+SETTINGS = {"prowler-cloud/prowler", "Checkmarx/kics", "aquasecurity/trivy-checks"}
 # The first that fits. Each: kind, nature, words.
 KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     ("other", "none", r"\btest (message|notification|alert)\b|\bwatchdog\b|dead ?man|(scheduled|planned|upcoming|emergency) .{0,25}maintenance|^maintenance\b"),
@@ -22,9 +23,9 @@ KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     ("deadline", "task", r"(certificate|\bcerts?\b|\btls\b|\bssl\b).{0,40}(expir|valid|revoked|renew|days)|(licen[sc]e|domain|token|password|secret|key|subscription).{0,30}(expir|valid|renew)|expir(es|ing|ed|y|ation)\b"),
     ("deploy-failed", "task", r"(deploy|build|rollout|pipeline|upgrade|update|migration|helm ?release|config\w*|reload|provision\w*|reconcil\w*).{0,40}(fail|stuck|error|not (been )?(ready|loaded|applied|progress|success)|unsuccessful|mismatch|invalid)|(fail|unable|could not|error).{0,40}\b(deploy|build|roll ?out|upgrade|update|migrat|reload|provision|reconcil|sync application|config)"),
     ("job-failed", "task", r"(backup|snapshot|cron ?job|\bjobs?\b|\btask|replication task|scrub|compaction|archiv|restore|\bsync\b|cleanup|vacuum).{0,45}(fail|error|not (been )?(run|complet|success|finish|start|execut)|too old|missing|skipped|unsuccessful|overdue|hasn't|has not|never)|(fail|unable|no recent|no successful|missing|missed).{0,40}(backup|snapshot|cron|\bjobs?\b|archiv|compact|scrub)"),
-    ("available", "update", r"(update|upgrade|new (version|release|image)|firmware|patch(es)?).{0,25}(available|required|pending|recommended|released)|outdated|out.of.date|can be upgraded"),
-    ("installed", "update", r"(was|were|been|successfully) (updated|upgraded)|(updated|upgraded) (to|from) |version (has )?changed|firmware (has )?changed"),
-    ("action-needed", "task", r"(restart|reboot).{0,20}(required|needed|pending)|approv|\bcosts?\b|spend|budget|underutili|under-utili|orphan|unused|please (configure|reconfigure|migrate|remove)|needs? to be (re)?config"),
+    ("available", "update", r"(update|upgrade|new (version|release|image)|firmware|patch(es)?).{0,25}(available|required|pending|recommended|released)|outdated|out.of.date|can be (upgraded|updated)|new (tag|digest|software packages|[\w-]+:latest image)|(patches|updates) (are )?(available|downloaded)|\S+:[\d.]+ released"),
+    ("installed", "update", r"(was|were|been|successfully) (updated|upgraded)|(updated|upgraded) (to|from) |version (has )?changed|firmware (has )?changed|updates (were |have been )?applied|updated to version|update success|upgrades? (to \S+( \S+)? is complete|installed)|new version .{0,40}(deployed|running)|[1-9]\d* updated, 0 failed"),
+    ("action-needed", "task", r"(restart|reboot).{0,20}(required|needed|pending)|pending (kernel|processor)|to be restarted|outdated (binaries|hypervisor)|action required|no backup job|please insert|approv|\bcosts?\b|spend|budget|underutili|under-utili|orphan|unused|please (configure|reconfigure|migrate|remove)|needs? to be (re)?config"),
     ("no-data", "outage", r"absent|no (data|metrics|logs|samples)|stale|not (been )?(report|scrap|receiv\w* (data|metrics))|scrape (error|fail)|(data|metrics) (is |are )?missing|heartbeat|exporter.{0,25}(fail|error|down)|nodata|not collect"),
     ("hardware", "degradation", r"temperature|\bfans?\b|voltage|power supply|\bpsu\b|\bbatter(y|ies)\b|\braid\b|smart (status|error|attr)|bad (sector|block)|\bups\b|humidity|\becc\b|disk.{0,20}(fail|health|predict|broken)|hardware|chassis|sensor|cooling"),
     ("unreachable", "outage", r"unreachable|(network|vpn|tunnel|link|peer|bgp|interface|uplink|connectivity|dns|port).{0,35}(down|lost|loss|fail|not (connected|resolv|establish)|issue|error|drop)|packet loss|no route|can ?not (be )?(reach|connect)|not connected to|cannot resolve|icmp"),
@@ -32,7 +33,7 @@ KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     ("redundancy", "degradation", r"replicas?.{0,30}(mismatch|missing|unavailable|not|less|lower|fewer|broken)|under.?replicat|degraded (raid|cluster|array|pool|pg)|fewer|less than .{0,15}(nodes|replicas|members)|insufficient (member|replica)|not (in sync|synchroni)|out of sync|unassigned shard|redundan|unhealthy (pg|shard|node)|not ready"),
     ("capacity", "degradation", r"(disk|space|storage|memory|quota|connections?|inodes?|volume|filesystem|capacity|swap|file descriptors?|limit|pool|heap|ram)\b.{0,45}(full|high|low|usage|used|utili[sz]|exhaust|running out|run out|exceed|reach|left|over|fill|above|approach|critical)|(low|high|insufficient|exceed\w*|out of|running out).{0,25}(disk|space|memory|storage|quota|connections|inodes|capacity)|\boom|rate.?limit|throttl"),
     ("slow", "degradation", r"latenc|slow|\blag|behind|delay|queue|backlog|\bcpu\b|load (average|is|high)|response time|took (too )?long|timeouts?|duration|high (cpu|load)|pending|contention|saturat|performance"),
-    ("success", "none", r"(succeeded|completed successfully|finished successfully|was successful|completed\.?$|has been completed)"),
+    ("success", "none", r"succeeded|(?<!no )(?<!not )\bsuccessful(ly)?\b|: success\b|fresh snapshots|\brevived\b|completed\.?$|has been completed"),
     ("errors", "degradation", r"error|fail|restart|crash|flap|issue|problem|disrupt|partial|degrad|intermittent|incident|elevated|reject|dropp|abort|investigat|unhealthy|timed? ?out|interrupt|unable"),
 ]]
 ATTACK = re.compile(r"brute.?force|\bscan|probing|flood|dos\b|ddos|injection|exploit|phish|spray|crawl|attempt|traversal|failed (login|auth)|\bbf\b|enumerat", re.I)
@@ -47,6 +48,10 @@ def kind(row: dict) -> tuple[str, str]:
     text = re.sub(r"([a-z])([A-Z])", r"\1 \2", f"{row['title']} | {row['summary']}")
     if row["source"] == "cve":
         return "software-flaw", "vulnerability"
+    if row["source"] == "endoflife-date/endoflife.date":
+        return "end-of-support", "update"
+    if row["source"] in SETTINGS:
+        return "misconfiguration", "vulnerability"
     if row["source"] in SECURITY or re.search(r"attack|malware|intrusion|brute.?force|suspicious|unauthori[sz]ed (access|login)", text, re.I):
         if WEAK.search(text):
             return "misconfiguration", "vulnerability"
@@ -66,7 +71,7 @@ def kind(row: dict) -> tuple[str, str]:
 if __name__ == "__main__":
     made = ROOT / "data/texts.version"
     if not made.exists() or made.read_text().strip() != sources_version():
-        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml: run gather.py first")
+        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml and data/formats.toml: run gather.py first")
     gold = load()
     guesses = [(kind(r)[1], r["nature"], r.get("also")) for r in gold]
     print(f"right nature on the {len(gold)} labeled by hand: {sum(g in (a, b) for g, a, b in guesses) / len(gold):.0%}")
@@ -74,8 +79,15 @@ if __name__ == "__main__":
         print(f"  of {nature}, found {sum(g == a for g, a, _ in guesses if a == nature) / sum(a == nature for _, a, _ in guesses):.0%}", end="")
     rows = [json.loads(line) for line in (ROOT / "data/texts.jsonl").open()]
     counts, taken, sources, examples = Counter(dict.fromkeys(ALL.items(), 0)), Counter(), defaultdict(Counter), defaultdict(list)
+    variations, formats = Counter(), {}
     for row in rows:
+        # What comes from one format is almost the same text: the first counts, with its kind for all of them.
+        if row.get("format") in formats:
+            variations[formats[row["format"]]] += 1
+            continue
         found = kind(row)
+        if "format" in row:
+            formats[row["format"]] = found
         counts[found] += 1
         taken[found] += row["taken"]
         sources[found][row["source"]] += 1
@@ -83,11 +95,11 @@ if __name__ == "__main__":
     print()
     right = sum(g in (a, b) for g, a, b in guesses) / len(gold)
     # raw.py compares it, so that the page doesn't show the counts of other sources.
-    summary = {"sources": sources_version(), "texts": len(rows), "taken": sum(r["taken"] for r in rows), "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
-               "kinds": {k: {"nature": n, "texts": c, "sources": len(sources[k, n])} for (k, n), c in sorted(counts.items(), key=lambda c: (c[1], c[0]))}}
+    summary = {"sources": sources_version(), "texts": sum(counts.values()), "taken": sum(taken.values()), "formats": len(formats), "variations": sum(variations.values()), "unknown variations": variations["?", "?"], "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
+               "kinds": {k: {"nature": n, "texts": c, "variations": variations[k, n], "sources": len(sources[k, n])} for (k, n), c in sorted(counts.items(), key=lambda c: (c[1], c[0]))}}
     (ROOT / "data/rough.json").write_text(json.dumps(summary, indent=1) + "\n")
     for found, count in sorted(counts.items(), key=lambda c: (c[0][1], -c[1])):
-        print(f"{found[1]:14} {found[0]:17} {count:6} {taken[found]:6} taken  {len(sources[found]):2} sources, most from " + ", ".join(f"{s.split('/')[-1]} {n}" for s, n in sources[found].most_common(3)))
+        print(f"{found[1]:14} {found[0]:17} {count:6} {taken[found]:6} taken {variations[found]:5} variations  {len(sources[found]):2} sources, most from " + ", ".join(f"{s.split('/')[-1]} {n}" for s, n in sources[found].most_common(3)))
         if "--examples" in sys.argv:
             for row in sorted(examples[found], key=lambda r: r["id"])[:5]:
                 print("       ", row["title"][:70], "|", row["summary"][:90])

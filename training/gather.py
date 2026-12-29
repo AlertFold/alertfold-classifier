@@ -1,10 +1,11 @@
 """Turns the raw sources into alerts, with a title and a summary: data/texts.jsonl
 
 Reads what training/raw.py downloaded. Then it removes what isn't in English, what repeats and
-what has no meaning, and marks as taken at most LIMIT texts of each source. Nothing gets a
-label here.
+what has no meaning, and marks as taken at most LIMIT texts of each source. Last, it adds the
+formats of data/formats.toml. Nothing gets a label here.
 """
 
+import ast
 import csv
 import hashlib
 import io
@@ -17,6 +18,7 @@ import yaml
 
 from common import ROOT
 from fill import fill, unfilled
+from formats import rows as formats
 from raw import SOURCES, is_there, place, sources_version
 
 LIMIT = 800
@@ -266,6 +268,125 @@ def systemd(folder):
             yield re.sub(r"@(\w+)@", r"{\1}", subject[1]), re.sub(r"@(\w+)@", r"{\1}", block.partition("\n\n")[2])
 
 
+def message(node: ast.expr) -> str:
+    """A text in Python, with the values that it puts inside as placeholders."""
+    if isinstance(node, ast.Constant):
+        return str(node.value)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return message(node.left) + message(node.right)
+    if not isinstance(node, ast.JoinedStr):
+        return "{{ value }}"
+    text = ""
+    for part in node.values:
+        if isinstance(part, ast.Constant):
+            # "3" and not "3 days", when the unit is in the text.
+            text = re.sub(r"\{\{ [\w.]+ \}\}$", "{{ count }}", text) if re.match(r" (day|hour|minute|month)s?\b", part.value) else text
+            text += part.value
+        else:
+            called = [n.func for n in ast.walk(part.value) if isinstance(n, ast.Call)]
+            named = [ast.unparse(n) for n in ast.walk(part.value) if isinstance(n, (ast.Attribute, ast.Name)) and n not in called]
+            counts = isinstance(part.value, ast.Call) and ast.unparse(part.value.func) == "len"
+            text += "{{ " + ("count" if counts or not named else re.sub(r"[^\w.].*", "", named[0]) or "value") + " }}"
+    return text
+
+
+def says(text: str) -> bool:
+    """Whether a message has words of its own, and not only values: some come whole from a function."""
+    return len(re.findall(r"[A-Za-z]{2,}", re.sub(r"\{\{.*?\}\}", " ", text))) > 1
+
+
+def failures(body: list[ast.stmt]) -> list[str]:
+    """The message of each report of Prowler that ends with the status FAIL, in the order of the code.
+
+    It follows each way through the code. A way is the status and the last message. What it says with
+    the status PASS isn't the message of a later FAIL.
+    """
+    start, found = {(None, None)}, {}
+
+    def end(ways):
+        found.update({(said.lineno, said.col_offset): said for status, said in ways if status == "FAIL" and said})
+
+    def follow(body, ways, jumps):
+        here = None     # the message of this block that still waits for its status
+        for step in body:
+            target = step.targets[0] if isinstance(step, ast.Assign) else None
+            if isinstance(target, ast.Name) and target.id.endswith("report"):
+                end(ways)
+                ways = start
+            elif isinstance(target, ast.Attribute) and target.attr == "status":
+                status = step.value.value if isinstance(step.value, ast.Constant) else "?"
+                ways = {(status, said if before in (None, status) or (said and said is here) else False) for before, said in ways}
+                here = None
+            elif isinstance(target, ast.Attribute) and target.attr == "status_extended":
+                ways, here = {(status, step.value) for status, _ in ways}, step.value
+            elif isinstance(step, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                end(follow(step.body, start, set()))
+            elif isinstance(step, ast.If):
+                # A PASS that became a FAIL: after "if failed_containers:", the else is for the ones that didn't.
+                other = ways - {("FAIL", False)} if isinstance(step.test, ast.Name) else ways
+                if ast.unparse(step.test).endswith(".status == 'FAIL'"):
+                    other = {way for way in ways if way[0] != "FAIL"}
+                    ways = ways - other
+                ways = follow(step.body, ways, jumps) | follow(step.orelse, other, jumps)
+            elif isinstance(step, (ast.For, ast.While)):
+                left = set()     # with break or continue
+                ways = ways | follow(step.body, ways, left) | left
+                ways = follow(step.orelse, ways, jumps) | left
+            elif isinstance(step, ast.With):
+                ways = follow(step.body, ways, jumps)
+            elif isinstance(step, ast.Try):
+                before, ways = ways, follow(step.body, ways, jumps)
+                ways = follow(step.orelse, ways, jumps).union(*(follow(h.body, before, jumps) for h in step.handlers))
+                ways = follow(step.finalbody, ways, jumps)
+            elif isinstance(step, ast.Match):
+                ways = ways.union(*(follow(case.body, ways, jumps) for case in step.cases))
+            elif isinstance(step, (ast.Break, ast.Continue)):
+                jumps |= ways
+                return set()
+            elif isinstance(step, (ast.Return, ast.Raise)):
+                end(ways)
+                return set()
+        return ways
+
+    end(follow(body, start, set()))
+    return [message(found[place]) for place in sorted(found)]
+
+
+def prowler(folder):
+    """What each check says when it fails. Its title is how it should be, and that isn't an alert."""
+    for file in files(folder, ".py"):
+        about = file.with_name(file.stem + ".metadata.json")
+        if about.exists():
+            risk = json.loads(about.read_text()).get("Risk", "")
+            for text in failures(ast.parse(file.read_text()).body):
+                if says(text):
+                    yield text, risk
+
+
+def kics(folder):
+    for file in files(folder, "metadata.json"):
+        if "openAPI" in file.parts:     # how the documentation of an API is written
+            continue
+        about = json.loads(file.read_text())
+        yield about.get("queryName", ""), about.get("descriptionText", "")
+
+
+# Words of a title that is how a setting should be. That isn't an alert.
+WANTED = re.compile(r"^(ensure|enable|disabl(e|ing)|disallow|do not|delete|manage|prevent|protecting|reduce|restrict|send|verify)\b|^no (plaintext|sensitive|unauthorized|wildcard)\b"
+                    r"|\b(should|must|ensure|validate)\b|\buses (the )?latest\b", re.I)
+
+
+def trivy(folder):
+    for file in files(folder, ".rego"):
+        lines = [line[2:] for line in file.read_text().split("# METADATA\n", 1)[-1].split("\npackage ")[0].split("\n") if line.startswith("# ")]
+        try:
+            about = yaml.load("\n".join(lines), LOADER)
+        except yaml.YAMLError:
+            continue
+        if isinstance(about, dict) and not WANTED.search(str(about.get("title"))):
+            yield str(about.get("title") or ""), str(about.get("description") or "")
+
+
 def table(name, title, summary):
     def read(folder):
         with (folder / name).open() as opened:
@@ -303,6 +424,7 @@ OTHERS = {
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
+    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy,
 }
 
 
@@ -367,7 +489,7 @@ def main():
             shapes.add(same(title, summary))
             whole = f"{title} {summary}"
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
-            why = ("no title" if not title else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
+            why = ("no title" if not re.search(r"[^\W\d_]", title) else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
                    else "not English" if not english(whole) else "repeated" if shapes & seen else None)
             if why:
                 reasons[why] += 1
@@ -379,11 +501,13 @@ def main():
         # By the digest: the same ones each time, from anywhere in the source.
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
         counts[source["name"]]["taken"] = min(len(mine), LIMIT)
-    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    made = formats()
+    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made))
     (ROOT / "data/texts.version").write_text(sources_version() + "\n")
     for name, count in counts.items():
         print(f"{name:45} {count['found']:7} found {count['kept']:6} kept {count['taken']:5} taken")
     print(len(rows), "texts,", sum(r["taken"] for r in rows), "taken. Left out:", dict(reasons))
+    print("And", len(made), "texts from", len({r["format"] for r in made}), "formats of data/formats.toml")
 
 
 if __name__ == "__main__":

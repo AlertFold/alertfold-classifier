@@ -29,34 +29,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 42,465 alerts, without what repeats. `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 45,900 alerts, without what repeats. With them and the 151 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,407 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,390 texts fit no words. We want at least 500 of each kind, from several sources.
 
-| Kind | Nature | Texts, roughly | Sources | |
-|---|---|---|---|---|
-| `success` | none | 17 | 6 | **Look for more** |
-| `installed` | update | 83 | 8 | **Look for more** |
-| `available` | update | 95 | 11 | **Look for more** |
-| `action-needed` | task | 126 | 17 | **Look for more** |
-| `end-of-support` | update | 161 | 10 | **Look for more** |
-| `other` | none | 174 | 5 | **Look for more** |
-| `misconfiguration` | vulnerability | 227 | 19 | **Look for more** |
-| `redundancy` | degradation | 279 | 19 | **Look for more** |
-| `deadline` | task | 290 | 17 | **Look for more** |
-| `no-data` | outage | 337 | 23 | **Look for more** |
-| `job-failed` | task | 419 | 29 | **Look for more** |
-| `deploy-failed` | task | 460 | 25 | **Look for more** |
-| `attack` | security | 480 | 11 | **Look for more** |
-| `sensitive-change` | security | 1,417 | 9 | Enough |
-| `unreachable` | outage | 1,571 | 23 | Enough |
-| `capacity` | degradation | 1,592 | 28 | Enough |
-| `hardware` | degradation | 1,659 | 19 | Enough |
-| `software-flaw` | vulnerability | 2,106 | 4 | Enough |
-| `down` | outage | 3,127 | 27 | Enough |
-| `intrusion` | security | 4,413 | 13 | Enough |
-| `slow` | degradation | 5,154 | 31 | Enough |
-| `errors` | degradation | 9,871 | 31 | Enough |
+[formats.toml](formats.toml) has 151 messages. Tools really send them, and their text is copied from the code of each one, except
+for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
+2,044 variations apart, because they say almost the same. 214 of them fit no words. They must never be used to test a model.
+
+| Kind | Nature | Texts, roughly | Variations | Sources | |
+|---|---|---|---|---|---|
+| `success` | none | 81 | 317 | 24 | **Look for more** |
+| `installed` | update | 90 | 78 | 15 | **Look for more** |
+| `available` | update | 110 | 173 | 21 | **Look for more** |
+| `action-needed` | task | 139 | 47 | 21 | **Look for more** |
+| `end-of-support` | update | 172 | 424 | 12 | Enough with variations |
+| `other` | none | 177 | 7 | 8 | **Look for more** |
+| `redundancy` | degradation | 279 | 0 | 19 | **Look for more** |
+| `deadline` | task | 292 | 26 | 18 | **Look for more** |
+| `no-data` | outage | 338 | 15 | 24 | **Look for more** |
+| `job-failed` | task | 445 | 384 | 40 | Enough with variations |
+| `deploy-failed` | task | 465 | 123 | 31 | Enough with variations |
+| `attack` | security | 480 | 0 | 11 | **Look for more** |
+| `sensitive-change` | security | 1,417 | 0 | 9 | Enough |
+| `unreachable` | outage | 1,574 | 43 | 25 | Enough |
+| `capacity` | degradation | 1,593 | 42 | 30 | Enough |
+| `hardware` | degradation | 1,659 | 0 | 19 | Enough |
+| `software-flaw` | vulnerability | 2,106 | 0 | 4 | Enough |
+| `down` | outage | 3,132 | 32 | 30 | Enough |
+| `misconfiguration` | vulnerability | 3,665 | 0 | 22 | Enough |
+| `intrusion` | security | 4,413 | 0 | 13 | Enough |
+| `slow` | degradation | 5,154 | 0 | 31 | Enough |
+| `errors` | degradation | 9,880 | 119 | 40 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -134,15 +138,24 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [jhuckaby/Cronicle](https://github.com/jhuckaby/Cronicle) | Scheduled jobs: what Cronicle sends | MIT | [`e47e3dbbce`](https://github.com/jhuckaby/Cronicle/tree/e47e3dbbce82a87b4682e4dd7a81a6409dc3e30c) | 6 | 3 KB |
 | [systemd/systemd](https://github.com/systemd/systemd) | What systemd writes about services and jobs | LGPL-2.1-or-later | [`117027911e`](https://github.com/systemd/systemd/tree/117027911e0723a497885b6709775247357a206c) | 1 | 40 KB |
 | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) | Deployments: what Argo CD sends | Apache-2.0 | [`afca940b99`](https://github.com/argoproj/argo-cd/tree/afca940b99eef84f44618ef3f57b50320ae827da) | 8 | 18 KB |
+| [pbs-plus/pbs-plus](https://github.com/pbs-plus/pbs-plus) | Backups with PBS Plus: what it sends | MIT | [`94aba49a70`](https://github.com/pbs-plus/pbs-plus/tree/94aba49a703e93bfa967834e9c4e79d5e6d0500b) | 22 | 4 KB |
+| [nicotsx/zerobyte](https://github.com/nicotsx/zerobyte) | Backups with Zerobyte: what it sends | AGPL-3.0 | [`28f268dcab`](https://github.com/nicotsx/zerobyte/tree/28f268dcab80a43afc1f075b16e043c8f2f62f80) | 1 | 17 KB |
+| [coollabsio/coolify](https://github.com/coollabsio/coolify) | Deployments, backups and servers: what Coolify sends | Apache-2.0 | [`93b31072a0`](https://github.com/coollabsio/coolify/tree/93b31072a023f48bc26a1fc873e4be7d19028672) | 55 | 222 KB |
+| [jenkinsci/jenkins](https://github.com/jenkinsci/jenkins) | What Jenkins shows to its administrators | MIT | [`74f27134e6`](https://github.com/jenkinsci/jenkins/tree/74f27134e6c6ae99013cca60309fe8f9880c1abd) | 33 | 26 KB |
 
 ## Updates
 
 | Source | What | License | Version | Files | Size |
 |---|---|---|---|---|---|
 | [crazy-max/diun](https://github.com/crazy-max/diun) | New container images: what Diun sends | MIT | [`585c88dfb7`](https://github.com/crazy-max/diun/tree/585c88dfb72881550669cc9629e66d447d151f42) | 39 | 105 KB |
-| [containrrr/watchtower](https://github.com/containrrr/watchtower) | Updated containers: what Watchtower sends | Apache-2.0 | [`ca0e86e824`](https://github.com/containrrr/watchtower/tree/ca0e86e824ec05389ab972ea97d04d4bf0476e90) | 21 | 79 KB |
+| [containrrr/watchtower](https://github.com/containrrr/watchtower) | Updated containers: what Watchtower sends | Apache-2.0 | [`ca0e86e824`](https://github.com/containrrr/watchtower/tree/ca0e86e824ec05389ab972ea97d04d4bf0476e90) | 23 | 103 KB |
 | [mvo5/unattended-upgrades](https://github.com/mvo5/unattended-upgrades) | Updates of Debian and Ubuntu: its messages, in the code | GPL-2.0-or-later | [`7ad40e4d10`](https://github.com/mvo5/unattended-upgrades/tree/7ad40e4d1007aae7b18f2d934886221677415362) | 1 | 137 KB |
 | [home-assistant/core](https://github.com/home-assistant/core) | Home Assistant: what its integrations ask to repair or update, among other texts | Apache-2.0 | [`1fe679f4b5`](https://github.com/home-assistant/core/tree/1fe679f4b5221e52253fedf700e4737c778b0b15) | 1,186 | 6 MB |
+| [rpm-software-management/dnf](https://github.com/rpm-software-management/dnf) | Updates of Fedora and others: what dnf-automatic sends | GPL-2.0-or-later | [`8b68b9c0a4`](https://github.com/rpm-software-management/dnf/tree/8b68b9c0a4b1a50d38bdc7dc681e7ecbb4cb5187) | 1 | 7 KB |
+| [liske/needrestart](https://github.com/liske/needrestart) | What has to be restarted after an update | GPL-2.0-or-later | [`42452958e2`](https://github.com/liske/needrestart/tree/42452958e2739b1c7d1ccb262a7e8cf1f451da0d) | 2 | 50 KB |
+| [nextcloud/server](https://github.com/nextcloud/server) | Updates of Nextcloud and its apps: what it sends | AGPL-3.0 | [`9bc20d5a1b`](https://github.com/nextcloud/server/tree/9bc20d5a1b7e1e1aa502208cbc8bf44291f3d39a) | 2 | 8 KB |
+| [getwud/wud](https://github.com/getwud/wud) | New container images: what What's up Docker sends | MIT | [`49de2a56c6`](https://github.com/getwud/wud/tree/49de2a56c629a960b31129304bc788b800955963) | 1 | 52 KB |
+| [endoflife-date/endoflife.date](https://github.com/endoflife-date/endoflife.date) | Dates of the end of support of 490 products | MIT | [`04b0732fbc`](https://github.com/endoflife-date/endoflife.date/tree/04b0732fbc1f428c0aa32d78d678acec1f13e551) | 490 | 3 MB |
 
 ## Messages about attacks
 
@@ -150,6 +163,14 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 |---|---|---|---|---|---|
 | [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends, and log lines of attacks on 80 services | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 118 | 347 KB |
 | [crowdsecurity/crowdsec](https://github.com/crowdsecurity/crowdsec) | What CrowdSec sends | MIT | [`812f8b1023`](https://github.com/crowdsecurity/crowdsec/tree/812f8b102336812ee8540c1ca3276c6bf40aca00) | 7 | 8 KB |
+
+## Security settings
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [prowler-cloud/prowler](https://github.com/prowler-cloud/prowler) | Unsafe settings in clouds, Kubernetes, GitHub and Microsoft 365: what Prowler says when a check fails, in the code | Apache-2.0 | [`f15e0fbc29`](https://github.com/prowler-cloud/prowler/tree/f15e0fbc29140fedd21736588cf2cc5bec4a4194) | 5,936 | 11 MB |
+| [Checkmarx/kics](https://github.com/Checkmarx/kics) | Unsafe settings in Terraform, Kubernetes, Docker and others | Apache-2.0 | [`535abc54eb`](https://github.com/Checkmarx/kics/tree/535abc54eb2aa5e09b2800e0a008b10e2bf2296b) | 1,813 | 1 MB |
+| [aquasecurity/trivy-checks](https://github.com/aquasecurity/trivy-checks) | Unsafe settings that Trivy finds | MIT | [`fd2e4aa176`](https://github.com/aquasecurity/trivy-checks/tree/fd2e4aa176435993db3234b315a0fd87232efaff) | 1,103 | 2 MB |
 
 ## Incidents
 

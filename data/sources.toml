@@ -466,7 +466,7 @@ what = "Updated containers: what Watchtower sends"
 license = "Apache-2.0"
 license-file = "LICENSE.md"
 commit = "ca0e86e824ec05389ab972ea97d04d4bf0476e90"
-files = ["/pkg/notifications/", "/docs/notifications.md"]
+files = ["/pkg/notifications/", "/docs/notifications.md", "/pkg/container/client.go", "/internal/actions/update.go"]
 
 [[repository]]
 name = "mvo5/unattended-upgrades"
@@ -506,6 +506,118 @@ what = "What CrowdSec sends"
 license = "MIT"
 commit = "812f8b102336812ee8540c1ca3276c6bf40aca00"
 files = ["/cmd/notification-*/*.yaml"]
+
+[[repository]]
+name = "prowler-cloud/prowler"
+group = "Security settings"
+use = "alerts"
+what = "Unsafe settings in clouds, Kubernetes, GitHub and Microsoft 365: what Prowler says when a check fails, in the code"
+license = "Apache-2.0"
+commit = "f15e0fbc29140fedd21736588cf2cc5bec4a4194"
+files = ["/prowler/providers/**/*.metadata.json", "/prowler/providers/*/services/**/*.py"]
+
+[[repository]]
+name = "Checkmarx/kics"
+group = "Security settings"
+use = "alerts"
+what = "Unsafe settings in Terraform, Kubernetes, Docker and others"
+license = "Apache-2.0"
+commit = "535abc54eb2aa5e09b2800e0a008b10e2bf2296b"
+files = ["/assets/queries/**/metadata.json"]
+
+[[repository]]
+name = "aquasecurity/trivy-checks"
+group = "Security settings"
+use = "alerts"
+what = "Unsafe settings that Trivy finds"
+license = "MIT"
+commit = "fd2e4aa176435993db3234b315a0fd87232efaff"
+files = ["/checks/**/*.rego"]
+
+[[repository]]
+name = "pbs-plus/pbs-plus"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups with PBS Plus: what it sends"
+license = "MIT"
+commit = "94aba49a703e93bfa967834e9c4e79d5e6d0500b"
+files = ["/internal/server/notification/templates/default/*.txt.hbs"]
+
+[[repository]]
+name = "nicotsx/zerobyte"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Backups with Zerobyte: what it sends"
+license = "AGPL-3.0"
+commit = "28f268dcab80a43afc1f075b16e043c8f2f62f80"
+files = ["/app/server/modules/notifications/notifications.service.ts"]
+
+[[repository]]
+name = "coollabsio/coolify"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "Deployments, backups and servers: what Coolify sends"
+license = "Apache-2.0"
+commit = "93b31072a023f48bc26a1fc873e4be7d19028672"
+files = ["/app/Notifications/"]
+
+[[repository]]
+name = "jenkinsci/jenkins"
+group = "Backups, jobs and deployments"
+use = "alerts"
+what = "What Jenkins shows to its administrators"
+license = "MIT"
+license-file = "LICENSE.txt"
+commit = "74f27134e6c6ae99013cca60309fe8f9880c1abd"
+files = ["/core/src/main/resources/**/message.properties"]
+
+[[repository]]
+name = "rpm-software-management/dnf"
+group = "Updates"
+use = "alerts"
+what = "Updates of Fedora and others: what dnf-automatic sends"
+license = "GPL-2.0-or-later"
+license-file = "dnf/automatic/emitter.py"
+commit = "8b68b9c0a4b1a50d38bdc7dc681e7ecbb4cb5187"
+files = ["/dnf/automatic/emitter.py"]
+
+[[repository]]
+name = "liske/needrestart"
+group = "Updates"
+use = "alerts"
+what = "What has to be restarted after an update"
+license = "GPL-2.0-or-later"
+license-file = "needrestart"
+commit = "42452958e2739b1c7d1ccb262a7e8cf1f451da0d"
+files = ["/needrestart", "/perl/lib/NeedRestart/UI/stdio.pm"]
+
+[[repository]]
+name = "nextcloud/server"
+group = "Updates"
+use = "alerts"
+what = "Updates of Nextcloud and its apps: what it sends"
+license = "AGPL-3.0"
+license-file = "COPYING"
+commit = "9bc20d5a1b7e1e1aa502208cbc8bf44291f3d39a"
+files = ["/apps/updatenotification/lib/Notification/"]
+
+[[repository]]
+name = "getwud/wud"
+group = "Updates"
+use = "alerts"
+what = "New container images: what What's up Docker sends"
+license = "MIT"
+commit = "49de2a56c629a960b31129304bc788b800955963"
+files = ["/app/triggers/providers/Trigger.ts"]
+
+[[repository]]
+name = "endoflife-date/endoflife.date"
+group = "Updates"
+use = "alerts"
+what = "Dates of the end of support of 490 products"
+license = "MIT"
+commit = "04b0732fbc1f428c0aa32d78d678acec1f13e551"
+files = ["/products/*.md"]
 
 [[dataset]]
 name = "status-pages"
