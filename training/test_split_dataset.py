@@ -149,6 +149,155 @@ class TestSplitFreezeAndNatureSync(unittest.TestCase):
             self.assertFalse(ok)
             self.assertTrue(any("nature mismatch" in f for f in rep["failures"]))
 
+    def test_freeze_splits_train_only_templates_preserves_eval_and_no_dups(self) -> None:
+        pp = LogPreprocessor()
+        with tempfile.TemporaryDirectory() as tmp:
+            v1_dir = Path(tmp) / "v1"
+            v1_dir.mkdir()
+
+            def _mk_tpl(tag: str, kind: str, inc: str | None = None) -> dict:
+                msg = f"freeze train only {tag} unique alert"
+                m = pp.mask_message(msg)
+                return {
+                    "template_hash": template_hash(m),
+                    "raw_message": msg,
+                    "masked_template": m,
+                    "kind": kind,
+                    "nature": canonical_nature(kind),
+                    "also": None,
+                    "incident_id": inc,
+                }
+
+            tr1, tr2 = _mk_tpl("tr1", "down", "inc_tr"), _mk_tpl("tr2", "errors", "inc_tr")
+            va1, va2 = _mk_tpl("va1", "available", "inc_va"), _mk_tpl("va2", "installed", "inc_va")
+            te1, te2 = _mk_tpl("te1", "deadline", "inc_te"), _mk_tpl("te2", "action-needed", "inc_te")
+
+            (v1_dir / "train_templates.jsonl").write_text(json.dumps(tr1) + "\n" + json.dumps(tr2) + "\n")
+            (v1_dir / "val_templates.jsonl").write_text(json.dumps(va1) + "\n" + json.dumps(va2) + "\n")
+            (v1_dir / "test_templates.jsonl").write_text(json.dumps(te1) + "\n" + json.dumps(te2) + "\n")
+
+            def _mk_pair(a: dict, b: dict, score: float, inc: str) -> dict:
+                return {
+                    "a": a["raw_message"],
+                    "b": b["raw_message"],
+                    "score": score,
+                    "template_hash_a": a["template_hash"],
+                    "template_hash_b": b["template_hash"],
+                    "incident_id": inc,
+                }
+
+            dp_tr, dp_va, dp_te = _mk_pair(tr1, tr2, 0.9, "inc_tr"), _mk_pair(va1, va2, 0.9, "inc_va"), _mk_pair(te1, te2, 0.9, "inc_te")
+            ip_tr, ip_va, ip_te = _mk_pair(tr1, tr2, 0.75, "inc_tr"), _mk_pair(va1, va2, 0.75, "inc_va"), _mk_pair(te1, te2, 0.75, "inc_te")
+
+            (v1_dir / "train_dedup_pairs.jsonl").write_text(json.dumps(dp_tr) + "\n")
+            (v1_dir / "val_dedup_pairs.jsonl").write_text(json.dumps(dp_va) + "\n")
+            (v1_dir / "test_dedup_pairs.jsonl").write_text(json.dumps(dp_te) + "\n")
+            (v1_dir / "train_issue_pairs.jsonl").write_text(json.dumps(ip_tr) + "\n")
+            (v1_dir / "val_issue_pairs.jsonl").write_text(json.dumps(ip_va) + "\n")
+            (v1_dir / "test_issue_pairs.jsonl").write_text(json.dumps(ip_te) + "\n")
+
+            # Train-only incoming templates + train-only incoming pairs
+            new_tr = _mk_tpl("tr_new", "success")
+            tr1_upd = {**tr1, "kind": "no-data", "nature": canonical_nature("no-data"), "label_source": "human"}
+            sp_only, fp_only, _ = sd.apply_frozen_splits(
+                [tr1_upd, tr2, new_tr],
+                {"dedup_pairs": [dp_tr], "issue_pairs": [ip_tr]},
+                v1_dir,
+                new_items_split="train",
+                allow_eval_updates=False,
+            )
+            # Val/test templates and pairs MUST be preserved 100% verbatim
+            self.assertEqual([r["template_hash"] for r in sp_only["val"]], sorted([va1["template_hash"], va2["template_hash"]]))
+            self.assertEqual([r["template_hash"] for r in sp_only["test"]], sorted([te1["template_hash"], te2["template_hash"]]))
+            self.assertEqual(fp_only["dedup_pairs"]["val"], [dp_va])
+            self.assertEqual(fp_only["dedup_pairs"]["test"], [dp_te])
+            self.assertEqual(fp_only["issue_pairs"]["val"], [ip_va])
+            self.assertEqual(fp_only["issue_pairs"]["test"], [ip_te])
+            self.assertEqual(len(sp_only["train"]), 3)
+
+            # Full incoming templates (including val/test) MUST NOT duplicate frozen rows
+            sp_full, fp_full, _ = sd.apply_frozen_splits(
+                [tr1_upd, tr2, va1, va2, te1, te2, new_tr],
+                {"dedup_pairs": [dp_tr, dp_va, dp_te], "issue_pairs": [ip_tr, ip_va, ip_te]},
+                v1_dir,
+                new_items_split="train",
+                allow_eval_updates=False,
+            )
+            self.assertEqual(len(sp_full["val"]), 2)
+            self.assertEqual(len(sp_full["test"]), 2)
+            self.assertEqual(len(sp_full["train"]), 3)
+            self.assertEqual(len(fp_full["dedup_pairs"]["val"]), 1)
+            self.assertEqual(len(fp_full["dedup_pairs"]["test"]), 1)
+            self.assertEqual(len(fp_full["issue_pairs"]["val"]), 1)
+            self.assertEqual(len(fp_full["issue_pairs"]["test"]), 1)
+
+    def test_panel_secondary_to_also_validation_and_split_survival(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            v1_dir = d / "v1"
+            v1_dir.mkdir()
+            pp = LogPreprocessor()
+
+            raw_a = "db replica lagged behind primary by 45s"
+            raw_b = "tls certificate expires in 5 days"
+            raw_c = "worker exited with status 137"
+            raw_d = "pod pending due to insufficient cpu"
+            existing = d / "existing.jsonl"
+            panel = d / "panel.jsonl"
+            existing.write_text(
+                "".join(
+                    json.dumps({"raw_message": m, "kind": "down", "nature": "outage", "also": "degradation", "label_source": "consensus"}) + "\n"
+                    for m in (raw_a, raw_b, raw_c, raw_d)
+                )
+            )
+            panel.write_text(
+                "".join(
+                    [
+                        # 1. Valid nature secondary overrides stale meta["also"] ("degradation" -> "task")
+                        json.dumps({"text": raw_a, "label": "slow", "also": "degradation", "secondary": "task", "source": "human:leon"}) + "\n",
+                        # 2. Redundant secondary matching primary nature normalizes to None
+                        json.dumps({"text": raw_b, "label": "deadline", "also": "degradation", "secondary": "task", "source": "unanimous"}) + "\n",
+                        # 3. Explicit null secondary on panel row clears stale meta["also"]
+                        json.dumps({"text": raw_c, "label": "down", "also": "degradation", "secondary": None, "source": "unanimous"}) + "\n",
+                        # 4. Kind-level secondary (from majority_3_2 fallback) maps to nature
+                        json.dumps({"text": raw_d, "label": "capacity", "also": "security", "secondary": "deadline", "source": "majority_3_2"}) + "\n",
+                    ]
+                )
+            )
+            rows, _ = bt.merge_templates(existing_paths=[existing], panel_override_paths=[panel])
+            by_msg = {r["raw_message"]: r for r in rows}
+            self.assertEqual(by_msg[raw_a]["also"], "task")
+            self.assertIsNone(by_msg[raw_b]["also"])
+            self.assertIsNone(by_msg[raw_c]["also"])
+            self.assertEqual(by_msg[raw_d]["also"], "task")
+            self.assertEqual(by_msg[raw_d]["secondary_kind"], "deadline")
+
+            # Verify invalid secondary and invalid also fail fast
+            bad_sec = d / "bad_sec.jsonl"
+            bad_sec.write_text(json.dumps({"text": raw_a, "label": "slow", "secondary": "not-a-nature", "source": "human"}) + "\n")
+            with self.assertRaises(ValueError):
+                bt.merge_templates(panel_override_paths=[bad_sec])
+
+            bad_also = d / "bad_also.jsonl"
+            bad_also.write_text(json.dumps({"raw_message": raw_a, "kind": "slow", "also": "errors", "label_source": "consensus"}) + "\n")
+            with self.assertRaises(ValueError):
+                bt.merge_templates(consensus_paths=[bad_also])
+
+            # Verify row["also"] survives split_dataset.py (both fresh split and frozen split)
+            sp = sd.split_templates(rows, val_ratio=0.25, test_ratio=0.25, seed=42)
+            all_emitted = {r["raw_message"]: r for srows in sp.values() for r in srows}
+            self.assertEqual(all_emitted[raw_a]["also"], "task")
+            self.assertIsNone(all_emitted[raw_b]["also"])
+            self.assertIsNone(all_emitted[raw_c]["also"])
+            self.assertEqual(all_emitted[raw_d]["also"], "task")
+            for sname, srows in sp.items():
+                sd._write_jsonl(v1_dir / f"{sname}_templates.jsonl", srows)
+            sp_fr, _, _ = sd.apply_frozen_splits(rows, {}, v1_dir, new_items_split="train", allow_eval_updates=False)
+            fr_emitted = {r["raw_message"]: r for srows in sp_fr.values() for r in srows}
+            self.assertEqual(fr_emitted[raw_a]["also"], "task")
+            self.assertEqual(fr_emitted[raw_d]["also"], "task")
+            self.assertIsNotNone(pp.mask_message(raw_a))
+
 
 if __name__ == "__main__":
     unittest.main()

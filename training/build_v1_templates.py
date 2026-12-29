@@ -68,17 +68,40 @@ def _normalize_row(
 
     also = row.get("also")
     sec_kind = row.get("secondary_kind")
-    sec_raw = row.get("secondary")
-    if isinstance(sec_raw, str) and sec_raw.strip():
-        sr = sec_raw.strip()
-        if sr in NATURE_SET and also is None:
-            also = sr
-        elif sr in KIND_TO_NATURE and sec_kind is None:
-            sec_kind = sr
-            if also is None and KIND_TO_NATURE[sr] != exp_nature:
-                also = KIND_TO_NATURE[sr]
-    if also == "none" and exp_nature != "none":
-        also = None
+    is_panel = default_source == "panel_consensus"
+    if "secondary" in row:
+        sec_raw = row.get("secondary")
+        if sec_raw is None or (isinstance(sec_raw, str) and not sec_raw.strip()):
+            if is_panel:
+                also = None
+        elif isinstance(sec_raw, str):
+            sr = sec_raw.strip()
+            if sr in NATURE_SET:
+                if is_panel or also is None or (isinstance(also, str) and not also.strip()):
+                    also = sr
+            elif sr in KIND_TO_NATURE:
+                if sec_kind is None:
+                    sec_kind = sr
+                mapped = KIND_TO_NATURE[sr]
+                if is_panel or also is None or (isinstance(also, str) and not also.strip()):
+                    also = mapped if mapped != exp_nature else None
+            else:
+                raise ValueError(
+                    f"Unknown secondary nature/kind: {sr!r} "
+                    f"(expected a canonical nature in {sorted(NATURE_SET)} or a known kind)"
+                )
+        else:
+            raise ValueError(f"Invalid secondary value (expected str or None): {sec_raw!r}")
+
+    if isinstance(also, str):
+        also = also.strip() or None
+    if also is not None:
+        if not isinstance(also, str) or also not in NATURE_SET:
+            raise ValueError(
+                f"Invalid nature in 'also': {also!r} (expected one of {sorted(NATURE_SET)})"
+            )
+        if also == exp_nature or (also == "none" and exp_nature != "none"):
+            also = None
 
     prior_nature = row.get("nature")
     out: dict[str, Any] = {
