@@ -34,6 +34,7 @@ VALUES = {
     "cluster": ["prod", "acme"],
     "volume persistentvolumeclaim pvc pool datastore bucket": ["data", "backups"],
     "type method action mode": ["default"],
+    "bytes": ["812 MiB", "3.4 GiB"],
     "labels": ["instance=app-1"],
 }
 WORDS = {word: values for words, values in VALUES.items() for word in words.split()}
@@ -186,6 +187,8 @@ def fill(text: str, key: str | None = "") -> str:
         if "humanizeduration" in inside.lower():
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
+        if re.search(r"[a-z]For$|\.(for|window)$", inside.split("|")[0].strip()):
+            name = "duration"
         some = values(name)
         # In Prometheus, the state of something is a label, and never a number.
         if state := re.search(r"labels\.\w*(state|status|phase|condition)$", inside.split("|")[0].strip(), re.I):

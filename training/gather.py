@@ -451,12 +451,13 @@ def go_text(node: str, names: dict[str, str]) -> str:
 
 
 # What the last word of an expression gives, when its name doesn't say it.
-MEANS = {"cerr": "error", "lerr": "error", "rerr": "error", "Format": "timestamp", "Round": "duration", "dur": "duration", "delay": "duration", "len": "count", "int64": "count"}
+MEANS = {"getMessage": "error", "friendlyBytes": "bytes", "cerr": "error", "lerr": "error", "rerr": "error", "Format": "timestamp", "Round": "duration", "dur": "duration", "delay": "duration", "len": "count", "int64": "count"}
 
 
 def placeholder(node: str) -> str:
     """pod.Name is a pod, and err.Error() an error."""
-    words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta")]
+    words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta",
+                                                                                                                        "getName", "getNamespace", "getMetadata", "getSpec", "getStatus")]
     words[-1:] = [MEANS.get(word, word) for word in words[-1:]]
     return "{{ " + (words[-1] if words else "error" if "Error" in node else "value") + " }}"
 
@@ -522,6 +523,10 @@ def written(text: str, given: list[str]) -> str:
             return placeholder(value)
         value = next(left, "value")
         name = "{{ count }}" if sign[1] == "d" else placeholder(value)
+        # "took %.3fs" has its unit, and "after %s" can be an error or a number of attempts.
+        words = f"{name} {value}".replace("_", " ")
+        if sign[1] != "d" and re.search(r"\b(took|after) $", text[:sign.start()]) and not re.search(r"\b(err(or)?s?|\w+Err(or)?|reason|msg|message|ctx|cause)\b", words, re.I):
+            name = "{{ count }}" if re.match(r" ?([mnuµ]?s|sec(ond)?s?|min(ute)?s?|hours?|days?|[kmgt]?i?b|bytes)\b| (attempt|retr|tri|block|failure|error|message|request)", text[sign.end():], re.I) or re.search(r"count|attempts|retries|tries\b", name, re.I) else "{{ duration }}"
         # "from 3 to 12", and not the same value for two different ones.
         same = known.setdefault(name, {})
         number = same.setdefault(value, len(same) + 1)
@@ -531,7 +536,7 @@ def written(text: str, given: list[str]) -> str:
 
 
 def calls(names: str, code: str):
-    """The calls of these functions in a code of Go, but not the ones inside of a text."""
+    """The calls of these functions in a code of Go or Java, but not the ones inside of a text."""
     return (found for found in re.finditer(rf"{LETTER}|{names}\(", code) if found[0][0] not in "\"`'")
 
 
@@ -584,11 +589,63 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     return {name: text for scope in scopes for name, text in scope.items()}
 
 
+def without_comments(code: str) -> str:
+    """Go or Java without the comments, but with what looks like one inside of a text."""
+    return re.sub(rf"({GO}|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/", lambda part: part[1] or " ", code, flags=re.S)
+
+
+def go_files(folder) -> dict:
+    """The code of each file, without the comments."""
+    return {file: without_comments(file.read_text())
+            for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts}
+
+
+def pigsty(folder):
+    """Its descriptions are only the numbers and a link."""
+    for title, summary in prometheus(folder):
+        if title and " " not in title:
+            yield title, summary
+
+
+def logs(folder):
+    """What a server warns about in its log: a format with its values, or a text and the error."""
+    codes = go_files(folder)
+    # Some packages, which are the files of one folder, have a warn() of their own that takes a format, without the f in its name.
+    own = defaultdict(set)
+    for file, code in codes.items():
+        own[file.parent].update(re.findall(r"^func (?:\([^)\n]*\) )?(\w+)\(format string, \w+ \.\.\.", code, re.M))
+    for file, code in codes.items():
+        for call in calls(r"(?<!\bfmt)(?<!\berrors)\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)", code):
+            given = arguments(code[call.end() - 1:])
+            if not given or not re.match(GO, given[0]):
+                continue
+            text = go_text(given[0], {})
+            text = written(text, given[1:]) if call[0].endswith("f(") or call[0][1:-1] in own[file.parent] else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
+            if says(text):
+                yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
+
+
+def strimzi(folder):
+    """Its rules, and what its operator warns about: in its log, and in the state of a cluster."""
+    yield from prometheus(folder)
+    for file in files(folder, ".java"):
+        code = without_comments(file.read_text())
+        for call in calls(r"(?:LOGGER\.(?:warn|error)(?:Cr|Op)|buildWarningCondition)", code):
+            given = arguments(code[call.end() - 1:])
+            state = call[0].startswith("build")
+            texts = [go_text(part, {}) for part in given]
+            message = next((n for n, text in enumerate(texts) if text and (n or not state)), None)
+            if message is None or not says(texts[message]):
+                continue
+            # Both have only {}, so a %s is text: it stays one after written() and fill().
+            text = re.sub(r"%([sdv]\b)?", lambda sign: "%%%%" + sign[1] if sign[1] else "%%", texts[message])
+            text = written(text.replace("{}", "%s"), given[message + 1:])
+            yield (texts[0], text) if state and texts[0] else (text, "")
+
+
 def events(folder):
     """What a program reports to Kubernetes, from the calls in its code: a reason and a message."""
-    # Without the comments, but not what looks like one inside of a text.
-    found = {file: re.sub(rf"({GO}|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/", lambda part: part[1] or " ", file.read_text(), flags=re.S)
-             for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts}
+    found = go_files(folder)
     # The names of the reasons start with a capital, and belong to a package: the files of one folder.
     packages = {}
     for file, code in found.items():
@@ -755,7 +812,8 @@ OTHERS = {
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
-    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona, "Sonarr/Sonarr": sonarr,
+    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
