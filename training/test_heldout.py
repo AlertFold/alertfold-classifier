@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import heldout
 from common import ROOT
@@ -13,14 +15,38 @@ class Heldout(unittest.TestCase):
     def test_no_reader_for_training_knows_its_sources(self):
         sources = {s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "test"}
         self.assertEqual(sources, set(heldout.READERS))
-        self.assertEqual({row["source"] for row in TESTS}, sources)
+        self.assertEqual({row["source"] for row in TESTS}, sources | {"Emerging Threats"})
         self.assertFalse(sources & set(OTHERS))
 
     def test_labels_are_those_of_the_authors(self):
         for row in TESTS:
-            self.assertEqual(row["natures"], sorted({heldout.SYMPTOMS[word][0] for word in row["said"]}))
-            self.assertEqual(row["kinds"], sorted({kind for word in row["said"] for kind in heldout.SYMPTOMS[word][1]}))
-            self.assertTrue(row["title"] and row["summary"])
+            self.assertTrue(row["title"] and row["said"] and row["kinds"])
+            self.assertEqual(row["natures"], sorted({heldout.NATURE[kind] for kind in row["kinds"]}))
+            if row["source"] == "cloud-incident-reports":
+                self.assertEqual(row["kinds"], sorted({kind for word in row["said"] for kind in heldout.SYMPTOMS[word]}))
+
+    def test_rules_without_the_license_of_snort(self):
+        rows = [json.loads(line) for line in heldout.RULES.read_text().splitlines()]
+        self.assertTrue(all(2000000 <= row["sid"] <= 2799999 and row["message"].startswith("ET ") for row in rows))
+        self.assertIn("Redistribution and use", heldout.RULES.with_suffix(".LICENSE").read_text())
+
+    def test_events_of_teleport(self):
+        with tempfile.TemporaryDirectory() as name:
+            file = Path(name) / "web/packages/teleport/src/services/audit/makeEvent.ts"
+            file.parent.mkdir(parents=True)
+            file.write_text("""
+  [eventCodes.A]: {
+    type: 'lock.deleted',
+    desc: 'Lock Deleted',
+    format: ({ user, name }) => `Lock [${name}] was deleted by user [${user}]`,
+  },
+  [eventCodes.B]: {
+    type: 'session.end',
+    desc: 'Session Ended',
+    format: ({ user }) => `User [${user}] left`,
+  },
+""")
+            self.assertEqual(list(heldout.teleport(Path(name))), [("Lock Deleted", "Lock [deploy] was deleted by user [ana]", ["lock.deleted"], ["sensitive-change"])])
 
     def test_no_label_of_today_is_in_the_test(self):
         whole = {same(row["title"], row["summary"]) for row in TESTS}

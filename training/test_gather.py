@@ -695,6 +695,19 @@ for host in hosts:
             self.assertEqual(list(gather.nextcloud(folder)), [("Email test", "You haven't set your email server yet.")])
             self.assertEqual([title for title, _ in gather.wordpress(folder)], ["Your plugins are all up to date", "You should remove inactive plugins"])
 
+    def test_what_is_in_the_test(self):
+        check = gather.tested([{"title": "Lock Deleted", "summary": ""}, {"title": "Google BigQuery", "summary": "Some queries fail with errors"}])
+        self.assertTrue(check("Lock Deleted", ""))
+        self.assertTrue(check("Google BigQuery", "Google"))
+        self.assertTrue(check("Some queries fail with errors", ""))
+        self.assertFalse(check("Disk is full", ""))
+        self.assertFalse(check("Google BigQuery", "All the tables were lost yesterday"))
+
+    def test_notes_of_the_ports(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "UPDATING").write_text("Read this.\n\n20261224:\n  AFFECTS: users of security/openbao\n  AUTHOR: ana@example.com\n\n  Migrate the storage\n  first.\n\n    # bao migrate\n")
+            self.assertEqual(list(gather.ports(Path(name))), [("users of security/openbao", "Migrate the storage first.")])
+
     def test_protection_from_ddos(self):
         for title, wanted in {"DDoS Protection is blocking a lot of requests": "attack", "DDoS Protection has started kicking in": "attack", "DDoS protection is not enabled for shop": "misconfiguration", "Network issue of the DDoS Protection Services": "unreachable"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)

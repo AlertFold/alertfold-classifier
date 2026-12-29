@@ -30,38 +30,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 48,753 alerts, without what repeats. With them and the 327 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 49,126 alerts, without what repeats. With them and the 364 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
-alerts labeled by hand, and 8,535 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,534 texts fit no words. We want at least 500 of each kind, from several sources.
 
-[formats.toml](formats.toml) has 327 messages. Tools really send them, and their text is copied from the code of each one, except
+[formats.toml](formats.toml) has 364 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
-3,527 variations apart, because they say almost the same. 222 of them fit no words. They must never be used to test a model.
+3,653 variations apart, because they say almost the same. 222 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `installed` | update | 113 | 198 | 27 | **Look for more** |
-| `available` | update | 159 | 325 | 42 | **Look for more** |
+| `available` | update | 160 | 325 | 43 | **Look for more** |
+| `installed` | update | 176 | 302 | 38 | **Look for more** |
 | `end-of-support` | update | 200 | 439 | 28 | Enough with variations |
-| `action-needed` | task | 228 | 79 | 49 | **Look for more** |
-| `success` | none | 247 | 502 | 45 | Enough with variations |
+| `success` | none | 246 | 502 | 45 | Enough with variations |
 | `deadline` | task | 339 | 230 | 38 | Enough with variations |
+| `action-needed` | task | 386 | 101 | 60 | **Look for more** |
 | `redundancy` | degradation | 392 | 157 | 48 | Enough with variations |
-| `other` | none | 465 | 128 | 24 | Enough with variations |
 | `no-data` | outage | 467 | 45 | 41 | Enough with variations |
 | `job-failed` | task | 469 | 407 | 59 | Enough with variations |
-| `deploy-failed` | task | 529 | 221 | 52 | Enough |
+| `deploy-failed` | task | 531 | 221 | 54 | Enough |
+| `other` | none | 656 | 128 | 25 | Enough |
 | `attack` | security | 720 | 95 | 18 | Enough |
 | `unreachable` | outage | 1,193 | 5 | 35 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
 | `hardware` | degradation | 1,774 | 0 | 27 | Enough |
 | `software-flaw` | vulnerability | 2,109 | 0 | 7 | Enough |
-| `capacity` | degradation | 2,257 | 60 | 70 | Enough |
-| `down` | outage | 3,363 | 86 | 71 | Enough |
+| `capacity` | degradation | 2,256 | 60 | 70 | Enough |
+| `down` | outage | 3,362 | 86 | 71 | Enough |
 | `misconfiguration` | vulnerability | 3,679 | 7 | 30 | Enough |
 | `intrusion` | security | 4,535 | 0 | 17 | Enough |
 | `slow` | degradation | 5,193 | 57 | 63 | Enough |
-| `errors` | degradation | 10,676 | 231 | 90 | Enough |
+| `errors` | degradation | 10,675 | 231 | 90 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -149,6 +149,8 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [Radarr/Radarr](https://github.com/Radarr/Radarr) | Health checks of Radarr, by the makers of Sonarr | GPL-3.0 | [`214e453efb`](https://github.com/Radarr/Radarr/tree/214e453efb4a88e269bf61332b511b98c760efba) | 1 | 143 KB |
 | [Lidarr/Lidarr](https://github.com/Lidarr/Lidarr) | Health checks of Lidarr, by the makers of Sonarr | GPL-3.0 | [`f602526932`](https://github.com/Lidarr/Lidarr/tree/f6025269321d67784e22215ec97e108a37d8099c) | 1 | 87 KB |
 | [Prowlarr/Prowlarr](https://github.com/Prowlarr/Prowlarr) | Health checks of Prowlarr, by the makers of Sonarr | GPL-3.0 | [`0317c7b22f`](https://github.com/Prowlarr/Prowlarr/tree/0317c7b22fd784744c7663fdbaaa629a0cd316d3) | 1 | 52 KB |
+| [seerr-team/seerr](https://github.com/seerr-team/seerr) | Seerr: requests to approve and pending restarts | MIT | [`262787e421`](https://github.com/seerr-team/seerr/tree/262787e4210189d66b8a7a5bd10d93c0bb9a7cd1) | 2 | 153 KB |
+| [Readarr/Readarr](https://github.com/Readarr/Readarr) | Health checks of Readarr, by the makers of Sonarr | GPL-3.0 | [`0b79d3000d`](https://github.com/Readarr/Readarr/tree/0b79d3000d4e5f8425f499970b0190e2c421fceb) | 1 | 70 KB |
 
 ## Security detections
 
@@ -218,6 +220,19 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [webmin/webmin](https://github.com/webmin/webmin) | Webmin: packages, restarts and what it checks | BSD-3-Clause | [`98556c2689`](https://github.com/webmin/webmin/tree/98556c2689cbada7e7be57141230aca173903fb7) | 4 | 111 KB |
 | [goauthentik/authentik](https://github.com/goauthentik/authentik) | authentik: new versions. This file is under MIT, its enterprise folder isn't | MIT | [`9072152815`](https://github.com/goauthentik/authentik/tree/90721528152c8b4f224b65191b63f7d8806b96ca) | 1 | 4 KB |
 | [mag37/dockcheck](https://github.com/mag37/dockcheck) | New container images: what dockcheck sends | GPL-3.0 | [`3b092ae3da`](https://github.com/mag37/dockcheck/tree/3b092ae3da569fc78d2ae3f338cf2428d6ba41d5) | 2 | 51 KB |
+| [freebsd/freebsd-ports](https://github.com/freebsd/freebsd-ports) | What to do after updating a program of FreeBSD, by those who maintain it | BSD-2-Clause | [`9ec7d143a3`](https://github.com/freebsd/freebsd-ports/tree/9ec7d143a37140f8b940bbac950e7c0c346ca965) | 1 | 223 KB |
+| [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium) | Obtainium: updated Android apps | GPL-3.0 | [`6d104b8a48`](https://github.com/ImranR98/Obtainium/tree/6d104b8a485e03a9c6d9ef8b6986f55b5291cc2e) | 1 | 50 KB |
+| [OctoPrint/OctoPrint](https://github.com/OctoPrint/OctoPrint) | OctoPrint: finished updates and restarts | AGPL-3.0 | [`7ec56f4b56`](https://github.com/OctoPrint/OctoPrint/tree/7ec56f4b563c3d410651f188ddf71403fae34764) | 1 | 481 KB |
+| [IceWhaleTech/CasaOS-UI](https://github.com/IceWhaleTech/CasaOS-UI) | CasaOS: finished updates | Apache-2.0 | [`400a22c120`](https://github.com/IceWhaleTech/CasaOS-UI/tree/400a22c120e9f14b6e5c2276f9b79253acf95f35) | 1 | 23 KB |
+| [runtipi/runtipi](https://github.com/runtipi/runtipi) | Runtipi: installed and updated apps | GPL-3.0 | [`f89be811e3`](https://github.com/runtipi/runtipi/tree/f89be811e3ae05871dc9ed2d5d8181381eb9977e) | 1 | 47 KB |
+| [ajenti/ajenti](https://github.com/ajenti/ajenti) | Ajenti: installed plugins that need a restart | MIT | [`ec9ca6201a`](https://github.com/ajenti/ajenti/tree/ec9ca6201ac2fee9bd844b6d7d994a6c50c875f0) | 1 | 6 KB |
+| [home-assistant/frontend](https://github.com/home-assistant/frontend) | Home Assistant: updated firmware and pending restarts | Apache-2.0 | [`cb8a118a58`](https://github.com/home-assistant/frontend/tree/cb8a118a5801fe8e7ff15bc3960924edd437a320) | 1 | 884 KB |
+| [MISP/MISP](https://github.com/MISP/MISP) | MISP: updates that need somebody | AGPL-3.0 | [`316ebb14cc`](https://github.com/MISP/MISP/tree/316ebb14cc6af5c1dff134f94196f765f4d83c21) | 1 | 2 MB |
+| [zammad/zammad](https://github.com/zammad/zammad) | Zammad: installed packages and pending restarts | AGPL-3.0 | [`004720d8d3`](https://github.com/zammad/zammad/tree/004720d8d320e9dc69fc5e172a7485b45210a544) | 1 | 1 MB |
+| [frappe/frappe](https://github.com/frappe/frappe) | Frappe: updated applications and what an administrator has to do | MIT | [`9252a28510`](https://github.com/frappe/frappe/tree/9252a285102cf08845891513028c062914fc5b3c) | 1 | 2 MB |
+| [NodeBB/NodeBB](https://github.com/NodeBB/NodeBB) | NodeBB: finished updates | GPL-3.0 | [`5d7baeec93`](https://github.com/NodeBB/NodeBB/tree/5d7baeec93e69f8287a60b99fb269d7de32d288f) | 83 | 226 KB |
+| [inventree/InvenTree](https://github.com/inventree/InvenTree) | InvenTree: installed plugins and pending restarts | MIT | [`1572eed44d`](https://github.com/inventree/InvenTree/tree/1572eed44df1bf8cd03aa0281090731bf85ff542) | 1 | 498 KB |
+| [passbolt/passbolt_api](https://github.com/passbolt/passbolt_api) | Passbolt: updates of the server | AGPL-3.0 | [`c77ea0a8f6`](https://github.com/passbolt/passbolt_api/tree/c77ea0a8f6b81590a3e5329045334dba3c024118) | 1 | 307 KB |
 
 ## Messages about attacks
 
@@ -246,21 +261,29 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [argoproj/argo-workflows](https://github.com/argoproj/argo-workflows) | Jobs with several steps | Apache-2.0 | [`5f1984c0e8`](https://github.com/argoproj/argo-workflows/tree/5f1984c0e85f7290b1275a0eef5eccd4e18cd4b4) | 521 | 6 MB |
 | [kedacore/keda](https://github.com/kedacore/keda) | Applications that grow with their work | Apache-2.0 | [`37545b82d8`](https://github.com/kedacore/keda/tree/37545b82d82f44e02db88dc32659b5521d652298) | 373 | 4 MB |
 
+## Only to test
+
+`training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).
+The messages of three tools are in [heldout.toml](heldout.toml). There are also 25 messages, or fewer, of each of 12 classes of
+[Emerging Threats](https://rules.emergingthreats.net/open/) (BSD-3-Clause), in [raw/emerging-threats.jsonl](raw/emerging-threats.jsonl) because its rules change every day.
+Those don't say which kind of security it is.
+`training/gather.py` leaves out of the training texts what says the same as one of these.
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [gravitational/teleport](https://github.com/gravitational/teleport) | Audit events of Teleport, with the type that its authors give to each | AGPL-3.0 | [`1283425b60`](https://github.com/gravitational/teleport/tree/1283425b60ec5f60d509ba4c791183d452923ff7) | 1 | 112 KB |
+| [projectdiscovery/nuclei-templates](https://github.com/projectdiscovery/nuclei-templates) | Flaws of 2026, unsafe settings and default passwords, in folders that its authors chose | MIT | [`38ca6523a9`](https://github.com/projectdiscovery/nuclei-templates/tree/38ca6523a992b3fd870f7bbc163236d91504f11a) | 2,274 | 4 MB |
+| [moghtech/komodo](https://github.com/moghtech/komodo) | What Komodo sends, with its type of alert | GPL-3.0 | [`92fd75dedf`](https://github.com/moghtech/komodo/tree/92fd75dedf355ed0f92bfcdcb8e3fa32ce869451) | 1 | 32 KB |
+| [henrygd/beszel](https://github.com/henrygd/beszel) | What Beszel sends, with its type of alert | MIT | [`53cedefe2a`](https://github.com/henrygd/beszel/tree/53cedefe2a58fa75c79c97155a6103a0b5e5f172) | 34 | 328 KB |
+| [DependencyTrack/dependency-track](https://github.com/DependencyTrack/dependency-track) | What Dependency-Track sends, with its group | Apache-2.0 | [`f1f870cf74`](https://github.com/DependencyTrack/dependency-track/tree/f1f870cf74524b276a677c8300a9b7dbf4a11e4b) | 1 | 28 KB |
+| [cloud-incident-reports](https://zenodo.org/records/14010282) | Incidents of AWS, Azure and Google Cloud, 2016 to 2024, with symptoms that three researchers labeled | CC-BY-4.0 | v1 | 1 | 6 MB |
+
 ## Incidents
 
 | Source | What | License | Version | Files | Size |
 |---|---|---|---|---|---|
 | [status-pages](https://huggingface.co/datasets/APProjects/saas-vendor-status-pages-outages-incidents-daily) | Incidents of the status pages of about 1,100 companies, in the companies' own words | CC-BY-4.0 | e811a89b68 | 1 | 4 MB |
 | [world-outages-ledger](https://huggingface.co/datasets/Lilambd/world-outages-ledger) | Incidents of cloud providers since 2019, with their impact | CC-BY-4.0 | db7733ccc2 | 1 | 679 KB |
-
-## Only to test
-
-`training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).
-`training/gather.py` leaves out of the training texts what says the same as one of these.
-
-| Source | What | License | Version | Files | Size |
-|---|---|---|---|---|---|
-| [cloud-incident-reports](https://zenodo.org/records/14010282) | Incidents of AWS, Azure and Google Cloud, 2016 to 2024, with symptoms that three researchers labeled | CC-BY-4.0 | v1 | 1 | 6 MB |
 
 ## Vulnerabilities
 

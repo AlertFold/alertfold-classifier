@@ -1,24 +1,24 @@
 {
- "sources": "24eb6a5d9700",
- "texts": 49080,
- "taken": 20217,
- "formats": 327,
- "variations": 3527,
+ "sources": "cc6c5722d93c",
+ "texts": 49490,
+ "taken": 20627,
+ "formats": 364,
+ "variations": 3653,
  "unknown variations": 222,
  "right": 0.58,
- "unknown": 8535,
+ "unknown": 8534,
  "kinds": {
-  "installed": {
-   "nature": "update",
-   "texts": 113,
-   "variations": 198,
-   "sources": 27
-  },
   "available": {
    "nature": "update",
-   "texts": 159,
+   "texts": 160,
    "variations": 325,
-   "sources": 42
+   "sources": 43
+  },
+  "installed": {
+   "nature": "update",
+   "texts": 176,
+   "variations": 302,
+   "sources": 38
   },
   "end-of-support": {
    "nature": "update",
@@ -26,15 +26,9 @@
    "variations": 439,
    "sources": 28
   },
-  "action-needed": {
-   "nature": "task",
-   "texts": 228,
-   "variations": 79,
-   "sources": 49
-  },
   "success": {
    "nature": "none",
-   "texts": 247,
+   "texts": 246,
    "variations": 502,
    "sources": 45
   },
@@ -44,17 +38,17 @@
    "variations": 230,
    "sources": 38
   },
+  "action-needed": {
+   "nature": "task",
+   "texts": 386,
+   "variations": 101,
+   "sources": 60
+  },
   "redundancy": {
    "nature": "degradation",
    "texts": 392,
    "variations": 157,
    "sources": 48
-  },
-  "other": {
-   "nature": "none",
-   "texts": 465,
-   "variations": 128,
-   "sources": 24
   },
   "no-data": {
    "nature": "outage",
@@ -70,9 +64,15 @@
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 529,
+   "texts": 531,
    "variations": 221,
-   "sources": 52
+   "sources": 54
+  },
+  "other": {
+   "nature": "none",
+   "texts": 656,
+   "variations": 128,
+   "sources": 25
   },
   "attack": {
    "nature": "security",
@@ -106,13 +106,13 @@
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 2257,
+   "texts": 2256,
    "variations": 60,
    "sources": 70
   },
   "down": {
    "nature": "outage",
-   "texts": 3363,
+   "texts": 3362,
    "variations": 86,
    "sources": 71
   },
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10676,
+   "texts": 10675,
    "variations": 231,
    "sources": 90
   }

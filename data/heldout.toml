@@ -1,0 +1,47 @@
+# Messages of three tools, only to test. Their text is copied from the code of each one. What is between braces is invented.
+# Each: file, title, summary, how its authors call this alert, and our kinds for that. Those whose name says too little aren't here.
+
+["moghtech/komodo"]
+file = "bin/core/src/alert/content.rs"
+rows = [
+  ["Server {app-2} is unreachable", "", "ServerUnreachable", ["unreachable", "down"]],
+  ["Docker on {app-1} is unavailable", "The states of its Stacks and Deployments are unknown", "ServerDockerUnavailable", ["down"]],
+  ["{app-1} cpu usage at {97.2%}", "", "ServerCpu", ["slow"]],
+  ["{db-1} memory usage at {94.8%}", "Using {60.7 GiB} / {64.0 GiB}", "ServerMem", ["capacity"]],
+  ["{backup-1} disk usage at {96.1%}", "mount point: {/srv/backups} using {1.9 GiB} / {2.0 GiB}", "ServerDisk", ["capacity"]],
+  ["Deployment {wiki} has an update available", "image: {ghcr.io/example/wiki:3.2.1}", "DeploymentImageUpdateAvailable", ["available"]],
+  ["Deployment {billing} was updated automatically", "image: {ghcr.io/example/billing:2.8.0}", "DeploymentAutoUpdated", ["installed"]],
+  ["Stack {photos} has an update available", "service: {web} image: {ghcr.io/example/photos:1.14.0}", "StackImageUpdateAvailable", ["available"]],
+  ["Stack {shop} was updated automatically", "images: {ghcr.io/example/shop:4.1.0, postgres:17.7}", "StackAutoUpdated", ["installed"]],
+  ["Build {shop} failed", "version: {v4.1.1}", "BuildFailed", ["deploy-failed"]],
+  ["Repo build for {checkout} failed", "", "RepoBuildFailed", ["deploy-failed"]],
+  ["Procedure {nightly-backup} failed", "", "ProcedureFailed", ["job-failed"]],
+  ["Action {clean-uploads} failed", "", "ActionFailed", ["job-failed"]],
+  ["Failed to terminate AWS builder instance", "instance id: {i-0a1b2c3d4e5f}", "AwsBuilderTerminationFailed", ["job-failed"]],
+  ["Pending resource sync updates on {production}", "", "ResourceSyncPendingUpdates", ["action-needed"]],
+]
+
+["henrygd/beszel"]
+file = "internal/alerts/*.go"
+rows = [
+  ["{app-2} has pending {security} updates", "{3 security updates are} available on {app-2}.", "PackageUpdates", ["available"]],
+  ["{db-1} has pending {package} updates", "{14 package updates are} available on {db-1}.", "PackageUpdates", ["available"]],
+  ["Connection to {backup-1} is {down}", "", "Status", ["down", "unreachable"]],
+  ["SMART {FAILED} on {backup-1}: {/dev/sdc}", "Disk {/dev/sdc} SMART status changed to {FAILED}", "SMART", ["hardware"]],
+  ["Certificate expired on {edge-1}: {shop.example.com}", "{shop.example.com} on {edge-1}: certificate expired on {2026-12-20}.", "Certificate", ["deadline"]],
+  ["Certificate expiring on {edge-1}: {wiki.example.com}", "{wiki.example.com} on {edge-1}: certificate expires in {6 days} ({2027-01-04}), which is within the {14}-day threshold.", "Certificate", ["deadline"]],
+  ["{app-1 CPU} above threshold", "{CPU} averaged {93.40%} for the previous {10 minutes}.", "CPU", ["slow"]],
+  ["{db-1 memory} above threshold", "{Memory} averaged {95.10%} for the previous {10 minutes}.", "Memory", ["capacity"]],
+  ["{backup-1 disk} above threshold", "{Usage of /srv/backups} averaged {91.70%} for the previous {10 minutes}.", "Disk", ["capacity"]],
+]
+
+["DependencyTrack/dependency-track"]
+file = "notification/api/src/main/java/org/dependencytrack/notification/api/NotificationFactory.java"
+rows = [
+  ["New Vulnerability Identified on Project: [{shop} : {4.1.0}]", "{CVE-2026-31337}: {Heap overflow when reading a header}", "NEW_VULNERABILITY", ["software-flaw"]],
+  ["Vulnerable Dependency Introduced on Project: [{billing} : {2.8.0}]", "A dependency was introduced that contains 1 known vulnerability", "NEW_VULNERABLE_DEPENDENCY", ["software-flaw"]],
+  ["New Vulnerabilities Summary", "A summary of new vulnerabilities has been generated", "NEW_VULNERABILITIES_SUMMARY", ["software-flaw"]],
+  ["Bill of Materials Processing Failed", "An error occurred while processing a BOM", "BOM_PROCESSING_FAILED", ["job-failed"]],
+  ["Bill of Materials Validation Failed", "An error occurred while validating a BOM", "BOM_VALIDATION_FAILED", ["job-failed"]],
+  ["Data Source Mirroring", "Mirroring of {vulnerability} data source \"{nvd}\" failed. Check the log for details", "DATASOURCE_MIRRORING", ["job-failed"]],
+]

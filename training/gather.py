@@ -755,6 +755,15 @@ def nextcloud(folder):
                 yield name[1], said.replace("\\'", "'")
 
 
+def ports(folder):
+    for entry in re.split(r"^\d{8}:\n", (folder / "UPDATING").read_text(errors="ignore"), flags=re.M)[1:]:
+        head, _, text = entry.partition("\n\n")
+        who = re.search(r"AFFECTS:\s*(.+?)(?=\n\s*AUTHOR|\Z)", head, re.S)
+        # The first paragraph says what changed or what to do. The others are mostly commands.
+        if who and (said := " ".join(text.split("\n\n")[0].split())):
+            yield " ".join(who[1].split()), re.sub(r"\$\{?(PREFIX|LOCALBASE)\}?", "/usr/local", said)
+
+
 def wordpress(folder):
     text = (folder / "wp-admin/includes/class-wp-site-health.php").read_text()
     # Only the results: the names of the checks are labels too, but have no status.
@@ -845,7 +854,7 @@ OTHERS = {
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
-    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "nextcloud/server": nextcloud, "WordPress/WordPress": wordpress,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "nextcloud/server": nextcloud, "WordPress/WordPress": wordpress,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
@@ -927,6 +936,19 @@ def same(title: str, summary: str) -> str:
     return re.sub(r"[\W\d_]+", "", re.sub(r"\b[\w-]*\d[\w.:-]*\b", "", f"{title} {summary}")).lower()
 
 
+def tested(held: list[dict]):
+    """Whether an alert says the same as one of the test."""
+    # Without the empty ones: nearly half of the alerts have no summary, and they aren't the same because of that.
+    whole = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held if row["summary"]}
+    titles = {same(row["title"], "") for row in held}
+
+    def check(title: str, summary: str) -> bool:
+        shapes = {same(title, summary), same(title, "")} | ({same(summary, "")} if summary else set())
+        # An equal title is the same alert only if the summary says nothing more than a name.
+        return bool(shapes & whole) or len(summary.split()) < 3 and same(title, "") in titles
+    return check
+
+
 def main():
     old = [s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "alerts" and not is_there(s)]
     if old:
@@ -934,9 +956,7 @@ def main():
     # Without it, rough.py doesn't count: the texts aren't complete until the end.
     (ROOT / "data/texts.version").unlink(missing_ok=True)
     reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
-    held = [json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()]
-    tests = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held}
-    titles = {same(row["title"], "") for row in held}
+    in_test = tested([json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()])
     for source in SOURCES["repository"] + SOURCES["dataset"]:
         if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
@@ -951,10 +971,8 @@ def main():
             shapes.add(same(title, summary))
             whole = f"{title} {summary}"
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
-            # An equal title is the same alert only if the summary says nothing more than a name.
-            tested = {same(title, summary), same(title, ""), same(summary, "")} & tests or len(summary.split()) < 3 and same(title, "") in titles
             why = ("no title" if not re.search(r"[^\W\d_]", title) else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
-                   else "in the test" if tested else "not English" if not english(whole) else "repeated" if shapes & seen else None)
+                   else "in the test" if in_test(title, summary) else "not English" if not english(whole) else "repeated" if shapes & seen else None)
             if why:
                 reasons[why] += 1
                 continue

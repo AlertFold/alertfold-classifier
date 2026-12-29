@@ -597,7 +597,127 @@ formats = [
   ["mail.php", "There are {few_more} assets that are coming up for audit within {days} days.", ""],
 ]
 
+[[tool]]
+name = "ImranR98/Obtainium"
+folder = "assets/translations/"
+formats = [
+  ["en.json", "{android} was updated to {small_version}.", ""],
+  ["en.json", "{android} and 1 more app was updated.", ""],
+  ["en.json", "{android} and {few_more} more apps were updated.", ""],
+  ["en.json", "{android} may have been updated to {small_version}.", ""],
+]
+
+[[tool]]
+name = "OctoPrint/OctoPrint"
+folder = "src/octoprint/translations/de/LC_MESSAGES/"
+formats = [
+  ["messages.po", "Update successful, restart required!", "The update finished successfully, please restart OctoPrint now."],
+  ["messages.po", "Update successful, restarting!", "The update finished successfully and the server will now be restarted."],
+  ["messages.po", "The update finished successfully, please reboot the server now.", ""],
+  ["messages.po", "A restart is needed for the changes to take effect.", ""],
+]
+
+[[tool]]
+name = "IceWhaleTech/CasaOS-UI"
+folder = "src/assets/lang/"
+formats = [
+  ["en_US.json", "{app} has been updated to the latest version!", ""],
+  ["en_US.json", "CasaOS successfully upgraded.", ""],
+]
+
+[[tool]]
+name = "runtipi/runtipi"
+folder = "packages/backend/src/modules/i18n/translations/"
+formats = [
+  ["en-US.json", "App {app} updated successfully", ""],
+  ["en-US.json", "App {app} installed successfully", ""],
+  ["en-US.json", "Custom app {app} updated successfully!", ""],
+  ["en-US.json", "App {app} update requires Runtipi version {runtipi} or higher. Please update your instance.", ""],
+]
+
+[[tool]]
+name = "ajenti/ajenti"
+folder = "plugins/plugins/locale/"
+formats = [
+  ["app.pot", "Installed. A panel restart is required.", ""],
+  ["app.pot", "Uninstalled. A panel restart is required.", ""],
+]
+
+[[tool]]
+name = "home-assistant/frontend"
+folder = "src/translations/"
+formats = [
+  ["en.json", "Successfully updated firmware on {device_home}: {small_version}.", ""],
+  ["en.json", "The firmware update is complete! Your adapter is being restarted and your network will temporarily be unavailable.", ""],
+  ["en.json", "You need to restart Home Assistant for your changes to take effect.", ""],
+  ["en.json", "The app needs to be restarted for the changes to take effect.", ""],
+  ["en.json", "Needs to be reauthenticated or reconfigured", ""],
+]
+
+[[tool]]
+name = "MISP/MISP"
+folder = "app/Locale/"
+formats = [
+  ["default.pot", "Major versions require manual intervention — check the release instructions.", ""],
+  ["default.pot", "Update failure threshold reached — manual intervention required", ""],
+]
+
+[[tool]]
+name = "seerr-team/seerr"
+folder = ""
+formats = [
+  ["src/i18n/locale/en.json", "Server Restart Required", "Please restart the server to apply the updated settings."],
+  ["src/i18n/locale/en.json", "{user}'s request is pending approval.", ""],
+  ["server/i18n/locale/en.json", "A new request for the following {media} is pending approval:", "{film}"],
+]
+
+[[tool]]
+name = "zammad/zammad"
+folder = "i18n/"
+formats = [
+  ["zammad.pot", "Package installed successfully.", ""],
+  ["zammad.pot", "Package updated successfully.", ""],
+  ["zammad.pot", "Some system settings have changed, please restart all Zammad processes!", ""],
+  ["zammad.pot", "Interrupted by a restart of the background worker process. Please restart manually or wait until the next execution time.", ""],
+]
+
+[[tool]]
+name = "frappe/frappe"
+folder = "frappe/locale/"
+formats = [
+  ["main.pot", "The application has been updated to a new version, please refresh this page", ""],
+  ["main.pot", "This mailbox needs to be reconnected", ""],
+  ["main.pot", "Please update your security settings from desk.", ""],
+]
+
+[[tool]]
+name = "NodeBB/NodeBB"
+folder = "public/language/en-GB/"
+formats = [
+  ["global.json", "This forum has just been updated to the latest version. Click here to refresh the page.", ""],
+]
+
+[[tool]]
+name = "inventree/InvenTree"
+folder = "src/frontend/src/locales/ar/"
+formats = [
+  ["messages.po", "Plugin installed successfully", ""],
+  ["messages.po", "manual restart required", ""],
+]
+
+[[tool]]
+name = "passbolt/passbolt_api"
+folder = "resources/locales/cs_CZ/"
+formats = [
+  ["default.po", "Your Passbolt instance was upgraded from Community Edition to Pro. Pro features are now available.", ""],
+]
+
 [values]
+android = ["Signal", "Home Assistant", "Nextcloud", "ntfy", "Bitwarden"]
+runtipi = ["4.2.0", "4.5.1"]
+device_home = ["Hall thermostat", "Kitchen plug", "Garage sensor", "Zigbee adapter"]
+media = ["movie", "series"]
+film = ["Night Train", "The Long Winter", "Harbour Lights"]
 joomla_extension = ["Akeeba Backup", "JCE Editor", "Phoca Gallery", "RSForm! Pro", "YOOtheme"]
 joomla.old = ["6.0.2", "6.0.3", "6.1.0", "5.4.2"]
 joomla.new = ["6.0.3", "6.1.0", "6.1.1", "5.4.3"]

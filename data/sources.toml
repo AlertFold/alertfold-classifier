@@ -1244,6 +1244,193 @@ license = "GPL-3.0"
 commit = "0317c7b22fd784744c7663fdbaaa629a0cd316d3"
 files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
 
+[[repository]]
+name = "gravitational/teleport"
+group = "Only to test"
+use = "test"
+what = "Audit events of Teleport, with the type that its authors give to each"
+license = "AGPL-3.0"
+commit = "1283425b60ec5f60d509ba4c791183d452923ff7"
+files = ["/web/packages/teleport/src/services/audit/makeEvent.ts"]
+
+[[repository]]
+name = "projectdiscovery/nuclei-templates"
+group = "Only to test"
+use = "test"
+what = "Flaws of 2026, unsafe settings and default passwords, in folders that its authors chose"
+license = "MIT"
+license-file = "LICENSE.md"
+commit = "38ca6523a992b3fd870f7bbc163236d91504f11a"
+files = ["/http/cves/2026/", "/http/misconfiguration/", "/http/default-logins/"]
+
+[[repository]]
+name = "moghtech/komodo"
+group = "Only to test"
+use = "test"
+what = "What Komodo sends, with its type of alert"
+license = "GPL-3.0"
+commit = "92fd75dedf355ed0f92bfcdcb8e3fa32ce869451"
+files = ["/bin/core/src/alert/content.rs"]
+
+[[repository]]
+name = "henrygd/beszel"
+group = "Only to test"
+use = "test"
+what = "What Beszel sends, with its type of alert"
+license = "MIT"
+commit = "53cedefe2a58fa75c79c97155a6103a0b5e5f172"
+files = ["/internal/alerts/alerts*.go"]
+
+[[repository]]
+name = "DependencyTrack/dependency-track"
+group = "Only to test"
+use = "test"
+what = "What Dependency-Track sends, with its group"
+license = "Apache-2.0"
+commit = "f1f870cf74524b276a677c8300a9b7dbf4a11e4b"
+files = ["/notification/api/src/main/java/org/dependencytrack/notification/api/NotificationFactory.java"]
+
+[[repository]]
+name = "freebsd/freebsd-ports"
+group = "Updates"
+use = "alerts"
+what = "What to do after updating a program of FreeBSD, by those who maintain it"
+license = "BSD-2-Clause"
+license-file = "COPYRIGHT"
+commit = "9ec7d143a37140f8b940bbac950e7c0c346ca965"
+files = ["/UPDATING"]
+
+[[repository]]
+name = "ImranR98/Obtainium"
+group = "Updates"
+use = "alerts"
+what = "Obtainium: updated Android apps"
+license = "GPL-3.0"
+license-file = "LICENSE.txt"
+commit = "6d104b8a485e03a9c6d9ef8b6986f55b5291cc2e"
+files = ["/assets/translations/en.json"]
+
+[[repository]]
+name = "OctoPrint/OctoPrint"
+group = "Updates"
+use = "alerts"
+what = "OctoPrint: finished updates and restarts"
+license = "AGPL-3.0"
+license-file = "LICENSE.txt"
+commit = "7ec56f4b563c3d410651f188ddf71403fae34764"
+files = ["/src/octoprint/translations/de/LC_MESSAGES/messages.po"]
+
+[[repository]]
+name = "IceWhaleTech/CasaOS-UI"
+group = "Updates"
+use = "alerts"
+what = "CasaOS: finished updates"
+license = "Apache-2.0"
+commit = "400a22c120e9f14b6e5c2276f9b79253acf95f35"
+files = ["/src/assets/lang/en_US.json"]
+
+[[repository]]
+name = "runtipi/runtipi"
+group = "Updates"
+use = "alerts"
+what = "Runtipi: installed and updated apps"
+license = "GPL-3.0"
+commit = "f89be811e3ae05871dc9ed2d5d8181381eb9977e"
+files = ["/packages/backend/src/modules/i18n/translations/en-US.json"]
+
+[[repository]]
+name = "ajenti/ajenti"
+group = "Updates"
+use = "alerts"
+what = "Ajenti: installed plugins that need a restart"
+license = "MIT"
+commit = "ec9ca6201ac2fee9bd844b6d7d994a6c50c875f0"
+files = ["/plugins/plugins/locale/app.pot"]
+
+[[repository]]
+name = "home-assistant/frontend"
+group = "Updates"
+use = "alerts"
+what = "Home Assistant: updated firmware and pending restarts"
+license = "Apache-2.0"
+license-file = "LICENSE.md"
+commit = "cb8a118a5801fe8e7ff15bc3960924edd437a320"
+files = ["/src/translations/en.json"]
+
+[[repository]]
+name = "MISP/MISP"
+group = "Updates"
+use = "alerts"
+what = "MISP: updates that need somebody"
+license = "AGPL-3.0"
+commit = "316ebb14cc6af5c1dff134f94196f765f4d83c21"
+files = ["/app/Locale/default.pot"]
+
+[[repository]]
+name = "seerr-team/seerr"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Seerr: requests to approve and pending restarts"
+license = "MIT"
+commit = "262787e4210189d66b8a7a5bd10d93c0bb9a7cd1"
+files = ["/src/i18n/locale/en.json", "/server/i18n/locale/en.json"]
+
+[[repository]]
+name = "zammad/zammad"
+group = "Updates"
+use = "alerts"
+what = "Zammad: installed packages and pending restarts"
+license = "AGPL-3.0"
+commit = "004720d8d320e9dc69fc5e172a7485b45210a544"
+files = ["/i18n/zammad.pot"]
+
+[[repository]]
+name = "frappe/frappe"
+group = "Updates"
+use = "alerts"
+what = "Frappe: updated applications and what an administrator has to do"
+license = "MIT"
+commit = "9252a285102cf08845891513028c062914fc5b3c"
+files = ["/frappe/locale/main.pot"]
+
+[[repository]]
+name = "NodeBB/NodeBB"
+group = "Updates"
+use = "alerts"
+what = "NodeBB: finished updates"
+license = "GPL-3.0"
+commit = "5d7baeec93e69f8287a60b99fb269d7de32d288f"
+files = ["/public/language/en-GB/"]
+
+[[repository]]
+name = "inventree/InvenTree"
+group = "Updates"
+use = "alerts"
+what = "InvenTree: installed plugins and pending restarts"
+license = "MIT"
+commit = "1572eed44df1bf8cd03aa0281090731bf85ff542"
+files = ["/src/frontend/src/locales/ar/messages.po"]
+
+[[repository]]
+name = "passbolt/passbolt_api"
+group = "Updates"
+use = "alerts"
+what = "Passbolt: updates of the server"
+license = "AGPL-3.0"
+license-file = "LICENSE.txt"
+commit = "c77ea0a8f6b81590a3e5329045334dba3c024118"
+files = ["/resources/locales/cs_CZ/default.po"]
+
+[[repository]]
+name = "Readarr/Readarr"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Health checks of Readarr, by the makers of Sonarr"
+license = "GPL-3.0"
+license-file = "LICENSE.md"
+commit = "0b79d3000d4e5f8425f499970b0190e2c421fceb"
+files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
+
 [[dataset]]
 name = "status-pages"
 group = "Incidents"
