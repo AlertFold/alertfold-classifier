@@ -1,0 +1,367 @@
+from __future__ import annotations
+
+import json
+import os
+import stat
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from panel_labeler.adapters import build_adapter
+from panel_labeler.adapters.base import AnnotatorResult
+from panel_labeler.adapters.cli_tool import parse_cli_stdout
+from panel_labeler.adapters.gemini_native import to_gemini_schema
+from panel_labeler.aggregator import aggregate_votes, blend_soft_probs
+from panel_labeler.cache import JsonlCache, compute_item_hash
+from panel_labeler.cli import main as cli_main
+from panel_labeler.config import AnnotatorConfig, LabelerConfig, PanelConfig, TaskConfig, load_config
+from panel_labeler.engine import PanelEngine
+
+
+class _MockServer:
+    """Thread-backed local HTTP server recording incoming requests."""
+
+    def __init__(self) -> None:
+        self.requests: list[dict[str, Any]] = []
+        parent = self
+
+        class _Handler(BaseHTTPRequestHandler):
+            def log_message(self, fmt: str, *args: Any) -> None:
+                return
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                parent.requests.append({"path": self.path, "headers": dict(self.headers), "body": body})
+
+                if self.path.endswith("/chat/completions"):
+                    payload = {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(
+                                        {
+                                            "rationale": "Service returned 503.",
+                                            "label": "outage",
+                                            "confidence": "high",
+                                        }
+                                    )
+                                },
+                                "logprobs": {
+                                    "content": [
+                                        {"token": '{"rationale":"x","label":"', "top_logprobs": []},
+                                        {
+                                            "token": "outage",
+                                            "top_logprobs": [
+                                                {"token": "outage", "logprob": -0.2},
+                                                {"token": "degradation", "logprob": -1.7},
+                                            ],
+                                        },
+                                    ]
+                                },
+                            }
+                        ],
+                        "usage": {"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
+                    }
+                elif ":generateContent" in self.path:
+                    payload = {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [
+                                        {
+                                            "text": json.dumps(
+                                                {
+                                                    "rationale": "Latency spike observed.",
+                                                    "label": "degradation",
+                                                    "confidence": "medium",
+                                                }
+                                            )
+                                        }
+                                    ]
+                                }
+                            }
+                        ],
+                        "usageMetadata": {"promptTokenCount": 40, "candidatesTokenCount": 15, "totalTokenCount": 55},
+                    }
+                elif self.path.endswith("/v1/systemone"):
+                    payload = {
+                        "answers": {
+                            "label": {
+                                "probabilities": {"outage": 0.75, "degradation": 0.20, "security": 0.05}
+                            }
+                        },
+                        "usage": {"prompt_tokens": 30, "completion_tokens": 5, "total_tokens": 35},
+                    }
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+
+                raw = json.dumps(payload).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        self.server = HTTPServer(("127.0.0.1", 0), _Handler)
+        self.base_url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self._thread.start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def mock_http() -> _MockServer:
+    srv = _MockServer()
+    try:
+        yield srv
+    finally:
+        srv.close()
+
+
+def _task() -> TaskConfig:
+    return TaskConfig(
+        name="incidents",
+        choices=["outage", "degradation", "security"],
+        prompt_tag="t1",
+        choice_descriptions={"outage": "down", "degradation": "slow", "security": "attack"},
+    )
+
+
+def _write_fake_cli(tmp_path: Path, name: str, script: str) -> Path:
+    p = tmp_path / name
+    p.write_text(f"#!{sys.executable}\n{script}\n", encoding="utf-8")
+    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+    return p
+
+
+async def test_openai_compat_headers_extra_body_and_logprobs(mock_http: _MockServer, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEST_OR_KEY", "sk-test-123")
+    task = _task()
+    cfg = AnnotatorConfig(
+        adapter="openai_compat",
+        model="deepseek/deepseek-chat",
+        base_url=f"{mock_http.base_url}/v1",
+        api_key_env="TEST_OR_KEY",
+        logprobs=True,
+        headers={"HTTP-Referer": "https://example.test", "X-Title": "panel"},
+        extra_body={"thinking": {"type": "disabled"}},
+    )
+    res = await build_adapter("or", cfg, task).label("sys", "user", task.resolved_schema())
+    assert res.label == "outage"
+    assert res.probs is not None and res.probs["outage"] > res.probs["degradation"]
+    assert abs(sum(res.probs.values()) - 1.0) < 1e-4
+    assert res.usage["prompt_tokens"] == 50
+
+    req = mock_http.requests[-1]
+    assert req["headers"]["HTTP-Referer"] == "https://example.test"
+    assert req["headers"]["X-Title"] == "panel"
+    assert req["headers"]["Authorization"] == "Bearer sk-test-123"
+    assert req["body"]["thinking"] == {"type": "disabled"}
+    assert req["body"]["logprobs"] is True
+
+
+async def test_gemini_native_key_and_schema(mock_http: _MockServer, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEST_GEM_KEY", "gem-key-xyz")
+    task = _task()
+    g_schema = to_gemini_schema(task.resolved_schema())
+    assert g_schema["type"] == "OBJECT"
+    assert "additionalProperties" not in g_schema
+
+    cfg = AnnotatorConfig(
+        adapter="gemini_native",
+        model="gemini-2.5-flash",
+        base_url=mock_http.base_url,
+        api_key_env="TEST_GEM_KEY",
+    )
+    res = await build_adapter("gem", cfg, task).label("sys", "user", task.resolved_schema())
+    assert res.label == "degradation"
+    assert res.usage["prompt_tokens"] == 40
+
+    req = mock_http.requests[-1]
+    assert req["path"] == "/v1beta/models/gemini-2.5-flash:generateContent"
+    assert req["headers"]["x-goog-api-key"] == "gem-key-xyz"
+    assert req["body"]["generationConfig"]["responseMimeType"] == "application/json"
+
+
+async def test_decider_calibrated_probs(mock_http: _MockServer) -> None:
+    task = _task()
+    cfg = AnnotatorConfig(
+        adapter="decider",
+        model="perplexity-decider-v1.3",
+        base_url=mock_http.base_url,
+        endpoint_path="/v1/systemone",
+    )
+    res = await build_adapter("dec", cfg, task).label("sys", "user", task.resolved_schema())
+    assert res.label == "outage"
+    assert res.confidence == "medium"
+    assert res.probs == {"outage": 0.75, "degradation": 0.2, "security": 0.05}
+
+
+async def test_cli_adapter_presets_and_parsers(tmp_path: Path) -> None:
+    task = _task()
+
+    # 1. Claude structured_output & is_error handling
+    txt, usage = parse_cli_stdout(
+        json.dumps({"is_error": False, "result": "ignored", "structured_output": {"rationale": "ok", "label": "security", "confidence": "high"}, "usage": {"input_tokens": 12, "output_tokens": 8}}),
+        "json_field",
+        json_field="result",
+        preset="claude",
+    )
+    assert json.loads(txt)["label"] == "security"
+    assert usage == {"prompt_tokens": 12, "completion_tokens": 8}
+
+    with pytest.raises(Exception, match="is_error=true"):
+        parse_cli_stdout(json.dumps({"is_error": True, "result": "rate limited"}), "json_field", preset="claude")
+
+    # 2. OpenCode JSONL events parser
+    events = "\n".join([
+        json.dumps({"type": "step_start", "part": {"type": "step"}}),
+        json.dumps({"type": "text", "part": {"text": '{"rationale":"r","label":"outage","confidence":"high"}'}}),
+    ])
+    oc_txt, _ = parse_cli_stdout(events, "jsonl_events", preset="opencode")
+    assert json.loads(oc_txt)["label"] == "outage"
+
+    # 3. End-to-end mock CLI subprocess (positional prompt + fenced JSON + unset_env)
+    fake_cli = _write_fake_cli(
+        tmp_path,
+        "fake_cli.py",
+        """
+import json, os, sys
+assert "SHOULD_UNSET" not in os.environ
+prompt = sys.argv[1]
+assert "Text:" in prompt
+print("```json\\n" + json.dumps({"rationale": "from cli", "label": "security", "confidence": "high"}) + "\\n```")
+""",
+    )
+    os.environ["SHOULD_UNSET"] = "secret"
+    try:
+        cfg = AnnotatorConfig(
+            adapter="cli",
+            model="fake-cli",
+            cmd=[str(fake_cli), "{prompt}"],
+            stdin_mode=False,
+            parser="fenced_json",
+            unset_env=["SHOULD_UNSET"],
+        )
+        res = await build_adapter("cli_a", cfg, task).label("sys", "Text:\nSSH brute force", task.resolved_schema())
+        assert res.label == "security"
+        assert res.rationale == "from cli"
+    finally:
+        os.environ.pop("SHOULD_UNSET", None)
+
+
+def test_five_annotator_voting_and_soft_prob_blending() -> None:
+    choices = ["outage", "degradation", "security"]
+    panel = PanelConfig(
+        annotators=["a", "b", "c", "d", "e"],
+        arbiter="arb",
+        min_consensus_ratio=0.8,
+        arbitrate_splits=True,
+        priority_choices=["security"],
+    )
+    weights = {k: 1.0 for k in panel.annotators}
+
+    def _r(lbl: str, probs: dict[str, float] | None = None) -> AnnotatorResult:
+        return AnnotatorResult(label=lbl, probs=probs, rationale="r")
+
+    # 5/5 unanimous -> consensus, no arbiter
+    o5 = aggregate_votes({k: _r("outage") for k in panel.annotators}, weights, choices, panel)
+    assert o5.status == "consensus" and o5.winning_label == "outage" and not o5.needs_arbiter and o5.consensus_ratio == 1.0
+
+    # 4/5 -> 0.8 meets min_consensus_ratio -> consensus, no arbiter
+    v4 = {"a": _r("outage"), "b": _r("outage"), "c": _r("outage"), "d": _r("outage"), "e": _r("degradation")}
+    o4 = aggregate_votes(v4, weights, choices, panel)
+    assert o4.status == "consensus" and o4.winning_label == "outage" and not o4.needs_arbiter and o4.consensus_ratio == 0.8
+
+    # 3/2 -> 0.6 < 0.8 -> split -> routed to arbiter
+    v32 = {"a": _r("outage"), "b": _r("outage"), "c": _r("outage"), "d": _r("degradation"), "e": _r("degradation")}
+    o32 = aggregate_votes(v32, weights, choices, panel)
+    assert o32.status == "split" and o32.needs_arbiter and o32.reason == "below_consensus_ratio"
+
+    # 2-2-1 tie -> split -> routed to arbiter (touches priority choice `security` too)
+    v221 = {"a": _r("outage"), "b": _r("outage"), "c": _r("degradation"), "d": _r("degradation"), "e": _r("security")}
+    o221 = aggregate_votes(v221, weights, choices, panel)
+    assert o221.status == "split" and o221.needs_arbiter and o221.reason == "tie"
+
+    # 4/5 touching priority_choice `security` -> MUST arbitrate even at 0.8
+    vp = {"a": _r("outage"), "b": _r("outage"), "c": _r("outage"), "d": _r("outage"), "e": _r("security")}
+    op = aggregate_votes(vp, weights, choices, panel)
+    assert op.status == "split" and op.needs_arbiter and op.reason == "priority_choice_split"
+
+    # Soft prob blending mixes calibrated probs + one-hot votes cleanly
+    blended = blend_soft_probs(
+        {"a": _r("outage", {"outage": 0.6, "degradation": 0.4, "security": 0.0}), "b": _r("degradation")},
+        {"a": 2.0, "b": 1.0},
+        choices,
+    )
+    assert abs(sum(blended.values()) - 1.0) < 1e-4
+    # Expected: outage=(2*0.6)/3=0.4, degradation=(2*0.4 + 1*1.0)/3=0.6
+    assert abs(blended["outage"] - 0.4) < 1e-4
+    assert abs(blended["degradation"] - 0.6) < 1e-4
+
+
+async def test_cache_resume_when_adding_new_annotator(tmp_path: Path, mock_http: _MockServer) -> None:
+    cache_path = tmp_path / "cache.jsonl"
+    # Inject a corrupted partial tail line to prove recovery works too.
+    cache_path.write_text('{"item_hash":"broken\n', encoding="utf-8")
+    cache = JsonlCache(cache_path)
+    assert cache.skipped_corrupt == 1
+
+    task = _task()
+    items = [{"text": "api-1 down"}, {"text": "api-2 down"}]
+
+    cfg2 = LabelerConfig(
+        task=task,
+        annotators={
+            "a": AnnotatorConfig(adapter="decider", model="m1", base_url=mock_http.base_url),
+            "b": AnnotatorConfig(adapter="openai_compat", model="m2", base_url=f"{mock_http.base_url}/v1", logprobs=True),
+        },
+        panel=PanelConfig(annotators=["a", "b"], min_consensus_ratio=0.8),
+    )
+    s1 = await PanelEngine(cfg2, cache).run(items, progress_every=0)
+    assert s1["api_calls"] == 4 and s1["cache_hits"] == 0 and s1["consensus"] == 2
+
+    # Add a third annotator `c`: `a` and `b` MUST be served from cache (only 2 new API calls!).
+    cfg3 = LabelerConfig(
+        task=task,
+        annotators={
+            "a": AnnotatorConfig(adapter="decider", model="m1", base_url=mock_http.base_url),
+            "b": AnnotatorConfig(adapter="openai_compat", model="m2", base_url=f"{mock_http.base_url}/v1", logprobs=True),
+            "c": AnnotatorConfig(adapter="gemini_native", model="gemini-2.5-flash", base_url=mock_http.base_url),
+        },
+        panel=PanelConfig(annotators=["a", "b", "c"], min_consensus_ratio=0.6),
+    )
+    s2 = await PanelEngine(cfg3, JsonlCache(cache_path)).run(items, progress_every=0)
+    assert s2["cache_hits"] == 4
+    assert s2["api_calls"] == 2
+    assert len(JsonlCache(cache_path)) == 6
+    assert compute_item_hash("api-1  down") == compute_item_hash("api-1 down")
+
+
+def test_alertfold_profile_loads_and_stats_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    profile = Path(__file__).resolve().parent.parent / "configs/alertfold_kinds_v3.toml"
+    cfg = load_config(profile)
+    assert len(cfg.task.choices) == 22
+    assert cfg.task.prompt_tag == "kinds-v3"
+    assert "misconfiguration, end-of-support, hardware, and errors are never other." in cfg.task.resolved_system_prompt(cfg.config_dir)
+
+    cache_path = tmp_path / "stats_cache.jsonl"
+    c = JsonlCache(cache_path)
+    c.put("h1", "a", "v1", AnnotatorResult(label="outage", latency_ms=10.0))
+    c.put("h1", "b", "v1", AnnotatorResult(label="outage", latency_ms=25.0))
+    with pytest.raises(SystemExit) as exc:
+        cli_main(["stats", "--cache", str(cache_path)])
+    assert exc.value.code == 0
+    out = capsys.readouterr().out
+    assert "100.0%" in out
+    assert "Pairwise Agreement Matrix" in out

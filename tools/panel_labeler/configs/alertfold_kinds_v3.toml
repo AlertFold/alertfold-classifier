@@ -1,0 +1,123 @@
+# Example profile: AlertFold 22-kind taxonomy (kinds-v3) using panel-labeler.
+# Adjust base_url / api_key_env / annotators as needed for your environment.
+
+[task]
+name = "alertfold_kinds"
+prompt_tag = "kinds-v3"
+system_prompt_file = "../../../data/KINDS.md"
+user_template = "Alert:\n{text}"
+choices = [
+    "down",
+    "unreachable",
+    "no-data",
+    "capacity",
+    "slow",
+    "errors",
+    "redundancy",
+    "hardware",
+    "attack",
+    "intrusion",
+    "sensitive-change",
+    "software-flaw",
+    "misconfiguration",
+    "available",
+    "installed",
+    "end-of-support",
+    "job-failed",
+    "deploy-failed",
+    "deadline",
+    "action-needed",
+    "success",
+    "other",
+]
+secondary_choices = [
+    "outage",
+    "degradation",
+    "security",
+    "vulnerability",
+    "update",
+    "task",
+    "none",
+]
+system_prompt = """
+Label strictly from what the text says happened; source, severity, and query are not used.
+
+### Extra Tie-Breaking Rules (v3)
+Use other ONLY as a last resort when the text is clearly not an operational problem, update, vulnerability, security event, or actionable task. If any specific kind fits, always choose the specific kind over other.
+misconfiguration, end-of-support, hardware, and errors are never other.
+The word 'deployment' alone does not make an alert deploy-failed: 0/N replicas ready is down, fewer than wanted (e.g. 2/3) is redundancy, and deploy-failed is only for a failed build, rollout, upgrade, or config load.
+Scrape/collector failures and stopped data feeds are no-data, not down or other; failed backup/snapshot/cron executions are job-failed, not errors.
+"""
+
+[panel]
+annotators = ["nemotron", "qwen4"]
+arbiter = "claude_arbiter"
+min_consensus_ratio = 0.8
+arbitrate_splits = true
+blend_mode = "weighted"
+priority_choices = [
+    "success",
+    "other",
+    "available",
+    "installed",
+    "action-needed",
+    "redundancy",
+    "no-data",
+    "deadline",
+]
+
+[annotators.nemotron]
+adapter = "decider"
+model = "nemotron-decision"
+base_url = "http://127.0.0.1:18330"
+endpoint_path = "/v1/systemone"
+choice_key = "kind"
+weight = 1.0
+parallel = 12
+timeout_s = 60.0
+
+[annotators.qwen4]
+adapter = "openai_compat"
+model = "qwen4-35b-a3b"
+base_url = "http://127.0.0.1:18311/v1"
+logprobs = true
+weight = 1.5
+parallel = 4
+timeout_s = 90.0
+extra_body = { chat_template_kwargs = { enable_thinking = false } }
+
+[annotators.gemini_flash]
+adapter = "gemini_native"
+model = "gemini-2.5-flash"
+api_key_env = "GEMINI_API_KEY"
+pricing_id = "google/gemini-2.5-flash"
+weight = 1.0
+parallel = 8
+
+[annotators.openrouter_deepseek]
+adapter = "openai_compat"
+model = "deepseek/deepseek-chat"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "deepseek/deepseek-chat"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+extra_body = { thinking = { type = "disabled" } }
+weight = 1.0
+parallel = 8
+
+[annotators.claude_arbiter]
+adapter = "cli"
+preset = "claude"
+model = "claude-cli"
+pricing_id = "anthropic/claude-sonnet-5-6"
+parallel = 2
+timeout_s = 120.0
+unset_env = ["ANTHROPIC_API_KEY"]
+
+[annotators.codex_arbiter]
+adapter = "cli"
+preset = "codex"
+model = "codex-cli"
+parallel = 1
+timeout_s = 180.0
+unset_env = ["OPENAI_API_KEY"]
