@@ -594,15 +594,15 @@ def main() -> int:
                     entry["source_system"] = row["source_system"]
                 elif isinstance(row.get("source"), str):
                     entry["source_system"] = row["source"]
-                # Keep unmasked raw_message display-only; persist masked_template (avoid PII/secret leakage).
+                # Keep unmasked raw_message display-only; persist masked_template (or pre-masked text), never raw_message.
                 masked_val = row.get("masked_template")
-                if isinstance(masked_val, str) and masked_val.strip():
-                    entry["masked_template"] = masked_val.rstrip("\n")
-                    entry["text"] = masked_val.rstrip("\n")
-                else:
-                    text_val = row_text(row)
-                    if text_val != "<no text field found>":
-                        entry["text"] = text_val
+                if not (isinstance(masked_val, str) and masked_val.strip()):
+                    alt_text = row.get("text")
+                    masked_val = alt_text if (isinstance(alt_text, str) and alt_text.strip()) else None
+                if masked_val is not None:
+                    clean_masked = masked_val.rstrip("\n")
+                    entry["masked_template"] = clean_masked
+                    entry["text"] = clean_masked
 
                 prev_sz, existed = (0, False)
                 if not args.dry_run:
