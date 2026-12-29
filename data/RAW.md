@@ -38,30 +38,33 @@ alerts labeled by hand, and 10,402 texts fit no words. We want about 800 differe
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
 3,876 variations apart, because they say almost the same. 275 of them fit no words. They must never be used to test a model.
 
-| Kind | Nature | Texts, roughly | Variations | Sources | |
-|---|---|---|---|---|---|
-| `deadline` | task | 545 | 381 | 74 | **Look for more** |
-| `no-data` | outage | 603 | 45 | 65 | **Look for more** |
-| `redundancy` | degradation | 648 | 157 | 74 | **Look for more** |
-| `deploy-failed` | task | 799 | 221 | 82 | **Look for more** |
-| `attack` | security | 948 | 95 | 22 | Enough |
-| `job-failed` | task | 966 | 411 | 81 | Enough |
-| `success` | none | 994 | 502 | 72 | Enough |
-| `other` | none | 1,030 | 128 | 35 | Enough |
-| `unreachable` | outage | 1,244 | 5 | 48 | Enough |
-| `end-of-support` | update | 1,265 | 439 | 51 | Enough |
-| `action-needed` | task | 1,336 | 101 | 83 | Enough |
-| `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
-| `available` | update | 1,708 | 325 | 53 | Enough |
-| `hardware` | degradation | 1,901 | 8 | 38 | Enough |
-| `software-flaw` | vulnerability | 2,112 | 0 | 9 | Enough |
-| `capacity` | degradation | 2,469 | 65 | 96 | Enough |
-| `installed` | update | 2,722 | 302 | 62 | Enough |
-| `down` | outage | 3,476 | 86 | 106 | Enough |
-| `misconfiguration` | vulnerability | 3,704 | 7 | 39 | Enough |
-| `intrusion` | security | 4,538 | 0 | 20 | Enough |
-| `slow` | degradation | 5,314 | 57 | 93 | Enough |
-| `errors` | degradation | 11,745 | 233 | 128 | Enough |
+Real texts of 3 kinds are hard to find. For those, [written.toml](written.toml) has things and sentences that we wrote, and `training/written.py` joins them
+into 775 alerts. They teach less than real ones: many share a sentence or a thing. They are marked with `written` and must never be used to test a model either.
+
+| Kind | Nature | Texts, roughly | Written by us | Variations | Sources | |
+|---|---|---|---|---|---|---|
+| `deadline` | task | 545 | 300 | 381 | 74 | Enough with ours |
+| `no-data` | outage | 603 | 215 | 45 | 65 | Enough with ours |
+| `redundancy` | degradation | 648 | 260 | 157 | 74 | Enough with ours |
+| `deploy-failed` | task | 799 |  | 221 | 82 | **Look for more** |
+| `attack` | security | 948 |  | 95 | 22 | Enough |
+| `job-failed` | task | 966 |  | 411 | 81 | Enough |
+| `success` | none | 994 |  | 502 | 72 | Enough |
+| `other` | none | 1,030 |  | 128 | 35 | Enough |
+| `unreachable` | outage | 1,244 |  | 5 | 48 | Enough |
+| `end-of-support` | update | 1,265 |  | 439 | 51 | Enough |
+| `action-needed` | task | 1,336 |  | 101 | 83 | Enough |
+| `sensitive-change` | security | 1,438 |  | 33 | 12 | Enough |
+| `available` | update | 1,708 |  | 325 | 53 | Enough |
+| `hardware` | degradation | 1,901 |  | 8 | 38 | Enough |
+| `software-flaw` | vulnerability | 2,112 |  | 0 | 9 | Enough |
+| `capacity` | degradation | 2,469 |  | 65 | 96 | Enough |
+| `installed` | update | 2,722 |  | 302 | 62 | Enough |
+| `down` | outage | 3,476 |  | 86 | 106 | Enough |
+| `misconfiguration` | vulnerability | 3,704 |  | 7 | 39 | Enough |
+| `intrusion` | security | 4,538 |  | 0 | 20 | Enough |
+| `slow` | degradation | 5,314 |  | 57 | 93 | Enough |
+| `errors` | degradation | 11,745 |  | 233 | 128 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them. `training/release_notes.py` collects the first words of the notes of up to three

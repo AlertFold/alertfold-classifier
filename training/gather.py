@@ -19,6 +19,7 @@ from common import ROOT, only_to_test
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import rows as formats
 from raw import SOURCES, is_there, place, sources_version
+from written import rows as our_own
 
 LIMIT = 800
 LENGTH = 320
@@ -1260,12 +1261,15 @@ def main():
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
         counts[source["name"]]["taken"] += min(len(mine), LIMIT)
     made = formats()
-    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made))
+    # What we wrote also passes the same checks.
+    ours = our_own(lambda title, summary: not in_test(title, summary) and english(f"{title} {summary}") and same(title, summary) not in seen and not seen.add(same(title, summary)))
+    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made + ours))
     (ROOT / "data/texts.version").write_text(sources_version() + "\n")
     for name, count in counts.items():
         print(f"{name:45} {count['found']:7} found {count['kept']:6} kept {count['taken']:5} taken")
     print(len(rows), "texts,", sum(r["taken"] for r in rows), "taken. Left out:", dict(reasons))
     print("And", len(made), "texts from", len({r["format"] for r in made}), "formats of data/formats.toml")
+    print("And", len(ours), "of data/written.toml")
 
 
 if __name__ == "__main__":

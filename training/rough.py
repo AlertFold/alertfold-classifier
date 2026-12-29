@@ -107,7 +107,7 @@ def kind(row: dict) -> tuple[str, str]:
 if __name__ == "__main__":
     made = ROOT / "data/texts.version"
     if not made.exists() or made.read_text().strip() != sources_version():
-        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml and data/formats.toml: run gather.py first")
+        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml, data/formats.toml and data/written.toml: run gather.py first")
     gold = load()
     guesses = [(kind(r)[1], r["nature"], r.get("also")) for r in gold]
     print(f"right nature on the {len(gold)} labeled by hand: {sum(g in (a, b) for g, a, b in guesses) / len(gold):.0%}")
@@ -115,8 +115,12 @@ if __name__ == "__main__":
         print(f"  of {nature}, found {sum(g == a for g, a, _ in guesses if a == nature) / sum(a == nature for _, a, _ in guesses):.0%}", end="")
     rows = [json.loads(line) for line in (ROOT / "data/texts.jsonl").open()]
     counts, taken, sources, examples = Counter(dict.fromkeys(ALL.items(), 0)), Counter(), defaultdict(Counter), defaultdict(list)
-    variations, formats = Counter(), {}
+    variations, formats, written = Counter(), {}, Counter()
     for row in rows:
+        # We know the kind of what we wrote. Apart, because it says nothing about how many real ones there are.
+        if "written" in row:
+            written[row["written"]] += 1
+            continue
         # What comes from one format is almost the same text: the first counts, with its kind for all of them.
         if row.get("format") in formats:
             variations[formats[row["format"]]] += 1
@@ -131,7 +135,7 @@ if __name__ == "__main__":
     print()
     right = sum(g in (a, b) for g, a, b in guesses) / len(gold)
     # raw.py compares it, so that the page doesn't show the counts of other sources.
-    summary = {"sources": sources_version(), "texts": sum(counts.values()), "taken": sum(taken.values()), "formats": len(formats), "variations": sum(variations.values()), "unknown variations": variations["?", "?"], "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
+    summary = {"sources": sources_version(), "texts": sum(counts.values()), "taken": sum(taken.values()), "formats": len(formats), "variations": sum(variations.values()), "unknown variations": variations["?", "?"], "written": dict(written), "right": round(right, 2), "unknown": counts.pop(("?", "?"), 0),
                "kinds": {k: {"nature": n, "texts": c, "variations": variations[k, n], "sources": len(sources[k, n])} for (k, n), c in sorted(counts.items(), key=lambda c: (c[1], c[0]))}}
     (ROOT / "data/rough.json").write_text(json.dumps(summary, indent=1) + "\n")
     for found, count in sorted(counts.items(), key=lambda c: (c[0][1], -c[1])):

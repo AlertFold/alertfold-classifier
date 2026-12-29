@@ -55,8 +55,8 @@ def place(source: dict) -> Path:
 
 
 def sources_version() -> str:
-    """Of sources.toml, formats.toml and the notes of releases. What is made from them says it, to notice when it is from other ones."""
-    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml", "raw/release-notes.jsonl"))).hexdigest()[:12]
+    """Of sources.toml, formats.toml, written.toml and the notes of releases. What is made from them says it, to notice when it is from other ones."""
+    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml", "written.toml", "raw/release-notes.jsonl"))).hexdigest()[:12]
 
 
 def asked(source: dict) -> list:
@@ -168,7 +168,7 @@ def page(sources: list[dict]) -> str:
         out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
     rough = json.loads((ROOT / "data/rough.json").read_text())
     if rough["sources"] != sources_version():
-        raise SystemExit("data/sources.toml or data/formats.toml changed: run gather.py and rough.py before --page")
+        raise SystemExit("data/sources.toml, data/formats.toml or data/written.toml changed: run gather.py and rough.py before --page")
     out += ["", "## Kinds", "",
             f"`training/gather.py` turns these sources into {rough['texts'] - rough['formats']:,} alerts, without what repeats. With them and the {rough['formats']} messages below, `training/rough.py` counts the kinds",
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
@@ -176,11 +176,14 @@ def page(sources: list[dict]) -> str:
             "", f"[formats.toml](formats.toml) has {rough['formats']} messages. Tools really send them, and their text is copied from the code of each one, except",
             "for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other",
             f"{rough['variations']:,} variations apart, because they say almost the same. {rough['unknown variations']:,} of them fit no words. They must never be used to test a model.",
-            "", "| Kind | Nature | Texts, roughly | Variations | Sources | |", "|---|---|---|---|---|---|"]
+            "", f"Real texts of {len(rough['written'])} kinds are hard to find. For those, [written.toml](written.toml) has things and sentences that we wrote, and `training/written.py` joins them",
+            f"into {sum(rough['written'].values())} alerts. They teach less than real ones: many share a sentence or a thing. They are marked with `written` and must never be used to test a model either.",
+            "", "| Kind | Nature | Texts, roughly | Written by us | Variations | Sources | |", "|---|---|---|---|---|---|---|"]
     for name, kind in rough["kinds"].items():
         # The variations don't count: they teach little that is new.
-        status = "Enough" if kind["texts"] >= ENOUGH else "**Look for more**"
-        out.append(f"| `{name}` | {kind['nature']} | {kind['texts']:,} | {kind['variations']:,} | {kind['sources']} | {status} |")
+        ours = rough["written"].get(name, 0)
+        status = "Enough" if kind["texts"] >= ENOUGH else "Enough with ours" if kind["texts"] + ours >= ENOUGH else "**Look for more**"
+        out.append(f"| `{name}` | {kind['nature']} | {kind['texts']:,} | {ours or ''} | {kind['variations']:,} | {kind['sources']} | {status} |")
     out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
             "`training/releases.py` collects them. `training/release_notes.py` collects the first words of the notes of up to three",
             "releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl), with the license of each one."]

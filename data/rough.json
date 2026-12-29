@@ -1,10 +1,15 @@
 {
- "sources": "84b94485d025",
+ "sources": "0bf81e74ee7d",
  "texts": 61907,
  "taken": 31533,
  "formats": 428,
  "variations": 3876,
  "unknown variations": 275,
+ "written": {
+  "deadline": 300,
+  "redundancy": 260,
+  "no-data": 215
+ },
  "right": 0.58,
  "unknown": 10402,
  "kinds": {
