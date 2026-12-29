@@ -1,6 +1,7 @@
 """uv run python -m unittest discover training"""
 
 import ast
+import json
 import re
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from pathlib import Path
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import WANTED, clean, english, events, failures, message, parameters, rule_texts, same, says, value
+from gather import MAIL, WANTED, clean, english, events, failures, message, parameters, rule_texts, same, says, value, yunohost
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -262,6 +263,23 @@ func mount(pod *Pod) {
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
                               "VeleroRepositoryMaintenanceFailed": "errors", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+            self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
+
+    def test_values_that_belong_together(self):
+        for now, wanted in (("ip", "PUBLIC_IP"), ("ip", "correct_ip"), ("value", "expected"), ("mx", "recommended_mx"), ("existing_ns", "correct_ns"), ("tlsa25", "tlsa25_expected"),
+                            ("existing_rdns_v4", "domain"), ("existing_rdns_v4", "existing_rdns_v6"), ("SOARecord", "SOASecondary")):
+            self.assertNotEqual(MAIL[now], MAIL[wanted], now)
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "locales").mkdir()
+            (Path(folder) / "locales/en.json").write_text(json.dumps({"diagnosis_ram_low": "The system has {available} ({available_percent}%) RAM available (out of {total}).",
+                                                                      "diagnosis_diskusage_low": "Storage {mountpoint} has only {free} ({free_percent}%) space remaining (out of {total})."}))
+            for text, _ in yunohost(Path(folder)):
+                part, percent, total = (float(number) for number in re.findall(r"\d+(?:\.\d+)?", text))
+                self.assertAlmostEqual(100 * part / total, percent, delta=0.6, msg=text)
+
+    def test_words_of_a_name(self):
+        for title, wanted in {"SparesMissing event on /dev/md0:backup-1": "redundancy", "FailSpare event on /dev/md0:backup-1": "redundancy", "Backup of backup-1 failed": "job-failed",
+                              "Fedora Linux 40 has stopped receiving critical software updates": "end-of-support"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_quotes_at_the_end(self):

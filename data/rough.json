@@ -6,7 +6,7 @@
  "variations": 2676,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8460,
+ "unknown": 8470,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -22,9 +22,9 @@
   },
   "end-of-support": {
    "nature": "update",
-   "texts": 182,
-   "variations": 427,
-   "sources": 18
+   "texts": 184,
+   "variations": 429,
+   "sources": 19
   },
   "action-needed": {
    "nature": "task",
@@ -40,15 +40,15 @@
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 341,
-   "variations": 89,
+   "texts": 343,
+   "variations": 125,
    "sources": 31
   },
-  "no-data": {
-   "nature": "outage",
-   "texts": 409,
-   "variations": 15,
-   "sources": 25
+  "job-failed": {
+   "nature": "task",
+   "texts": 407,
+   "variations": 384,
+   "sources": 44
   },
   "success": {
    "nature": "none",
@@ -56,17 +56,17 @@
    "variations": 451,
    "sources": 43
   },
+  "no-data": {
+   "nature": "outage",
+   "texts": 413,
+   "variations": 15,
+   "sources": 25
+  },
   "other": {
    "nature": "none",
    "texts": 453,
    "variations": 28,
    "sources": 18
-  },
-  "job-failed": {
-   "nature": "task",
-   "texts": 462,
-   "variations": 420,
-   "sources": 45
   },
   "deploy-failed": {
    "nature": "task",
@@ -82,7 +82,7 @@
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1345,
+   "texts": 1347,
    "variations": 5,
    "sources": 26
   },
@@ -94,7 +94,7 @@
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1724,
+   "texts": 1731,
    "variations": 0,
    "sources": 21
   },
@@ -112,9 +112,9 @@
   },
   "down": {
    "nature": "outage",
-   "texts": 3167,
-   "variations": 53,
-   "sources": 39
+   "texts": 3170,
+   "variations": 51,
+   "sources": 38
   },
   "misconfiguration": {
    "nature": "vulnerability",
@@ -130,13 +130,13 @@
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5170,
+   "texts": 5171,
    "variations": 0,
    "sources": 37
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10096,
+   "texts": 10120,
    "variations": 165,
    "sources": 57
   }
