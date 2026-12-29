@@ -673,7 +673,7 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
 def without_links(text: str) -> str:
     """Without the links, and without a sentence that only says where the link is, like "Check https://…"."""
     # What closes the sentence or the parenthesis isn't part of the link.
-    text = re.sub(r"<?https?://\S+", lambda link: "\0" + re.search(r"[).,]*$", link[0].replace(">", ""))[0].replace(",", ""), text)
+    text = re.sub(r"<?https?://\S+", lambda link: "\0" + "".join(sign for sign in link[0][len(link[0].rstrip(").,>")):] if sign in ")."), text)
     text = re.sub(r" ?\([^()]*\0\)", "", text)
     first, *others = re.split(r"(?<=[.!?\0]) ", text)
     others = [part for part in others if not re.search(r"\b(check|see|at|in|the|here) \0\.?$", part, re.I)]
