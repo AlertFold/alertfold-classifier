@@ -259,25 +259,35 @@ def _extract_soft_kind_probs(raw: dict[str, Any]) -> dict[str, float] | None:
     content_lp = (choice.get("logprobs") or {}).get("content") or []
     if not content_lp:
         return None
-    probs = dict.fromkeys(KIND_LABELS, 0.0)
-    for token_info in content_lp:
-        top = token_info.get("top_logprobs") or []
-        hits = {}
-        for opt in top:
-            tok = str(opt.get("token", "")).strip().strip('"')
-            if not tok:
-                continue
-            fits = [k for k in KIND_LABELS if k == tok or k.startswith(tok)]
-            if len(fits) == 1:
-                hits[fits[0]] = hits.get(fits[0], 0.0) + math.exp(float(opt["logprob"]))
-        if len(hits) >= 2:
-            for k, v in hits.items():
-                probs[k] += v
+    # Locate the first token of the `"kind": "<enum>"` value (never match words in `rationale`).
+    prefix = ""
+    target_idx: int | None = None
+    for idx, token_info in enumerate(content_lp):
+        prefix += str(token_info.get("token", ""))
+        if re.search(r'"kind"\s*:\s*"$', prefix):
+            target_idx = idx + 1
             break
+    if target_idx is None or target_idx >= len(content_lp):
+        return None
+
+    probs = dict.fromkeys(KIND_LABELS, 0.0)
+    for opt in content_lp[target_idx].get("top_logprobs") or []:
+        tok = str(opt.get("token", "")).strip().strip('"')
+        if not tok:
+            continue
+        fits = [k for k in KIND_LABELS if k == tok or k.startswith(tok)]
+        if len(fits) == 1:
+            probs[fits[0]] += math.exp(float(opt["logprob"]))
     total = sum(probs.values())
     if total <= 0:
         return None
     return {k: round(v / total, 5) for k, v in probs.items()}
+
+
+def _normalize_also(parsed: DecisionLabel | ArbiterResolution) -> None:
+    primary = KIND_TO_NATURE[parsed.kind]
+    if parsed.also == primary or (parsed.also == "none" and primary != "none"):
+        parsed.also = None
 
 
 def call_chat_label(
@@ -314,6 +324,8 @@ def call_chat_label(
         raw = _post_json(url.rstrip("/") + "/v1/chat/completions", body, headers)
         content = raw["choices"][0]["message"]["content"]
         parsed = validator_cls.model_validate(json.loads(content))
+        if isinstance(parsed, (DecisionLabel, ArbiterResolution)):
+            _normalize_also(parsed)
         soft_probs = _extract_soft_kind_probs(raw) if request_logprobs else None
         return parsed, raw, soft_probs
 
@@ -532,13 +544,16 @@ def _dry_run_check() -> None:
                     "choices": [{
                         "message": {"content": json.dumps(content)},
                         "logprobs": {
-                            "content": [{
-                                "token": "down",
-                                "top_logprobs": [
-                                    {"token": "down", "logprob": -0.1},
-                                    {"token": "errors", "logprob": -2.3},
-                                ],
-                            }]
+                            "content": [
+                                {"token": '{"rationale":"ok","kind":"', "top_logprobs": []},
+                                {
+                                    "token": "down",
+                                    "top_logprobs": [
+                                        {"token": "down", "logprob": -0.1},
+                                        {"token": "errors", "logprob": -2.3},
+                                    ],
+                                },
+                            ]
                         },
                     }]
                 }
