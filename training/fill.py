@@ -190,9 +190,9 @@ def fill(text: str, key: str | None = "") -> str:
         if re.search(r"[a-z]For$|\.(for|window)$", inside.split("|")[0].strip()):
             name = "duration"
         some = values(name)
-        # In Prometheus, the state of something is a label, and never a number.
+        # In Prometheus, the state of something is a label, and never a number. All of its places decide if it is a code of HTTP.
         if state := re.search(r"labels\.\w*(state|status|phase|condition)$", inside.split("|")[0].strip(), re.I):
-            some = STATES["http" if state[1].lower() == "status" and "HTTP" in match.string and not re.match(r"\s*(state|phase|condition)\b", rest) else state[1].lower().replace("phase", "state").replace("status", "state")]
+            some = STATES["http" if state[1].lower() == "status" and "HTTP" in f"{key} {match.string}" and not any(re.match(r"\s*(state|phase|condition)\b", part) for part in [*after(key or "", name), *after(match.string, name)]) else state[1].lower().replace("phase", "state").replace("status", "state")]
         if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
             some = WORDS["value"]
         percent = re.match(r"%(?![sdv]\b|\()", rest)     # not %s, which is another placeholder

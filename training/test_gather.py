@@ -382,7 +382,8 @@ func run() {
         for code, wanted in (('var message string = "Typed one"', "Typed one"), ('message := "first part " +\n\t"second part"', "first part second part"), ('message := "first part " +\n\tdisk.Name + " is full"\nother := 1', "first part {{ disk }} is full")):
             self.assertEqual(assigned(f"{code}\n", {})["message"], wanted, code)
         # The braces of a value are no block.
-        for code, wanted in (('if message := fmt.Sprintf("Pod %s failed", Pod{}.Name); bad {', "Pod {{ Pod }} failed"), ('if message := "Inner one"; x == (T{a: U{}}) {', "Inner one"), ('if message := "Inner one"; same([]string{"a"}, struct{}{}) {', "Inner one"),
+        for code, wanted in (('if bad{ message := "Inner one" }', "Outer one"), ('if bad{\n} else{ message := "Inner one" }', "Outer one"), ('for _, x := range []string{"a"} {\n\tmessage := "Inner one"\n}', "Outer one"), ('if same(T{A: 1}){ message := "Inner one" }', "Outer one"),
+                             ('if message := fmt.Sprintf("Pod %s failed", Pod{}.Name); bad {', "Pod {{ Pod }} failed"), ('if message := "Inner one"; x == (T{a: U{}}) {', "Inner one"), ('if message := "Inner one"; same([]string{"a"}, struct{}{}) {', "Inner one"),
                              ('x := []T{\n\t{A: 1},\n\t{B: 2},\n}', "Outer one"), ('if bad {\n\tmessage := "Inner one"\n\tx := T{a: U{}}', "Inner one"), ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"', "Inner one"),
                              ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"\n}, Other: 1}', "Outer one"), ('message = "Second one"; if y == 2 {', "Second one")):
             self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
@@ -430,6 +431,9 @@ func run() {
         self.assertRegex(fill("HTTP probe failed: the pod is in {{ $labels.phase }}"), "in (failed|degraded|unknown)$")
         self.assertRegex(fill("HTTP probe failed because the backend is in {{ $labels.status }} state"), "in (failed|degraded|unknown) state$")
         self.assertRegex(fill("HTTP {{ $labels.status }} errors, below 500 errors", "HTTP {{ $labels.status }} errors, below 500 errors"), "^HTTP 50[03] errors")
+        text = "HTTP {{ $labels.status }} errors, again {{ $labels.status }} state"
+        self.assertRegex(fill(text, text), r"^HTTP (\w+) errors, again \1 state$")
+        self.assertRegex(fill("Errors {{ $labels.status }}", "x/HTTP errors/Errors {{ $labels.status }}"), "^Errors 50[03]$")
         self.assertRegex(fill("HTTP check of a node with {{ $labels.condition }}"), "with (Disk|Memory)Pressure$")
         self.assertRegex(fill("It answers {{ $labels.status_code }}"), r"\d+$")
 
@@ -453,6 +457,11 @@ func run() {
         contradiction = "{{ a_count }} is greater than {{ b_count }}, {{ b_count }} is greater than {{ a_count }}"
         self.assertEqual(gather.in_order(contradiction), contradiction)
         self.assertEqual(fill(gather.written("Wanted version (%s) is newer than the used version (%s). It stays at (%s)", ["wantedVersion", "version", "currentVersion"]), "x"), "Wanted version (13.4.1) is newer than the used version (2.8.0). It stays at (2.8.0)")
+        self.assertEqual(fill(gather.written("Wanted version (%s) is newer than the used version (%s); pinned (%s) is newer than the old one (%s)", ["aVersion", "bVersion", "cVersion", "dVersion"]), "x"),
+                         "Wanted version (13.4.1) is newer than the used version (2.8.0); pinned (13.4.1) is newer than the old one (2.8.0)")
+        for text, wanted in {"Copy took %s and failed on %s": "Copy took {{ duration }} and failed on {{ duration }}", "Failed on %s, copy took %s": "Failed on {{ duration }}, copy took {{ duration }}", "Try %s of %d": "Try {{ count }} of {{ count }}"}.items():
+            self.assertEqual(gather.written(text, ["elapsed", "elapsed"]), wanted)
+        self.assertEqual(gather.written("Copy took %s and then %s", ["elapsed", "other"]), "Copy took {{ duration }} and then {{ other }}")
         self.assertRegex(fill(gather.written("resize of pod %s from %d to %s", ["pod", "old", "cpu"]), "x"), r"from \d+ to \d+$")
         self.assertRegex(fill(gather.written("scaled from %s to %d after %d attempts", ["pod", "new", "new"]), "x"), r"after \d+ attempts$")
         self.assertEqual(gather.written("offset %d is less zero", ["slot"]), "offset -1 is less zero")
@@ -475,7 +484,7 @@ func run() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "Failed to load auto-renewed certificate": "errors", "Auto-renewed certificate expired": "deadline", "DNS is correctly set, but server is down": "unreachable", "Failed: database already created": "errors", "Unable to verify pod created": "errors", "Service hasn't started": "?", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "No failures, completed successfully": "success", "Completed successfully without any failures": "success", "3 failures, others completed successfully": "errors", "Failed to load auto-renewed certificate": "errors", "Auto-renewed certificate expired": "deadline", "DNS is correctly set, but server is down": "unreachable", "Failed: database already created": "errors", "Unable to verify pod created": "errors", "Service hasn't started": "?", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):

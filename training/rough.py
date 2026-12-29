@@ -40,8 +40,8 @@ KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     # Only when nothing says what ended: that keeps its kind.
     ("success", "none", r"\bre(solved|covered)\b(?! by)"),
 ]]
-# Something that went well doesn't say any of this: "Unable to verify that the pod was created".
-FAILED = re.compile(r"\b(fail(ed|s|ures?|ing)?|unable|cannot|could(n't| not)|(has|have|is|was|did|does)(n't| not)|expired|is down)\b", re.I)
+# Something that went well doesn't say any of this: "Unable to verify that the pod was created". But "no failures" is good.
+FAILED = re.compile(r"(?<!\bno )(?<!\b0 )(?<!\bwithout )(?<!\bwithout any )\b(fail(ed|s|ures?|ing)?|unable|cannot|could(n't| not)|(has|have|is|was|did|does)(n't| not)|expired|is down)\b", re.I)
 ATTACK = re.compile(r"brute.?force|\bscan|probing|flood|dos\b|ddos|injection|exploit|phish|spray|crawl|attempt|traversal|failed (login|auth)|\bbf\b|enumerat", re.I)
 CHANGE = re.compile(r"(disabl|creat|modif|delet|add|remov|chang|assign|grant|updat|attach|made public|expos|archiv|leak)(e|ed|es|ing|ion|ment|s)?\b|\b(secret|credential)s? (leak|expos|found)|\bmfa\b", re.I)
 WEAK = re.compile(r"misconfig|publicly accessible|not (encrypted|enabled|enforced)|(tls|authentication) not required|without (encryption|mfa|authentication)|weak (cipher|encryption)|open to the internet|insecure|best practice|compliance", re.I)

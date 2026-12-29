@@ -491,9 +491,11 @@ def in_order(text: str) -> str:
     if max(ranks.values(), default=0) < 3 and all(len(level) < 3 for level in levels):
         new = {name: level + "_again2" * number for level, names in zip(("lesser", "greater", "greatest"), levels) for number, name in enumerate(names)}
         text = re.sub(ONE, lambda name: f"{{{{ {new.get(name[1], name[1])} }}}}", text)
-    # Only one version is the new one.
-    if (found := NEWER.search(text)) and all(values(name) is WORDS["version"] for name in found.groups()):
-        text = re.sub(ONE, lambda name: "{{ newer }}" if name[1] == found[1] else "{{ older }}" if values(name[1]) is WORDS["version"] else name[0], text)
+    # The first version of each comparison is the new one.
+    versions = [found.groups() for found in NEWER.finditer(text) if all(values(name) is WORDS["version"] for name in found.groups())]
+    new = {name for name, _ in versions}
+    if versions and not new & {name for _, name in versions}:
+        text = re.sub(ONE, lambda name: "{{ newer }}" if name[1] in new else "{{ older }}" if values(name[1]) is WORDS["version"] else name[0], text)
     # From a number to a number, and from a pod to a pod.
     if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
         numbers = [name for name in found.groups() if values(name)[0].isdigit()]
@@ -512,7 +514,7 @@ def in_order(text: str) -> str:
 
 def written(text: str, given: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
-    left, known = iter(given), {}
+    left, known, chosen = iter(given), {}, {}
 
     def one(sign):
         if sign[0] == "%%":
@@ -527,11 +529,17 @@ def written(text: str, given: list[str]) -> str:
         words = f"{name} {value}".replace("_", " ")
         if sign[1] != "d" and re.search(r"\b(took|after) $", text[:sign.start()]) and not re.search(r"\b(err(or)?s?|\w+Err(or)?|reason|msg|message|ctx|cause)\b", words, re.I):
             name = "{{ count }}" if re.match(r" ?([mnuµ]?s|sec(ond)?s?|min(ute)?s?|hours?|days?|[kmgt]?i?b|bytes)\b| (attempt|retr|tri|block|failure|error|message|request)", text[sign.end():], re.I) or re.search(r"count|attempts|retries|tries\b", name, re.I) else "{{ duration }}"
+        # An argument has one name in all of its places, and what they say about it decides: that it is a time, or a number.
+        if value in given:
+            chosen[value] = name = max(chosen.get(value, name), name, key=lambda some: ("{{ count }}", "{{ duration }}").index(some) if some in ("{{ count }}", "{{ duration }}") else -1)
         # "from 3 to 12", and not the same value for two different ones.
         same = known.setdefault(name, {})
         number = same.setdefault(value, len(same) + 1)
         return name if number == 1 else name.replace(" }}", f"_again{number} }}}}")
 
+    # The first time only to choose the names.
+    re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text)
+    left, known = iter(given), {}
     return in_order(re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text).replace("}}{{", "}} {{"))
 
 
@@ -543,7 +551,9 @@ def calls(names: str, code: str):
 def of_a_value(code: str, start: int, inside: bool) -> bool:
     """Whether this brace opens a value like Pod{Name: "a"}, and not a block. Inside of one, {{A: 1}, {B: 2}} are values too."""
     if re.match(r"[\w\]}]", code[start - 1:start]):
-        return True
+        # In "if bad{" it is a block: there, Go wants a value in parentheses, except for one like []string{"a"}.
+        header = re.sub(LETTER, "", code[max(code.rfind(sign, 0, start) for sign in "\n{}") + 1:start])
+        return not re.match(r"\s*(if|for|switch|select|else|func)\b", header) or header.count("(") > header.count(")") or bool(re.search(r"\][\w.*]*$|\b(struct|interface)$", header))
     before = start - 1
     while before > 0 and code[before].isspace():
         before -= 1
