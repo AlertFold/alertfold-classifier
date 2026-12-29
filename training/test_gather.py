@@ -8,7 +8,8 @@ from pathlib import Path
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import WANTED, clean, english, events, failures, message, parameters, rule_texts, same, says, value
+from gather import WANTED, clean, english, events, failures, message, parameters, percona, rule_texts, same, says, value
+from raw import SOURCES
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -184,6 +185,9 @@ class Clean(unittest.TestCase):
         self.assertEqual(value('  summary: ""\n  description: It is down', "summary", "description"), "It is down")
 
     def test_kinds(self):
+        ban = "The IP 198.51.100.23 has just been banned by Fail2Ban after 7 attempts against sshd"
+        self.assertEqual(kind({"source": "fail2ban/fail2ban", "title": "[Fail2Ban] sshd: banned 198.51.100.23 from edge-1", "summary": ban}), ("attack", "security"))
+        self.assertEqual(kind({"source": "fail2ban/fail2ban", "title": "[Fail2Ban] sshd: stopped on edge-1", "summary": "The jail sshd has been stopped."}), ("other", "none"))
         for title, wanted in {"PortScan": "attack", "FailedLogin": "attack", "DDoS on edge-1": "attack", "MFADisabled": "sensitive-change"}.items():
             self.assertEqual(kind({"title": title, "summary": "", "source": "crowdsecurity/hub"})[0], wanted, title)
         self.assertEqual(kind({"title": "Certificate expires in 7 days", "summary": "", "source": ""})[0], "deadline")
@@ -309,6 +313,35 @@ for host in hosts:
     report.status_extended = "Not one"
 """
         self.assertEqual(failures(ast.parse(code).body), ["First", "Second", "Third", "Fourth"])
+
+
+    def test_each_source_is_there_once(self):
+        names = [source["name"] for source in SOURCES["repository"] + SOURCES["dataset"]]
+        self.assertEqual([name for name in names if names.count(name) > 1], [])
+
+    def test_text_that_helm_writes(self):
+        self.assertEqual(fill('{{ "{{ $value }} partitions of {{ $labels.topic }}" }}', None), fill("{{ $value }} partitions of {{ $labels.topic }}", None))
+        asks = """running for {{ with printf "query{hostname='%s'}" .Labels.hostname | query }}{{ . | first | value | printf "%.2f" }} seconds{{ end }}"""
+        self.assertFalse(unfilled(fill(asks, None)), fill(asks, None))
+        self.assertTrue(fill(asks, None).endswith(" seconds"))
+
+    def test_templates_of_percona(self):
+        template = """
+templates:
+  - name: pmm_mysql_down
+    summary: MySQL down
+    annotations:
+      summary: MySQL down ({{ $labels.service_name }})
+      description: |-
+        MySQL {{ $labels.service_name }} is down.
+
+        Remediation steps:
+          1. Look at the log.
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "mysql_down.yml").write_text(template)
+            down = "MySQL {{ $labels.service_name }} is down."
+            self.assertEqual(list(percona(Path(folder))), [("MySQL down", down), ("MySQL down ({{ $labels.service_name }})", down)])
 
 
 if __name__ == "__main__":

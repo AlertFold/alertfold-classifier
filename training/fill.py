@@ -96,6 +96,8 @@ def fill(text: str, key: str | None = "") -> str:
         return some[int(hashlib.sha256(f"{key}{name.lower()}".encode()).hexdigest(), 16) % len(some)]
 
     text = re.sub(r"\{\{-?\s*`|`\s*-?\}\}", "", text)     # Helm around the placeholders of Prometheus
+    text = re.sub(r'^\{\{-?\s*"(.*)"\s*-?\}\}$', r"\1", text.strip(), flags=re.S)
+    text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}\s*\{\{).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
     return " ".join(re.sub(r"%%|%[sdv]\b", lambda m: "%" if m[0] == "%%" else "", text).replace("ENV_LABELS_ENV", "acme").split())

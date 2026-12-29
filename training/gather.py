@@ -473,6 +473,24 @@ def firewall(folder):
                 yield text, ""
 
 
+def falco(folder):
+    """The name of each rule, and the start of its message: the rest are the fields of the event."""
+    for file in files(folder, ".yaml"):
+        for rule in yaml.load(file.read_text(), LOADER):
+            if "rule" in rule and "output" in rule:
+                yield rule["rule"], rule["output"].split(" | ")[0].split(" (")[0]
+
+
+def percona(folder):
+    """The short name and the message of each template. What to do about it comes after an empty line."""
+    for file in files(folder, ".yml"):
+        for template in yaml.load(file.read_text(), LOADER)["templates"]:
+            notes = template["annotations"]
+            description = notes.get("description", "").split("\n\n")[0]
+            yield template["summary"], description
+            yield notes.get("summary", ""), description
+
+
 def librenms(folder):
     for rule in json.loads((folder / "resources/definitions/alert_rules.json").read_text()):
         yield rule["name"], rule.get("notes") or ""
@@ -562,7 +580,7 @@ OTHERS = {
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
-    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "Sonarr/Sonarr": sonarr,
+    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona, "Sonarr/Sonarr": sonarr,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
