@@ -130,6 +130,12 @@ def parse_cli_stdout(
     return strip_fenced_json(stdout), usage
 
 
+def _write_schema_file(schema: dict[str, Any]) -> Path:
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as sf:
+        json.dump(schema, sf)
+        return Path(sf.name)
+
+
 class CliToolAdapter(BaseAdapter):
     def _resolved_spec(self) -> dict[str, Any]:
         base = dict(CLI_PRESETS.get(self.cfg.preset or "", {}))
@@ -177,9 +183,7 @@ class CliToolAdapter(BaseAdapter):
         if self.cfg.preset == "claude" and self.cfg.use_json_schema and "--json-schema" not in cmd:
             cmd.extend(["--json-schema", json.dumps(schema)])
         elif self.cfg.preset == "codex" and self.cfg.use_json_schema and "--output-schema" not in cmd:
-            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as sf:
-                json.dump(schema, sf)
-                schema_file = Path(sf.name)
+            schema_file = await asyncio.to_thread(_write_schema_file, schema)
             # Place --output-schema before trailing "-" stdin marker if present.
             if cmd and cmd[-1] == "-":
                 cmd = [*cmd[:-1], "--output-schema", str(schema_file), "-"]
@@ -213,7 +217,7 @@ class CliToolAdapter(BaseAdapter):
             raise AdapterError(f"CLI binary not found: {cmd[0]}", retryable=False) from exc
         finally:
             if schema_file is not None:
-                schema_file.unlink(missing_ok=True)
+                await asyncio.to_thread(schema_file.unlink, missing_ok=True)
 
         latency_ms = (time.monotonic() - t0) * 1000.0
         stdout = stdout_b.decode("utf-8", errors="replace")

@@ -768,7 +768,9 @@ def _dry_run_check() -> None:
         )
         validate_synthesis(inc_sample)
         ip = assemble_issue_pairs([inc_sample])
-        assert any(p["score"] == 0.75 for p in ip) and any(p["score"] == 0.15 for p in ip)
+        assert any(math.isclose(p["score"], 0.75, abs_tol=1e-9) for p in ip) and any(
+            math.isclose(p["score"], 0.15, abs_tol=1e-9) for p in ip
+        )
         print(f"Dry run pass 1: {s1}")
         print(f"Dry run pass 2 (cache resume): {s2}")
         print(f"Pair builders OK: dedup={len(dp)}, issue={len(ip)}")
