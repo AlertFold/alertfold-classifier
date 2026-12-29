@@ -21,7 +21,7 @@ from common import NATURES, ROOT
 
 SOURCES = tomllib.loads((ROOT / "data/sources.toml").read_text())
 FOLDER = ROOT / "data/raw/sources"
-ENOUGH = 500     # texts of each kind
+ENOUGH = 800     # texts of each kind
 # How the file with each license starts, to notice when a project isn't under the one we noted.
 STARTS = {
     "Apache-2.0": r"Apache License,? Version 2\.0",
@@ -54,8 +54,8 @@ def place(source: dict) -> Path:
 
 
 def sources_version() -> str:
-    """Of sources.toml and formats.toml. What is made from them says it, to notice when it is from other ones."""
-    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml"))).hexdigest()[:12]
+    """Of sources.toml, formats.toml and the notes of releases. What is made from them says it, to notice when it is from other ones."""
+    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml", "raw/release-notes.jsonl"))).hexdigest()[:12]
 
 
 def asked(source: dict) -> list:
@@ -171,16 +171,18 @@ def page(sources: list[dict]) -> str:
     out += ["", "## Kinds", "",
             f"`training/gather.py` turns these sources into {rough['texts'] - rough['formats']:,} alerts, without what repeats. With them and the {rough['formats']} messages below, `training/rough.py` counts the kinds",
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
-            f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want at least {ENOUGH} of each kind, from several sources.",
+            f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want about {ENOUGH} different ones of each kind, from several sources.",
             "", f"[formats.toml](formats.toml) has {rough['formats']} messages. Tools really send them, and their text is copied from the code of each one, except",
             "for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other",
             f"{rough['variations']:,} variations apart, because they say almost the same. {rough['unknown variations']:,} of them fit no words. They must never be used to test a model.",
             "", "| Kind | Nature | Texts, roughly | Variations | Sources | |", "|---|---|---|---|---|---|"]
     for name, kind in rough["kinds"].items():
-        status = "Enough" if kind["texts"] >= ENOUGH else "Enough with variations" if kind["texts"] + kind["variations"] >= ENOUGH else "**Look for more**"
+        # The variations don't count: they teach little that is new.
+        status = "Enough" if kind["texts"] >= ENOUGH else "**Look for more**"
         out.append(f"| `{name}` | {kind['nature']} | {kind['texts']:,} | {kind['variations']:,} | {kind['sources']} | {status} |")
     out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
-            "`training/releases.py` collects them."]
+            "`training/releases.py` collects them. `training/release_notes.py` collects the first words of the notes of up to three",
+            "releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl), with the license of each one."]
     for group in dict.fromkeys(s["group"] for s in sources):
         out += ["", f"## {group}"]
         if group == "Only to test":

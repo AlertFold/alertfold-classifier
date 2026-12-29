@@ -687,7 +687,7 @@ use = "alerts"
 what = "Backups of PostgreSQL with Barman: its messages, in the code"
 license = "GPL-3.0"
 commit = "ee8e319f1d35450e5bcb02de8f230012dd8baadf"
-files = ["/src/barman/*.py"]
+files = ["/src/barman/**/*.py"]
 
 [[repository]]
 name = "jimsalterjrs/sanoid"
@@ -741,10 +741,10 @@ files = ["/catalog/systemd.catalog.in"]
 name = "argoproj/argo-cd"
 group = "Backups, jobs and deployments"
 use = "alerts"
-what = "Deployments: what Argo CD sends"
+what = "Deployments: what Argo CD sends and writes in its log"
 license = "Apache-2.0"
 commit = "afca940b99eef84f44618ef3f57b50320ae827da"
-files = ["/notifications_catalog/templates/"]
+files = ["/notifications_catalog/templates/", "/controller/**/*.go", "/util/**/*.go", "/server/**/*.go", "/applicationset/**/*.go"]
 
 [[repository]]
 name = "crazy-max/diun"
@@ -1291,6 +1291,178 @@ commit = "f1f870cf74524b276a677c8300a9b7dbf4a11e4b"
 files = ["/notification/api/src/main/java/org/dependencytrack/notification/api/NotificationFactory.java"]
 
 [[repository]]
+name = "NixOS/nixpkgs"
+group = "Updates"
+use = "alerts"
+what = "What changes for who upgrades NixOS"
+license = "MIT"
+license-file = "COPYING"
+commit = "6fd3345e7e96487542b5d364adb7ddb331feb2da"
+files = ["/nixos/doc/manual/release-notes/*.md"]
+
+[[repository]]
+name = "openstack/cinder"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it, and what it writes in its log"
+license = "Apache-2.0"
+commit = "1a46a80cc441a590685466798143b79da7852e3c"
+files = ["/releasenotes/notes/*.yaml", "/cinder/**/*.py"]
+
+[[repository]]
+name = "openstack/nova"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "f965b100c43f86fb9a92da68223ce60fce532bcb"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "openstack/neutron"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "07b646c8bd468d5c8a6feb891bbe77aeb6b47c16"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "openstack/keystone"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "bd7019c1d0638e43773ceeb05b8e4455e0201bc5"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "openstack/glance"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "6e785614000210615a12a50abf5b4879d06efd5c"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "openstack/ironic"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "bf69e2ff2b8322c3f4350223c4f2e059660d4dd8"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "openstack/octavia"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "3a4942cab2dcfb33753e8ae148825bcd5d768e3c"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "openstack/manila"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it, and what it writes in its log"
+license = "Apache-2.0"
+commit = "415064aa991b1382ddebed47fa6028c96f4b0e3f"
+files = ["/releasenotes/notes/*.yaml", "/manila/**/*.py"]
+
+[[repository]]
+name = "openstack/kolla-ansible"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "3420c01679d0a9c0d8d62a5917d73c7be80a5047"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "openstack/openstack-ansible"
+group = "Updates"
+use = "alerts"
+what = "What its team tells who upgrades it"
+license = "Apache-2.0"
+commit = "1599fbcc2448f915996196e8a5a78ed18217c0e1"
+files = ["/releasenotes/notes/*.yaml"]
+
+[[repository]]
+name = "apache/airflow"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "bd4aec3f9bdc3fa1d34b1c8b26c141b4870e75b8"
+files = ["/airflow-core/src/**/*.py", "/providers/*/src/**/*.py", "/providers/*/*/src/**/*.py"]
+
+[[repository]]
+name = "seaweedfs/seaweedfs"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "c35e314f35250a3269df39b61432dcef282392a4"
+files = ["/weed/**/*.go"]
+
+[[repository]]
+name = "kubevirt/kubevirt"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "8b7cfeb4bc1634d428411b9d2f43b67f37c7d246"
+files = ["/pkg/**/*.go"]
+
+[[repository]]
+name = "velero-io/velero"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "60061032ee86ededdd53716e5a73f0f48f1ffead"
+files = ["/pkg/**/*.go", "/internal/**/*.go"]
+
+[[repository]]
+name = "goharbor/harbor"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "d6fb13fa7adfb8575490e8b2de95d38e16b1785e"
+files = ["/src/**/*.go"]
+
+[[repository]]
+name = "kubernetes-csi/external-snapshotter"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "e28f8763af9863f09b39828ce25228f4dbc43581"
+files = ["/pkg/**/*.go"]
+
+[[repository]]
+name = "vitessio/vitess"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "c554965221610ea140727844d2140e46960d7438"
+files = ["/go/vt/**/*.go"]
+
+[[repository]]
+name = "k3s-io/k3s"
+group = "Logs of programs"
+use = "alerts"
+what = "What it writes in its log about jobs, copies and updates"
+license = "Apache-2.0"
+commit = "e5d2c97f9f0038388ed808ede52df86a6d492595"
+files = ["/pkg/**/*.go"]
+
+[[repository]]
 name = "freebsd/freebsd-ports"
 group = "Updates"
 use = "alerts"
@@ -1298,7 +1470,7 @@ what = "What to do after updating a program of FreeBSD, by those who maintain it
 license = "BSD-2-Clause"
 license-file = "COPYRIGHT"
 commit = "9ec7d143a37140f8b940bbac950e7c0c346ca965"
-files = ["/UPDATING"]
+files = ["/UPDATING", "/MOVED"]
 
 [[repository]]
 name = "ImranR98/Obtainium"

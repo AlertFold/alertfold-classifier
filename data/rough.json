@@ -1,78 +1,42 @@
 {
- "sources": "cc6c5722d93c",
- "texts": 49490,
- "taken": 20627,
+ "sources": "82cf90eefed0",
+ "texts": 56214,
+ "taken": 27227,
  "formats": 364,
  "variations": 3653,
  "unknown variations": 222,
  "right": 0.58,
- "unknown": 8534,
+ "unknown": 9593,
  "kinds": {
-  "available": {
-   "nature": "update",
-   "texts": 160,
-   "variations": 325,
-   "sources": 43
-  },
-  "installed": {
-   "nature": "update",
-   "texts": 176,
-   "variations": 302,
-   "sources": 38
-  },
-  "end-of-support": {
-   "nature": "update",
-   "texts": 200,
-   "variations": 439,
-   "sources": 28
-  },
-  "success": {
-   "nature": "none",
-   "texts": 246,
-   "variations": 502,
-   "sources": 45
-  },
   "deadline": {
    "nature": "task",
-   "texts": 339,
+   "texts": 402,
    "variations": 230,
-   "sources": 38
-  },
-  "action-needed": {
-   "nature": "task",
-   "texts": 386,
-   "variations": 101,
-   "sources": 60
+   "sources": 50
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 392,
+   "texts": 450,
    "variations": 157,
-   "sources": 48
+   "sources": 58
   },
   "no-data": {
    "nature": "outage",
-   "texts": 467,
+   "texts": 522,
    "variations": 45,
-   "sources": 41
+   "sources": 49
   },
-  "job-failed": {
-   "nature": "task",
-   "texts": 469,
-   "variations": 407,
-   "sources": 59
+  "installed": {
+   "nature": "update",
+   "texts": 583,
+   "variations": 302,
+   "sources": 55
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 531,
+   "texts": 699,
    "variations": 221,
-   "sources": 54
-  },
-  "other": {
-   "nature": "none",
-   "texts": 656,
-   "variations": 128,
-   "sources": 25
+   "sources": 68
   },
   "attack": {
    "nature": "security",
@@ -80,11 +44,47 @@
    "variations": 95,
    "sources": 18
   },
+  "available": {
+   "nature": "update",
+   "texts": 870,
+   "variations": 325,
+   "sources": 50
+  },
+  "job-failed": {
+   "nature": "task",
+   "texts": 885,
+   "variations": 407,
+   "sources": 69
+  },
+  "success": {
+   "nature": "none",
+   "texts": 890,
+   "variations": 502,
+   "sources": 56
+  },
+  "other": {
+   "nature": "none",
+   "texts": 1000,
+   "variations": 128,
+   "sources": 29
+  },
   "unreachable": {
    "nature": "outage",
-   "texts": 1193,
+   "texts": 1196,
    "variations": 5,
-   "sources": 35
+   "sources": 37
+  },
+  "end-of-support": {
+   "nature": "update",
+   "texts": 1239,
+   "variations": 439,
+   "sources": 45
+  },
+  "action-needed": {
+   "nature": "task",
+   "texts": 1259,
+   "variations": 101,
+   "sources": 78
   },
   "sensitive-change": {
    "nature": "security",
@@ -94,33 +94,33 @@
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1774,
+   "texts": 1783,
    "variations": 0,
-   "sources": 27
+   "sources": 31
   },
   "software-flaw": {
    "nature": "vulnerability",
-   "texts": 2109,
+   "texts": 2112,
    "variations": 0,
-   "sources": 7
+   "sources": 9
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 2256,
+   "texts": 2394,
    "variations": 60,
-   "sources": 70
+   "sources": 82
   },
   "down": {
    "nature": "outage",
-   "texts": 3362,
+   "texts": 3402,
    "variations": 86,
-   "sources": 71
+   "sources": 82
   },
   "misconfiguration": {
    "nature": "vulnerability",
-   "texts": 3679,
+   "texts": 3698,
    "variations": 7,
-   "sources": 30
+   "sources": 37
   },
   "intrusion": {
    "nature": "security",
@@ -130,15 +130,15 @@
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5193,
+   "texts": 5250,
    "variations": 57,
-   "sources": 63
+   "sources": 78
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10675,
+   "texts": 11294,
    "variations": 231,
-   "sources": 90
+   "sources": 109
   }
  }
 }

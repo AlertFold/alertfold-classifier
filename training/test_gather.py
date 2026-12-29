@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import gather
+from release_notes import first_words
 from fill import APPS, WORDS, fill, one_branch, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
 from gather import MAIL, WANTED, assigned, calls, clean, english, events, failures, falco, go_text, logs, message, parameters, percona, rule_texts, same, says, strimzi, value, yunohost
@@ -706,7 +707,30 @@ for host in hosts:
     def test_notes_of_the_ports(self):
         with tempfile.TemporaryDirectory() as name:
             (Path(name) / "UPDATING").write_text("Read this.\n\n20261224:\n  AFFECTS: users of security/openbao\n  AUTHOR: ana@example.com\n\n  Migrate the storage\n  first.\n\n    # bao migrate\n")
-            self.assertEqual(list(gather.ports(Path(name))), [("users of security/openbao", "Migrate the storage first.")])
+            (Path(name) / "MOVED").write_text("# comment\nwww/old|www/new|2026-01-02|Has expired: Unmaintained upstream, use www/new\nwww/a|www/b|2026-01-02|Moved to a new category\n")
+            self.assertEqual(list(gather.ports(Path(name))), [("users of security/openbao", "Migrate the storage first."), ("www/old", "Has expired: Unmaintained upstream, use www/new")])
+
+    def test_notes_for_who_upgrades(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name) / "releasenotes/notes"
+            folder.mkdir(parents=True)
+            (folder / "a.yaml").write_text("upgrade:\n  - |\n    Operators must set ``[api] key`` before\n    upgrading.\n\n    More details.\nfixes:\n  - Must not be here at all, never\n")
+            self.assertEqual(list(gather.openstack(Path(name))), [("Operators must set [api] key before upgrading.", "")])
+
+    def test_log_of_python(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "a.py").write_text("""
+LOG.info("Backup %(name)s finished in %(elapsed)s", {"name": n, "elapsed": t})
+LOG.info("Starting the backup now")
+logger.error(f"Failed to restore {backup.name}: {e}")
+logger.error("Bad value of the option")
+print("Backup finished well")
+""")
+            self.assertEqual([title for title, _ in gather.python(Path(name))], ["Backup {{ name }} finished in {{ duration }}", "Failed to restore {{ name }}: {{ error }}"])
+
+    def test_first_words_of_a_release(self):
+        self.assertEqual(first_words("## News\n\n![a](b.png)\n\n* a list of changes here now\n\nThis version fixes the login of **old** accounts. It is safe. More."), "This version fixes the login of old accounts. It is safe.")
+        self.assertEqual(first_words("Thanks to all of the people who helped with this"), "")
 
     def test_protection_from_ddos(self):
         for title, wanted in {"DDoS Protection is blocking a lot of requests": "attack", "DDoS Protection has started kicking in": "attack", "DDoS protection is not enabled for shop": "misconfiguration", "Network issue of the DDoS Protection Services": "unreachable"}.items():

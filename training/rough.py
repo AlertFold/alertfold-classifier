@@ -62,6 +62,13 @@ def kind(row: dict) -> tuple[str, str]:
         return "end-of-support", "update"
     if row["source"] == "freebsd/freebsd-ports":     # notes for who updates: most say what to do then
         return ("action-needed", "task") if re.search(r"\b(must|needs?|should|have to|please|run|rebuil[dt]|reinstall|migrat\w*|manual\w*|require[sd]?)\b", text, re.I) else ("installed", "update") if re.search(r"(updated|upgraded) to", text) else ("other", "none")
+    if row["source"] == "release-notes":     # what a feed sends when there is a new version
+        return "available", "update"
+    if row["source"] == "NixOS/nixpkgs" or row["source"].startswith("openstack/") and not row["source"].endswith("-helm") and not re.search(r"\b(fail|error|unable|could not)", text, re.I):
+        if re.search(r"\b(updated|upgraded|bumped) (to|from)\b", text):
+            return "installed", "update"
+        if re.search(r"\b(must|have to|needs? to|please|manual\w*|migrate|before upgrading|operators should|you should|users should|deployers should)\b", text, re.I):
+            return "action-needed", "task"
     if row["source"] == "coreruleset/coreruleset":
         return "intrusion" if re.search(r"web ?shell|leakage|backdoor", text, re.I) else "attack", "security"
     if re.search(r"new device logged in|two-factor authentication disabled|access token has been created|^emergency access|two-step login from", text, re.I):

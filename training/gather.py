@@ -627,7 +627,14 @@ def pigsty(folder):
             yield title, summary
 
 
-def logs(folder):
+# Of what a program only informs about, we take the work that finished. The rest is mostly what it's about to do.
+DONE = re.compile(r"\b(success(ful(ly)?)?|succeeded|complete[d]?|finished|upgraded|updated to|installed|restored|renewed|rotated|promoted|recovered|migrated|resized|rolled back|reboot(ed|ing)|cordoned|"
+                  r"drained|pruned|verified|new version|up.to.date|expir(ed|es|ing)|approv\w+|required|deprecated|no longer supported)\b", re.I)
+# And of what it warns about, what other sources have few of: the logs of large programs are mostly errors.
+RARE = re.compile(r"\b(backup|snapshot|restore|archiv|job|task|migration|deploy|upgrad|roll(ing)? ?(out|back)|failover|replica|quorum|standby|degraded|out of sync|heartbeat|stale|not report|no data|expir|deprecat|no longer supported|reboot|restart)", re.I)
+
+
+def logs(folder, names=r"\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)"):
     """What a server warns about in its log: a format with its values, or a text and the error."""
     codes = go_files(folder)
     # Some packages, which are the files of one folder, have a warn() of their own that takes a format, without the f in its name.
@@ -635,7 +642,7 @@ def logs(folder):
     for file, code in codes.items():
         own[file.parent].update(re.findall(r"^func (?:\([^)\n]*\) )?(\w+)\(format string, \w+ \.\.\.", code, re.M))
     for file, code in codes.items():
-        for call in calls(r"(?<!\bfmt)(?<!\berrors)\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)", code):
+        for call in calls(r"(?<!\bfmt)(?<!\berrors)" + names, code):
             given = arguments(code[call.end() - 1:])
             if not given or not re.match(GO, given[0]):
                 continue
@@ -643,6 +650,65 @@ def logs(folder):
             text = written(text, given[1:]) if call[0].endswith("f(") or call[0][1:-1] in own[file.parent] else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
             if says(text):
                 yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
+
+
+def fitting(text: str) -> str:
+    """With names for the values that say what they are only by the words around them, like "expired at %s"."""
+    text = re.sub(r"(?i)(\b(?:at|until|since|on|expir\w+:?|expiration:|now:) )\{\{ \w*(?:at|time|date|expir\w*|until|now|value|unix)\w* \}\}", r"\1{{ timestamp }}", text)
+    text = re.sub(r"(?i)(\b(?:after|in|within|took|for) )\{\{ \w*(?:time|elapsed|timeout|interval|duration|delay|age|period)\w* \}\}", r"\1{{ duration }}", text)
+    return re.sub(r"\{\{ \w*(?:count|num|number|total|size|redundancy|attempts?|retries|code|port|index)\w* \}\}", "{{ count }}", text)
+
+
+def go(folder):
+    """What a program of Go reports to Kubernetes, warns about, and says that it finished."""
+    yield from events(folder)
+    yield from ((fitting(title), summary) for title, summary in logs(folder) if RARE.search(title))
+    for title, summary in logs(folder, r"\.(?:Infof|Info|Noticef?|Printf|Successf?|info)"):
+        # What it removes because it expired is its own cleaning, and nobody has to do anything.
+        if DONE.search(title) and not re.search(r"clean|remov|delet|purg|evict", title, re.I):
+            yield fitting(title), summary
+
+
+def python_text(node, given: list) -> str:
+    """The text of an expression of Python, with a placeholder for each value. Empty if it isn't in the code."""
+    def name(value) -> str:
+        if isinstance(value, ast.Call):
+            return name(value.args[0]) if value.args and isinstance(value.func, ast.Name) else name(value.func)
+        word = getattr(value, "attr", None) or getattr(value, "id", None) or (value.slice.value if isinstance(value, ast.Subscript) and isinstance(getattr(value.slice, "value", None), str) else "value")
+        return "{{ " + {"e": "error", "ex": "error", "exc": "error", "err": "error"}.get(word, re.sub(r"\W", "_", word)) + " }}"
+
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+            values = iter(node.args)
+            named = {word.arg: word.value for word in node.keywords}
+            return re.sub(r"\{(\w*)[^}]*\}", lambda m: name(named[m[1]]) if m[1] in named else name(next(values, None)), python_text(node.func.value, []))
+        return python_text(node.args[0], given) if node.args and isinstance(node.func, ast.Name) and node.func.id in ("_", "_LW", "_LE", "_LI") else ""
+    if isinstance(node, ast.JoinedStr):
+        return "".join(part.value if isinstance(part, ast.Constant) else name(part.value) for part in node.values)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        return python_text(node.left, node.right.elts if isinstance(node.right, ast.Tuple) else [node.right])
+    if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+        return ""
+    values = iter(given)
+    return re.sub(r"%(?:\((\w+)\))?[-+ #0]*[\d.]*([srdifxg%])", lambda m: "%" if m[2] == "%" else "{{ " + m[1] + " }}" if m[1] else name(next(values, None)), node.value)
+
+
+def python(folder):
+    """What a program of Python says in its log: what it finished, and of its warnings what other sources have few of."""
+    for file in files(folder, ".py"):
+        if {"tests", "test", "testing", "example_dags"} & set(file.relative_to(folder).parts):
+            continue
+        try:
+            tree = ast.parse(file.read_text())
+        except (SyntaxError, UnicodeDecodeError):     # a template, or Python 2
+            continue
+        for call in ast.walk(tree):
+            if isinstance(call, ast.Call) and call.args and isinstance(call.func, ast.Attribute) and re.search(r"log", ast.unparse(call.func.value), re.I):
+                level = call.func.attr
+                if level in ("warning", "warn", "error", "critical", "exception", "info"):
+                    text = " ".join(python_text(call.args[0], call.args[1:]).split())
+                    if says(text) and (DONE if level == "info" else RARE).search(text):
+                        yield fitting(re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text)), ""
 
 
 def strimzi(folder):
@@ -762,6 +828,62 @@ def ports(folder):
         # The first paragraph says what changed or what to do. The others are mostly commands.
         if who and (said := " ".join(text.split("\n\n")[0].split())):
             yield " ".join(who[1].split()), re.sub(r"\$\{?(PREFIX|LOCALBASE)\}?", "/usr/local", said)
+    # Why a program was removed: some, or there would be few of the notes above among those that we take.
+    gone = {}
+    for line in (folder / "MOVED").read_text().splitlines():
+        port, _, _, why = (line.split("|") + ["", "", ""])[:4]
+        if ENDED.search(why) and len(why.split()) > 3:
+            gone.setdefault(same("", why), (port, why))
+    yield from sorted(gone.values(), key=lambda row: hashlib.sha256(" ".join(row).encode()).hexdigest())[:400]
+
+
+ENDED = re.compile(r"\beol|end.of.(life|support)|support (has )?(end|ceas)|(un|not |no longer )(maintain|support)|deprecat|abandon|obsolete|discontinu|dead upstream|archived", re.I)
+# Of the notes about a new version, the ones for who runs the program: what to do, what changed its version, and what ends.
+FOR_ADMINS = re.compile(r"\b(must|should|have to|needs? to|please|required?|manual\w*|migrat\w+|recommended|before upgrading|(updated|upgraded|bumped) (to|from))\b|" + ENDED.pattern, re.I)
+
+
+def plain(text: str) -> str:
+    """A note without the signs of Markdown and reStructuredText."""
+    text = re.sub(r"\{\w+\}(?=`)|:[\w:]+:(?=`)|\[\]\([^)]*\)", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
+    return " ".join(re.sub(r"[`*]+_*", "", re.sub(r"`([^`<]+?)\s*<[^>`]*>`_*", r"\1", text)).split())
+
+
+def notes(texts):
+    for text in map(plain, texts):
+        if 5 <= len(text.split()) and len(text) <= 400 and not text.endswith(":") and FOR_ADMINS.search(text):
+            yield text, ""
+
+
+def openstack(folder):
+    """What its teams tell who upgrades, and for some projects what the program writes in its log."""
+    for file in files(folder / "releasenotes", ".yaml"):
+        found = yaml.safe_load(file.read_text()) or {}
+        for part in ("upgrade", "deprecations", "critical"):
+            said = found.get(part) or []
+            # The first paragraph. The others are examples and details.
+            yield from notes(re.split(r"\n\s*\n|::", text)[0] for text in ([said] if isinstance(said, str) else said) if isinstance(text, str))
+    yield from python(folder)
+
+
+def nixos(folder):
+    for file in files(folder, ".md"):
+        yield from notes(found[1] for found in re.finditer(r"^- (.*(?:\n  .*\S.*)*)", file.read_text(), re.M))
+
+
+def releases(license: str):
+    """What the feed of a project sends when there is a new version."""
+    def read(_):
+        for row in map(json.loads, (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()):
+            if row["license"] == license:
+                name = row["repo"].split("/")[1]
+                yield row["tag"] if name.lower() in row["tag"].lower() else f"{name} {row['tag']}", row["text"]
+    return read
+
+
+def release_sources() -> list[dict]:
+    """One for each license, because each text has the one of its project."""
+    found = {json.loads(line)["license"] for line in (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()}
+    return [{"name": "release-notes", "group": "Updates", "use": "alerts", "license": license, "read": releases(license)} for license in sorted(found)]
 
 
 def wordpress(folder):
@@ -854,7 +976,9 @@ OTHERS = {
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
-    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "nextcloud/server": nextcloud, "WordPress/WordPress": wordpress,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "apache/airflow": python, "EnterpriseDB/barman": python,
+    **dict.fromkeys(("seaweedfs/seaweedfs", "kubevirt/kubevirt", "velero-io/velero", "argoproj/argo-cd", "goharbor/harbor", "kubernetes-csi/external-snapshotter", "vitessio/vitess", "k3s-io/k3s"), go),
+    **{f"openstack/{name}": openstack for name in ("cinder", "nova", "neutron", "keystone", "glance", "ironic", "octavia", "manila", "kolla-ansible", "openstack-ansible")}, "nextcloud/server": nextcloud, "WordPress/WordPress": wordpress,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
@@ -957,8 +1081,8 @@ def main():
     (ROOT / "data/texts.version").unlink(missing_ok=True)
     reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
     in_test = tested([json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()])
-    for source in SOURCES["repository"] + SOURCES["dataset"]:
-        if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
+    for source in SOURCES["repository"] + SOURCES["dataset"] + release_sources():
+        if source["use"] != "alerts" or not (read := source.get("read") or OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
         # Detections and incidents have no placeholders: what looks like one is part of the text.
         template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco, []
@@ -979,10 +1103,10 @@ def main():
             seen |= shapes
             digest = hashlib.sha256(key.encode()).hexdigest()
             mine.append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
-        counts[source["name"]]["kept"] = len(mine)
+        counts[source["name"]]["kept"] += len(mine)
         # By the digest: the same ones each time, from anywhere in the source.
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
-        counts[source["name"]]["taken"] = min(len(mine), LIMIT)
+        counts[source["name"]]["taken"] += min(len(mine), LIMIT)
     made = formats()
     (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made))
     (ROOT / "data/texts.version").write_text(sources_version() + "\n")
