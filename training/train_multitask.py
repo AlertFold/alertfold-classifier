@@ -58,27 +58,41 @@ def _text_of(item: str | dict[str, Any]) -> str:
 
 
 class CoSENTLoss(nn.Module):
-    """Numerically stable CoSENT loss computed strictly in float32."""
+    """Numerically stable CoSENT loss computed strictly in float32.
 
-    def __init__(self, scale: float = 20.0, scale_by_log_pairs: bool = False) -> None:
+    Optional `anchor_weight > 0` adds `anchor_weight * MSE(raw_cos, scores)` to
+    prevent shift-invariant cone collapse on unscaled [-1, 1] cosine similarities.
+    """
+
+    def __init__(
+        self,
+        scale: float = 20.0,
+        scale_by_log_pairs: bool = False,
+        anchor_weight: float = 0.0,
+    ) -> None:
         super().__init__()
         self.scale = scale
         self.scale_by_log_pairs = scale_by_log_pairs
+        self.anchor_weight = anchor_weight
 
     def forward(self, emb_a: torch.Tensor, emb_b: torch.Tensor, scores: torch.Tensor) -> torch.Tensor:
         a = F.normalize(emb_a.float(), p=2, dim=-1)
         b = F.normalize(emb_b.float(), p=2, dim=-1)
         s = scores.float()
-        cos_sim = (a * b).sum(dim=-1) * self.scale
+        raw_cos = (a * b).sum(dim=-1)
+        cos_sim = raw_cos * self.scale
         diff = cos_sim[:, None] - cos_sim[None, :]
         mask = s[:, None] < s[None, :]
         n_pairs = int(mask.sum().item())
         if n_pairs == 0:
-            return cos_sim.sum() * 0.0
-        zeros = torch.zeros(1, device=cos_sim.device, dtype=torch.float32)
-        loss = torch.logsumexp(torch.cat([zeros, diff[mask]]), dim=0)
-        if self.scale_by_log_pairs:
-            loss = loss / max(math.log(n_pairs), 1.0)
+            loss = cos_sim.sum() * 0.0
+        else:
+            zeros = torch.zeros(1, device=cos_sim.device, dtype=torch.float32)
+            loss = torch.logsumexp(torch.cat([zeros, diff[mask]]), dim=0)
+            if self.scale_by_log_pairs:
+                loss = loss / max(math.log(n_pairs), 1.0)
+        if self.anchor_weight > 0.0:
+            loss = loss + self.anchor_weight * F.mse_loss(raw_cos, s)
         return loss
 
 
@@ -498,7 +512,16 @@ def train(args: argparse.Namespace) -> None:
             attn_implementation=args.attn_impl,
         ).to(device)
 
-    cosent_fn = CoSENTLoss(scale=20.0, scale_by_log_pairs=args.scale_cosent_by_batch)
+    dedup_cosent_fn = CoSENTLoss(
+        scale=20.0,
+        scale_by_log_pairs=args.scale_cosent_by_batch,
+        anchor_weight=args.dedup_anchor_weight,
+    )
+    issue_cosent_fn = CoSENTLoss(
+        scale=20.0,
+        scale_by_log_pairs=args.scale_cosent_by_batch,
+        anchor_weight=args.issue_anchor_weight,
+    )
     kind_w = class_weights(
         [KIND_TO_ID[r["kind"]] for r in cls_train.rows if r.get("kind") in KIND_TO_ID],
         len(KIND_LABELS),
@@ -580,8 +603,8 @@ def train(args: argparse.Namespace) -> None:
                 soft_steps += 1
             else:
                 l_kind = l_kind_ce
-            l_dedup = cosent_fn(d_a, d_b, db["score"])
-            l_issue = cosent_fn(i_a, i_b, ib["score"])
+            l_dedup = dedup_cosent_fn(d_a, d_b, db["score"])
+            l_issue = issue_cosent_fn(i_a, i_b, ib["score"])
             loss = (
                 args.issue_weight * l_issue
                 + args.dedup_weight * l_dedup
@@ -678,6 +701,8 @@ def main() -> None:
     p.add_argument("--head-lr", type=float, default=float(cfg.get("head_lr", 1e-4)))
     p.add_argument("--issue-weight", type=float, default=1.0)
     p.add_argument("--dedup-weight", type=float, default=0.8)
+    p.add_argument("--issue-anchor-weight", type=float, default=0.2)
+    p.add_argument("--dedup-anchor-weight", type=float, default=0.0)
     p.add_argument("--nature-weight", type=float, default=0.6)
     p.add_argument("--kind-weight", type=float, default=0.4)
     p.add_argument("--max-class-weight", type=float, default=3.0)

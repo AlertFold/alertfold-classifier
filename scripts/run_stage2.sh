@@ -30,6 +30,9 @@ REVIEW_FILTER="priority"
 SKIP_REVIEW=0
 DEDUP_PAIRS="data/labels/v2_dedup_pairs.jsonl"
 ISSUE_PAIRS="data/labels/v2_issue_pairs.jsonl"
+MINE_BUNDLE="${MINE_BUNDLE:-onnx_artifacts/ettin17m_v2_prepanel}"
+RESERVE_KIND="${RESERVE_KIND:-action-needed:70,redundancy:70,attack:60,deploy-failed:50,no-data:40}"
+ISSUE_ANCHOR_WEIGHT="${ISSUE_ANCHOR_WEIGHT:-0.2}"
 BATCH_SIZE=256
 EPOCHS=7
 SKIP_SYNC=0
@@ -389,17 +392,17 @@ exec_step() {
   case "$s" in
     1)
       if [ "$DRY_RUN" -eq 0 ]; then
-        [ -f "onnx_artifacts/ettin17m_v1/model-gather-i8.onnx" ] || die "Missing v1 ONNX model: onnx_artifacts/ettin17m_v1/model-gather-i8.onnx"
+        [ -f "$MINE_BUNDLE/model-gather-i8.onnx" ] || die "Missing ONNX model: $MINE_BUNDLE/model-gather-i8.onnx"
         [ -f "data/splits/v1/train_templates.jsonl" ] || die "Missing v1 train templates: data/splits/v1/train_templates.jsonl"
       fi
       args=(
         training/mine_hard_examples.py
-        --bundle onnx_artifacts/ettin17m_v1
+        --bundle "$MINE_BUNDLE"
         --model model-gather-i8.onnx
         --input data/splits/v1/train_templates.jsonl
         --top-k "$TOP_K"
         --rare-quota "$RARE_QUOTA"
-        --reserve-kind "action-needed:70,attack:50,redundancy:40"
+        --reserve-kind "$RESERVE_KIND"
       )
       if [ -f "data/labels/v2_panel_cache.jsonl" ]; then
         args+=(--exclude-cache data/labels/v2_panel_cache.jsonl)
@@ -530,6 +533,7 @@ exec_step() {
         --head-lr 1e-4
         --issue-weight 0.8
         --dedup-weight 0.8
+        --issue-anchor-weight "$ISSUE_ANCHOR_WEIGHT"
         --nature-weight 0.8
         --kind-weight 0.8
         --max-class-weight 3.5
