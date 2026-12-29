@@ -382,6 +382,44 @@ class TestSplitFreezeAndNatureSync(unittest.TestCase):
             self.assertEqual(stats["qwen_soft_backfilled"], 1)
             self.assertEqual(stats["qwen_soft_skipped_override"], 1)
 
+    def test_frozen_dedup_expanded_bundle_never_leaks_into_train_or_eval(self) -> None:
+        pp = LogPreprocessor()
+        with tempfile.TemporaryDirectory() as tmp:
+            v1_dir = Path(tmp) / "v1"
+            v1_dir.mkdir()
+            def _mk(msg: str, kind: str, inc: str) -> dict:
+                m = pp.mask_message(msg)
+                return {"template_hash": template_hash(m), "raw_message": msg, "masked_template": m, "kind": kind, "nature": canonical_nature(kind), "incident_id": inc}
+
+            tr1 = _mk("tr service down alpha", "down", "dedup_tr_1")
+            tr2 = _mk("tr service down beta", "down", "dedup_tr_1")
+            va1 = _mk("va service down firing", "down", "dedup_va_1")
+            va2 = _mk("va service down neg", "errors", "dedup_va_1")
+            # New pair from cached frozen val bundle sharing distinct_negative_text (va2) + new paraphrase!
+            va_para = _mk("va service down paraphrase extra", "down", "dedup_va_1")
+
+            (v1_dir / "train_templates.jsonl").write_text(json.dumps(tr1) + "\n" + json.dumps(tr2) + "\n")
+            (v1_dir / "val_templates.jsonl").write_text(json.dumps(va1) + "\n" + json.dumps(va2) + "\n")
+            (v1_dir / "test_templates.jsonl").write_text("")
+            dp_tr = {"a": tr1["raw_message"], "b": tr2["raw_message"], "score": 1.0, "template_hash_a": tr1["template_hash"], "template_hash_b": tr2["template_hash"], "incident_id": "dedup_tr_1"}
+            dp_va = {"a": va1["raw_message"], "b": va2["raw_message"], "score": 0.0, "template_hash_a": va1["template_hash"], "template_hash_b": va2["template_hash"], "incident_id": "dedup_va_1"}
+            dp_va_new = {"a": va_para["raw_message"], "b": va2["raw_message"], "score": 0.0, "template_hash_a": va_para["template_hash"], "template_hash_b": va2["template_hash"], "incident_id": "dedup_va_1"}
+            (v1_dir / "train_dedup_pairs.jsonl").write_text(json.dumps(dp_tr) + "\n")
+            (v1_dir / "val_dedup_pairs.jsonl").write_text(json.dumps(dp_va) + "\n")
+            (v1_dir / "test_dedup_pairs.jsonl").write_text("")
+
+            _, fp, _ = sd.apply_frozen_splits(
+                [tr1, tr2, va1, va2],
+                {"dedup_pairs": [dp_tr, dp_va, dp_va_new]},
+                v1_dir,
+                new_items_split="train",
+                allow_eval_updates=False,
+                pin_synthetic_to_train=True,
+            )
+            # Expanded val-bundle pair MUST NOT enter train AND MUST NOT mutate frozen val!
+            self.assertEqual(fp["dedup_pairs"]["train"], [dp_tr])
+            self.assertEqual(fp["dedup_pairs"]["val"], [dp_va])
+
 
 if __name__ == "__main__":
     unittest.main()

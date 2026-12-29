@@ -280,6 +280,7 @@ def class_weights(values: list[int], num_classes: int, device: torch.device, max
         return torch.ones(num_classes, dtype=torch.float32, device=device)
     counts = np.maximum(np.bincount(np.array(valid), minlength=num_classes), 1)
     w = np.minimum(np.sqrt(len(valid) / (num_classes * counts)), max_weight)
+    w = w / max(float(w.mean()), 1e-8)
     return torch.tensor(w, dtype=torch.float32, device=device)
 
 

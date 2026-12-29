@@ -317,7 +317,10 @@ def main() -> None:
 
     cat = eval_categorization(ev, args.test_templates, temperature=kind_temp)
     if args.val_templates:
+        unscaled = eval_categorization(ev, args.test_templates, temperature=1.0)
         cat["kind_temperature"] = round(kind_temp, 4)
+        cat["nature_ece_unscaled"] = unscaled["nature_ece"]
+        cat["nature_brier_unscaled"] = unscaled["nature_brier"]
     dedup = eval_pairs(ev, args.test_dedup_pairs, "dedup_emb", dedup_thr)
     issue = eval_pairs(ev, args.test_issue_pairs, "issue_emb", issue_thr)
 
