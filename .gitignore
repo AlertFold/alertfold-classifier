@@ -17,3 +17,6 @@ __pycache__
 /data/to-label.jsonl
 /data/texts.jsonl
 /data/texts.version
+/data/labels/
+/data/splits/
+/onnx_artifacts/

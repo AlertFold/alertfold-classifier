@@ -1,0 +1,472 @@
+{
+  "models": {
+    "v0_0_1": {
+      "base": "MongoDB/mdbr-leaf-mt",
+      "max_length": 128,
+      "model_onnx_mb": 52.15,
+      "tokenizer_mb": 0.68,
+      "http_verify": {
+        "rows_checked": 292,
+        "label_mismatches": 0,
+        "max_prob_diff": 2e-06,
+        "http_p50_ms": 12.74,
+        "http_p95_ms": 24.19,
+        "http_p99_ms": 32.87
+      },
+      "ort_1t_5104_s": 22.93
+    },
+    "v2_prepanel_anchored": {
+      "base": "jhu-clsp/ettin-encoder-17m",
+      "artifact": "model-gather-i8.onnx",
+      "max_length": 256,
+      "kind_temperature": 0.8352,
+      "model_onnx_mb": 27.7,
+      "tokenizer_mb": 3.42,
+      "ort_1t_5104_s": 13.78
+    }
+  },
+  "overlap": {
+    "set_292_vs_v1_train": {
+      "train_templates_n": 41113,
+      "hash_overlap_with_v1_train": 25,
+      "exact_text_overlap_with_v1_train": 24,
+      "overlap_by_source": {
+        "kube-prometheus": 11,
+        "cloud-incidents": 14
+      }
+    },
+    "set_5104_vs_v0_train": {
+      "v0_train_n": 2360,
+      "exact_text_overlap": 13,
+      "template_hash_overlap": 13
+    }
+  },
+  "set_292": {
+    "v0_6_nature": {
+      "n": 292,
+      "acc_strict": 0.887,
+      "acc_lenient": 0.9075,
+      "macro_f1_strict": 0.8799,
+      "macro_f1_lenient": 0.9017,
+      "cov_80": 0.8288,
+      "acc_80_strict": 0.9628,
+      "acc_80_lenient": 0.9752,
+      "ece": 0.062,
+      "brier": 0.1631,
+      "per_nature": {
+        "outage": {
+          "support": 40,
+          "precision": 0.8235,
+          "recall": 0.7,
+          "f1": 0.7568
+        },
+        "degradation": {
+          "support": 74,
+          "precision": 0.8933,
+          "recall": 0.9054,
+          "f1": 0.8993
+        },
+        "security": {
+          "support": 61,
+          "precision": 0.9,
+          "recall": 0.8852,
+          "f1": 0.8926
+        },
+        "vulnerability": {
+          "support": 39,
+          "precision": 1.0,
+          "recall": 0.8718,
+          "f1": 0.9315
+        },
+        "update": {
+          "support": 48,
+          "precision": 0.9057,
+          "recall": 1.0,
+          "f1": 0.9505
+        },
+        "task": {
+          "support": 30,
+          "precision": 0.7778,
+          "recall": 0.9333,
+          "f1": 0.8485
+        }
+      },
+      "per_source": {
+        "apa": {
+          "n": 25,
+          "acc_strict": 0.96,
+          "acc_lenient": 0.96
+        },
+        "cloud-incidents": {
+          "n": 25,
+          "acc_strict": 0.84,
+          "acc_lenient": 0.92
+        },
+        "falco": {
+          "n": 25,
+          "acc_strict": 1.0,
+          "acc_lenient": 1.0
+        },
+        "generated": {
+          "n": 149,
+          "acc_strict": 0.8389,
+          "acc_lenient": 0.8658
+        },
+        "github-advisories": {
+          "n": 25,
+          "acc_strict": 0.92,
+          "acc_lenient": 0.92
+        },
+        "kube-prometheus": {
+          "n": 15,
+          "acc_strict": 0.8667,
+          "acc_lenient": 0.8667
+        },
+        "releases": {
+          "n": 28,
+          "acc_strict": 1.0,
+          "acc_lenient": 1.0
+        }
+      }
+    },
+    "v2_6_nature_renorm": {
+      "n": 292,
+      "acc_strict": 0.7089,
+      "acc_lenient": 0.7295,
+      "macro_f1_strict": 0.6844,
+      "macro_f1_lenient": 0.6989,
+      "cov_80": 0.5651,
+      "acc_80_strict": 0.8424,
+      "acc_80_lenient": 0.8667,
+      "ece": 0.0927,
+      "brier": 0.4039,
+      "per_nature": {
+        "outage": {
+          "support": 40,
+          "precision": 0.5278,
+          "recall": 0.475,
+          "f1": 0.5
+        },
+        "degradation": {
+          "support": 74,
+          "precision": 0.7126,
+          "recall": 0.8378,
+          "f1": 0.7702
+        },
+        "security": {
+          "support": 61,
+          "precision": 0.7333,
+          "recall": 0.7213,
+          "f1": 0.7273
+        },
+        "vulnerability": {
+          "support": 39,
+          "precision": 0.6667,
+          "recall": 0.5128,
+          "f1": 0.5797
+        },
+        "update": {
+          "support": 48,
+          "precision": 0.8936,
+          "recall": 0.875,
+          "f1": 0.8842
+        },
+        "task": {
+          "support": 30,
+          "precision": 0.625,
+          "recall": 0.6667,
+          "f1": 0.6452
+        }
+      },
+      "per_source": {
+        "apa": {
+          "n": 25,
+          "acc_strict": 0.84,
+          "acc_lenient": 0.84
+        },
+        "cloud-incidents": {
+          "n": 25,
+          "acc_strict": 0.76,
+          "acc_lenient": 0.76
+        },
+        "falco": {
+          "n": 25,
+          "acc_strict": 0.88,
+          "acc_lenient": 0.88
+        },
+        "generated": {
+          "n": 149,
+          "acc_strict": 0.6107,
+          "acc_lenient": 0.651
+        },
+        "github-advisories": {
+          "n": 25,
+          "acc_strict": 0.56,
+          "acc_lenient": 0.56
+        },
+        "kube-prometheus": {
+          "n": 15,
+          "acc_strict": 0.9333,
+          "acc_lenient": 0.9333
+        },
+        "releases": {
+          "n": 28,
+          "acc_strict": 0.9286,
+          "acc_lenient": 0.9286
+        }
+      }
+    },
+    "v2_7_nature_raw": {
+      "n": 292,
+      "acc_strict": 0.6952,
+      "acc_lenient": 0.7158,
+      "macro_f1_strict": 0.5846,
+      "macro_f1_lenient": 0.5972,
+      "cov_80": 0.524,
+      "acc_80_strict": 0.8366,
+      "acc_80_lenient": 0.8627,
+      "ece": 0.092,
+      "brier": 0.4189,
+      "per_nature": {
+        "outage": {
+          "support": 40,
+          "precision": 0.5278,
+          "recall": 0.475,
+          "f1": 0.5
+        },
+        "degradation": {
+          "support": 74,
+          "precision": 0.7176,
+          "recall": 0.8243,
+          "f1": 0.7673
+        },
+        "security": {
+          "support": 61,
+          "precision": 0.7458,
+          "recall": 0.7213,
+          "f1": 0.7333
+        },
+        "vulnerability": {
+          "support": 39,
+          "precision": 0.6897,
+          "recall": 0.5128,
+          "f1": 0.5882
+        },
+        "update": {
+          "support": 48,
+          "precision": 0.8864,
+          "recall": 0.8125,
+          "f1": 0.8478
+        },
+        "task": {
+          "support": 30,
+          "precision": 0.6452,
+          "recall": 0.6667,
+          "f1": 0.6557
+        },
+        "none": {
+          "support": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "per_source": {
+        "apa": {
+          "n": 25,
+          "acc_strict": 0.84,
+          "acc_lenient": 0.84
+        },
+        "cloud-incidents": {
+          "n": 25,
+          "acc_strict": 0.72,
+          "acc_lenient": 0.72
+        },
+        "falco": {
+          "n": 25,
+          "acc_strict": 0.88,
+          "acc_lenient": 0.88
+        },
+        "generated": {
+          "n": 149,
+          "acc_strict": 0.5973,
+          "acc_lenient": 0.6376
+        },
+        "github-advisories": {
+          "n": 25,
+          "acc_strict": 0.56,
+          "acc_lenient": 0.56
+        },
+        "kube-prometheus": {
+          "n": 15,
+          "acc_strict": 0.9333,
+          "acc_lenient": 0.9333
+        },
+        "releases": {
+          "n": 28,
+          "acc_strict": 0.8929,
+          "acc_lenient": 0.8929
+        }
+      }
+    },
+    "v2_predicted_none_count": 8
+  },
+  "set_test_templates": {
+    "v0_6_nature_non_none_4810": {
+      "n": 4810,
+      "acc_strict": 0.6593,
+      "acc_lenient": 0.663,
+      "macro_f1_strict": 0.627,
+      "macro_f1_lenient": 0.6307,
+      "cov_80": 0.5054,
+      "acc_80_strict": 0.8359,
+      "acc_80_lenient": 0.8379,
+      "ece": 0.0798,
+      "brier": 0.4904,
+      "per_nature": {
+        "outage": {
+          "support": 704,
+          "precision": 0.4918,
+          "recall": 0.6847,
+          "f1": 0.5724
+        },
+        "degradation": {
+          "support": 2429,
+          "precision": 0.8647,
+          "recall": 0.6287,
+          "f1": 0.728
+        },
+        "security": {
+          "support": 743,
+          "precision": 0.7651,
+          "recall": 0.7012,
+          "f1": 0.7317
+        },
+        "vulnerability": {
+          "support": 479,
+          "precision": 0.4928,
+          "recall": 0.7182,
+          "f1": 0.5845
+        },
+        "update": {
+          "support": 152,
+          "precision": 0.6494,
+          "recall": 0.7434,
+          "f1": 0.6933
+        },
+        "task": {
+          "support": 303,
+          "precision": 0.3601,
+          "recall": 0.6073,
+          "f1": 0.4521
+        }
+      }
+    },
+    "v2_6_nature_non_none_4810": {
+      "n": 4810,
+      "acc_strict": 0.8911,
+      "acc_lenient": 0.8921,
+      "macro_f1_strict": 0.8509,
+      "macro_f1_lenient": 0.8519,
+      "cov_80": 0.7988,
+      "acc_80_strict": 0.9628,
+      "acc_80_lenient": 0.9633,
+      "ece": 0.0109,
+      "brier": 0.1637,
+      "per_nature": {
+        "outage": {
+          "support": 704,
+          "precision": 0.8467,
+          "recall": 0.8239,
+          "f1": 0.8351
+        },
+        "degradation": {
+          "support": 2429,
+          "precision": 0.9169,
+          "recall": 0.9399,
+          "f1": 0.9282
+        },
+        "security": {
+          "support": 743,
+          "precision": 0.9421,
+          "recall": 0.9206,
+          "f1": 0.9312
+        },
+        "vulnerability": {
+          "support": 479,
+          "precision": 0.8239,
+          "recall": 0.8789,
+          "f1": 0.8505
+        },
+        "update": {
+          "support": 152,
+          "precision": 0.8917,
+          "recall": 0.9211,
+          "f1": 0.9061
+        },
+        "task": {
+          "support": 303,
+          "precision": 0.7386,
+          "recall": 0.5875,
+          "f1": 0.6544
+        }
+      }
+    },
+    "v2_7_nature_full_5104": {
+      "n": 5104,
+      "acc_strict": 0.8728,
+      "acc_lenient": 0.8742,
+      "macro_f1_strict": 0.8233,
+      "macro_f1_lenient": 0.8251,
+      "cov_80": 0.7741,
+      "acc_80_strict": 0.9532,
+      "acc_80_lenient": 0.9537,
+      "ece": 0.0081,
+      "brier": 0.1894,
+      "per_nature": {
+        "outage": {
+          "support": 704,
+          "precision": 0.8409,
+          "recall": 0.8111,
+          "f1": 0.8257
+        },
+        "degradation": {
+          "support": 2429,
+          "precision": 0.9052,
+          "recall": 0.9321,
+          "f1": 0.9185
+        },
+        "security": {
+          "support": 743,
+          "precision": 0.9398,
+          "recall": 0.9031,
+          "f1": 0.9211
+        },
+        "vulnerability": {
+          "support": 479,
+          "precision": 0.8239,
+          "recall": 0.8789,
+          "f1": 0.8505
+        },
+        "update": {
+          "support": 152,
+          "precision": 0.8684,
+          "recall": 0.8684,
+          "f1": 0.8684
+        },
+        "task": {
+          "support": 303,
+          "precision": 0.7319,
+          "recall": 0.5677,
+          "f1": 0.6394
+        },
+        "none": {
+          "support": 294,
+          "precision": 0.7179,
+          "recall": 0.7619,
+          "f1": 0.7393
+        }
+      }
+    }
+  }
+}
