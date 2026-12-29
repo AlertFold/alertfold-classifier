@@ -469,13 +469,30 @@ LARGER = re.compile(rf"\b(?:shrink|decreas|lowered|reduc|scaled down|deactivate)
                     rf"|{ONE}[^{{}}]{{0,25}}\b(?:larger than|greater than|higher than|exceeds|past|ahead of)\b[^{{}}]{{0,45}}{ONE}|\bexpected {ONE}[^{{}}]{{0,15}}\bonly\b[^{{}}]{{0,15}}{ONE}", re.I)
 
 
+NEWER = re.compile(rf"{ONE}[^{{}}]{{0,25}}\bnewer than\b[^{{}}]{{0,45}}{ONE}", re.I)
+
+
 def in_order(text: str) -> str:
-    """Names that keep two values in the order that the text says: "expanded from {{ lesser }} to {{ greater }}"."""
-    for order, names in ((SMALLER, ("lesser", "greater")), (LARGER, ("greater", "lesser"))):
-        found = [name for name in order.search(text).groups() if name][-2:] if order.search(text) else []
-        if all(values(name)[0].isdigit() for name in found):
-            for old, new in zip(found, names):
-                text = text.replace(f"{{{{ {old} }}}}", f"{{{{ {new} }}}}")
+    """Names that keep the values in the order that the text says: "expanded from {{ lesser }} to {{ greater }}"."""
+    # All the pairs first, so that a value of two of them keeps its place in both.
+    pairs = set()
+    for order in (SMALLER, LARGER):
+        for found in order.finditer(text):
+            one, two = [name for name in found.groups() if name][-2:]
+            if one != two and values(one)[0].isdigit() and values(two)[0].isdigit():
+                pairs.add((one, two) if order is SMALLER else (two, one))
+    ranks = {name: 0 for pair in sorted(pairs) for name in pair}
+    for _ in ranks:
+        for less, more in sorted(pairs):
+            ranks[more] = max(ranks[more], ranks[less] + 1)
+    levels = [[name for name in ranks if ranks[name] == level] for level in range(3)]
+    # Each level has two values. What needs more, or contradicts itself, stays as it is.
+    if max(ranks.values(), default=0) < 3 and all(len(level) < 3 for level in levels):
+        new = {name: level + "_again2" * number for level, names in zip(("lesser", "greater", "greatest"), levels) for number, name in enumerate(names)}
+        text = re.sub(ONE, lambda name: f"{{{{ {new.get(name[1], name[1])} }}}}", text)
+    # Only one version is the new one.
+    if (found := NEWER.search(text)) and all(values(name) is WORDS["version"] for name in found.groups()):
+        text = re.sub(ONE, lambda name: "{{ newer }}" if name[1] == found[1] else "{{ older }}" if values(name[1]) is WORDS["version"] else name[0], text)
     # From a number to a number, and from a pod to a pod.
     if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
         numbers = [name for name in found.groups() if values(name)[0].isdigit()]
@@ -605,9 +622,12 @@ def percona(folder):
     for file in files(folder, ".yml"):
         for template in yaml.load(file.read_text(), LOADER)["templates"]:
             notes = template["annotations"]
-            usual = {f"[[ .{given['name'].strip()} ]]": str(given["value"]) for given in template.get("params") or []}
-            summary, description = (re.sub(r"\[\[ \.\w+ \]\]", lambda name: usual.get(name[0], name[0]), notes.get(name, "")) for name in ("summary", "description"))
+            usual = {given["name"].strip(): str(given["value"]) for given in template.get("params") or []}
+            summary, description = (re.sub(r"\[\[-?\s*\.(\w+)\s*-?\]\]", lambda name: usual.get(name[1], name[0]), notes.get(name, "")) for name in ("summary", "description"))
             description = description.split("\n\n")[0]
+            # Whether something is so: the alert always comes with a 1.
+            if re.search(r"==\s*bool\b", str(template.get("expr"))):
+                summary, description = (re.sub(r"\{\{-?\s*\$value\s*-?\}\}", "1", text) for text in (summary, description))
             yield template["summary"], description
             yield summary, description
 
