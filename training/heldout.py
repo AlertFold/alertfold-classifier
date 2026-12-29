@@ -113,8 +113,9 @@ def download():
         text = response.read().decode()
     found = defaultdict(list)
     for line in text.splitlines():
-        if rule := re.match(r'alert .*?msg:"([^"]+)".*?classtype:([\w-]+).*?\bsid:(\d+)', line):
-            message, name, number = rule[1], rule[2], int(rule[3])
+        rule = [re.search(field, line) for field in (r'msg:"([^"]+)"', r"classtype:([\w-]+)", r"\bsid:(\d+)")]
+        if line.startswith("alert ") and all(rule):
+            message, name, number = rule[0][1], rule[1][1], int(rule[2][1])
             # Those with other numbers, or that start with GPL, are of Snort, under GPL-2.0. The ones without # are in use.
             if 2000000 <= number <= 2799999 and name in CLASSES and re.match(r"ET (?!DELETED|RETIRED|INFO)", message):
                 found[name].append((number, message))
@@ -125,12 +126,16 @@ def download():
     print(len(made), "rules of", len(found), "classes")
 
 
+SIGNS = str.maketrans("", "", "`[]")     # of Markdown, around names and links
+
+
 def home_assistant_apps(folder):
     """At most four new versions of each app, in the words of its list of changes."""
     for file in sorted(folder.glob("*/CHANGELOG.md")):
         found = []
+        # Without who did it, that comes after an @.
         for line in re.findall(r"^- ((?:Update|Upgrade|Bump)\w* .+)", file.read_text(), re.M):
-            text = " ".join(re.sub(r"\[*\[([^\]]*)\]\([^)]*\)\]*|\(?#\d+\)?", lambda link: "" if (link[1] or "").upper() == "CHANGELOG" else link[1] or "", line).replace("`", "").split())
+            text = " ".join(re.sub(r"\[([^\[\]]*)\]\([^)]*\)|\(?#\d+\)?", lambda link: "" if (link[1] or "").upper() == "CHANGELOG" else link[1] or "", line.split(" @")[0]).translate(SIGNS).split())
             # With the program and its version, and only once for each program.
             if (said := re.match(r"\w+ (.+?) to \D{0,12}\d", text)) and said[1].lower() not in [name for name, _ in found]:
                 found.append((said[1].lower(), text))

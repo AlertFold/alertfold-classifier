@@ -13,6 +13,7 @@ import html
 import json
 import re
 from collections import Counter, defaultdict
+from string import ascii_letters, digits
 
 import yaml
 
@@ -655,11 +656,16 @@ def logs(folder, names=r"\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)"):
                 yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
 
 
+def renamed(before: str, words: str, name: str, text: str) -> str:
+    """With this name for the placeholders that have one of the words in theirs, and come after something."""
+    return re.sub(rf"(?i)({before})\{{\{{ (\w+) \}}\}}", lambda value: f"{value[1]}{{{{ {name} }}}}" if re.search(words, value[2]) else value[0], text)
+
+
 def fitting(text: str) -> str:
     """With names for the values that say what they are only by the words around them, like "expired at %s"."""
-    text = re.sub(r"(?i)(\b(?:at|until|since|on|expir\w+:?|expiration:|now:) )\{\{ \w*(?:at|time|date|expir\w*|until|now|value|unix)\w* \}\}", r"\1{{ timestamp }}", text)
-    text = re.sub(r"(?i)(\b(?:after|in|within|took|for) )\{\{ \w*(?:time|elapsed|timeout|interval|duration|delay|age|period)\w* \}\}", r"\1{{ duration }}", text)
-    return re.sub(r"\{\{ \w*(?:count|num|number|total|size|redundancy|attempts?|retries|code|port|index)\w* \}\}", "{{ count }}", text)
+    text = renamed(r"\b(?:at|until|since|on|expir\w+:?|now:) ", r"(?i)at|time|expir|until|now|value|unix", "timestamp", text)
+    text = renamed(r"\b(?:after|in|within|took|for) ", r"(?i)time|elapsed|interval|duration|delay|age|period", "duration", text)
+    return renamed("", r"count|num|total|size|redundancy|attempt|retries|code|port|index", "count", text)
 
 
 def go(folder):
@@ -680,7 +686,7 @@ HAPPENED = re.compile("|".join((
     r"(replica|replication|follower|slave|standby|mirror)\b.{0,40}\b(lag|behind|broken|stopped|lost|disconnected|terminated|missing|dead|fall)|(connection|contact) (with|to) .{0,15}\b(master|primary|leader|replica|standby|follower)\b.{0,15}\b(lost|closed|broken)|(insufficient|not enough|fewer|too few) .{0,25}\b(replicas|nodes|bookies|members|copies)",
     r"(missed|no|without|lost|late|overdue|expired|not (received|sent|seen|heard)|haven't \w+)( \w+){0,3} heartbeats?|heartbeats? .{0,25}\b(expired|timed out|timeout|missed|lost|too old|not received|overdue)|not (heard|received|reported|responded)\b.{0,40}\b(for|since|in|within|from)\b|(is|are|become|became|marked|as|to) (dead|stale)\b|rebuil(d|t|ding) .{0,20}(complet|finish|start)",
 )), re.I)
-INSIDE = re.compile(r"^(failed to|could not|cannot|can't|unable to|invalid|skip|ignor|unknown|parse|usage)|\b(option|setting|configur\w+|argument|parameter|parse|syntax|--\w+|\.conf)\b", re.I)
+INSIDE = re.compile(r"(?:^(?:failed to|could not|cannot|can't|unable to|invalid|skip|ignor|unknown|parse|usage))|(?:\b(?:option|setting|configur\w+|argument|parameter|parse|syntax|--\w+|\.conf)\b)", re.I)
 JAVA = r"\b(?:LOG|LOGGER|log|logger|\w*[lL]og(?:ger)?)\.(?:warn|error|info|warning)"
 # The functions of these programs, and of PostgreSQL its macros.
 C = r"\b(?:serverLog|log_printf|LOGSYS_\w+|log_\w+|gf_log|gf_msg\w*|gf_smsg|proxy_\w+|errmsg\w*|elog|LogAndNotifyMessage)"
@@ -697,7 +703,7 @@ def cluster(folder):
             if which is None or re.sub(r'"(?:[^"\\]|\\.)*"|[\s+]' if file.suffix == ".java" else r'"(?:[^"\\]|\\.)*"|\s', "", given[which]):
                 continue
             text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', given[which])).replace('\\"', '"').replace("\\n", " ")
-            text = re.sub(r"%[-+ #0]*[\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", lambda sign: "%d" if sign[1] in "diuxX" else "%v", text.replace("{}", "%v"))
+            text = re.sub(r"%[-+ #\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", lambda sign: "%d" if sign[1] in "diuxX" else "%v", text.replace("{}", "%v"))
             text = " ".join(fitting(written(text, given[which + 1:])).split())
             if says(text) and HAPPENED.search(text) and not INSIDE.search(text):
                 yield re.sub(r"""['"`\[](\{\{ \w+ \}\})['"`\]]""", r"\1", text), ""
@@ -723,10 +729,16 @@ def starlingx(folder):
         said = event.get("Description")
         # One text, one for each severity, or several with an OR between them.
         for text in (said if isinstance(said, list) else said.values() if isinstance(said, dict) else re.split(r"\n\s*OR\s*\n", str(said or ""))):
-            text = re.sub(r"\[, reason = .*?\]\]?|<by .*?\|.*?>|\n\s*(CRITICAL|MAJOR|MINOR)\s*@.*", "", str(text), flags=re.S)
+            text = re.sub(r"\[, reason = [^\]]*\]{1,2}|<by [^|]*\|[^>]*>|\n *(?:CRITICAL|MAJOR|MINOR) *@.*", "", str(text), flags=re.S)
             text = re.sub(r"<([^<>]+)>", lambda value: STARLINGX.get(value[1].lower(), "{{ " + re.sub(r"\W+", "_", value[1]) + " }}"), text)
             if says(text) and "x%" not in text:
                 yield " ".join(text.split()), ""
+
+
+def without_name(text: str) -> str:
+    """What is before "name=" at the end of a text."""
+    text = text.rstrip()
+    return (text[:-1].rstrip() if text.endswith(("=", ":")) else text).rstrip(ascii_letters + digits + "_.-")
 
 
 def opennms(folder):
@@ -734,8 +746,9 @@ def opennms(folder):
     for file in files(folder, ".xml"):
         for text in re.findall(r"<logmsg[^>]*>(.*?)</logmsg>", file.read_text(errors="ignore"), re.S):
             text = re.sub(r"<[^>]*>", " ", html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", text)))
-            # Without the values, that are numbers of parameters here.
-            text = " ".join(re.sub(r"[\w.-]*\s*[=:]?\s*%[^%\s]+%", " ", text).split()).strip(" .,;:-")
+            # Without the values, that are numbers of parameters here, and without the name before each one.
+            *before, rest = re.split(r"%[^%\s]+%", text)
+            text = " ".join(" ".join([*map(without_name, before), rest]).split()).strip(" .,;:-")
             if FEW.search(text):
                 yield text, ""
 
@@ -768,7 +781,7 @@ def python_text(node, given: list) -> str:
         if isinstance(node.func, ast.Attribute) and node.func.attr == "format":
             values = iter(node.args)
             named = {word.arg: word.value for word in node.keywords}
-            return re.sub(r"\{(\w*)[^}]*\}", lambda m: name(named[m[1]]) if m[1] in named else name(next(values, None)), python_text(node.func.value, []))
+            return re.sub(r"\{([^}]*)\}", lambda m: name(named[word]) if (word := re.match(r"\w*", m[1])[0]) in named else name(next(values, None)), python_text(node.func.value, []))
         return python_text(node.args[0], given) if node.args and isinstance(node.func, ast.Name) and node.func.id in ("_", "_LW", "_LE", "_LI") else ""
     if isinstance(node, ast.JoinedStr):
         return "".join(part.value if isinstance(part, ast.Constant) else name(part.value) for part in node.values)
@@ -777,7 +790,7 @@ def python_text(node, given: list) -> str:
     if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
         return ""
     values = iter(given)
-    return re.sub(r"%(?:\((\w+)\))?[-+ #0]*[\d.]*([srdifxg%])", lambda m: "%" if m[2] == "%" else "{{ " + m[1] + " }}" if m[1] else name(next(values, None)), node.value)
+    return re.sub(r"%(?:\((\w+)\))?[-+ #\d.]*([srdifxg%])", lambda m: "%" if m[2] == "%" else "{{ " + m[1] + " }}" if m[1] else name(next(values, None)), node.value)
 
 
 def python(folder):
@@ -860,8 +873,9 @@ def firewall(folder):
                 yield text, ""
 
 
+ADDRESS = WORDS["ip"][0]
 # What the names of ntopng's values mean, for fill.py. The ones about more than a limit are together, so that they fit.
-NTOPNG = {"attacker": "198.51.100.77", "victim": "app-1", "entity": "app-2", "host": "app-2", "ip": "10.20.0.21", "numeric_ip": "10.20.0.21", "device": "edge-1", "port": "443", "iface": "eth0",
+NTOPNG = {"attacker": "198.51.100.77", "victim": "app-1", "entity": "app-2", "host": "app-2", "ip": ADDRESS, "numeric_ip": ADDRESS, "device": "edge-1", "port": "443", "iface": "eth0",
           "num_victims": "14", "domains": "37", "proto": "SMB", "l7_proto": "SMB", "service": "dns", "mac": "02:42:0a:14:00:15", "op": ">", "threshold_sign": ">", "value": "214", "threshold": "100",
           "value_cli": "214", "dyn_threshold_cli": "100", "value_srv": "160", "dyn_threshold_srv": "100", "ratio": "64", "score": "180", "attack": "SYN", "url": ""}
 
@@ -900,7 +914,7 @@ def zeek(folder):
             given = arguments(code[call.end() - 1:])
             if re.fullmatch(r'"(?:[^"\\]|\\.)*"', given[0]):
                 text = re.sub(r"%[\d.]*([a-zA-Z])", lambda sign: "%d" if sign[1] in "dfx" else "%v", given[0][1:-1].replace('\\"', '"'))
-                text = re.sub(r"\{\{ \w*(?:src|orig|scanner|attacker)\w* \}\}", "198.51.100.77", fitting(written(text, given[1:])))
+                text = renamed("", "src|orig|scanner|attacker", "attacker", fitting(written(text, given[1:]))).replace("{{ attacker }}", "198.51.100.77")
                 if says(text):
                     yield text, ""
 
@@ -977,7 +991,7 @@ FOR_ADMINS = re.compile(r"\b(must|should|have to|needs? to|please|required?|manu
 def plain(text: str) -> str:
     """A note without the signs of Markdown and reStructuredText."""
     text = re.sub(r"\{\w+\}(?=`)|:[\w:]+:(?=`)|\[\]\([^)]*\)", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
-    return " ".join(re.sub(r"[`*]+_*", "", re.sub(r"`([^`<]+?)\s*<[^>`]*>`_*", r"\1", text)).split())
+    return " ".join(re.sub(r"[`*]+_*", "", re.sub(r"`([^`<]+)<[^>`]*>`_*", lambda link: link[1].rstrip(), text)).split())
 
 
 def notes(texts):
@@ -1005,9 +1019,9 @@ def nixos(folder):
 def linuxserver(folder):
     """What changed in each image, which its users see after an update."""
     for file in files(folder, ".md"):
-        for text in re.findall(r"^\* \*\*[\d.]+:?\*\*:? *-? *(.+)", file.read_text(), re.M):
+        for text in re.findall(r"^\* \*\*[\d.]+:?\*\*:?(.+)", file.read_text(), re.M):
             # Two sentences: the rest are details.
-            said = " ".join(re.split(r"(?<=[.!?])\s+(?=[A-Z])", plain(text))[:2])
+            said = " ".join(re.split(r"(?<=[.!?])\s+(?=[A-Z])", plain(text.strip().removeprefix("-")))[:2])
             if len(said.split()) > 3 and not re.search(r"initial release|deprecat", said, re.I):
                 yield file.stem.removeprefix("docker-") + " updated", said
 
