@@ -1977,6 +1977,81 @@ commit = "13366d62d5eff903623ccc9bd00491f438098b85"
 files = ["/scripts/policy/**/*.zeek", "/scripts/base/**/*.zeek"]
 
 [[repository]]
+name = "starlingx/fault"
+group = "Devices and storage"
+use = "alerts"
+what = "The alarms and events of StarlingX, a cloud for telephone networks"
+license = "Apache-2.0"
+commit = "b408ecd1b7764c6625e1c3f60043573788ed3bf3"
+files = ["/fm-doc/fm_doc/events.yaml"]
+
+[[repository]]
+name = "NetApp/harvest"
+group = "Prometheus rules"
+use = "alerts"
+what = "Storage of NetApp: disks, copies, failovers and licenses"
+license = "Apache-2.0"
+commit = "74226b5c07cce1682d79b58b64613af3eb8a166c"
+files = ["/container/prometheus/*_rules.yml"]
+
+[[repository]]
+name = "OpenNMS/opennms"
+group = "Devices and storage"
+use = "alerts"
+what = "What network and power devices report, in the one line that OpenNMS shows: only about redundancy, lost contact and what expires"
+license = "AGPL-3.0"
+license-file = "LICENSE.md"
+commit = "abb74c7af9dd9ffc2d3082b4fa172d300f8dd730"
+files = ["/opennms-base-assembly/src/main/filtered/etc/examples/events/*.xml"]
+
+[[repository]]
+name = "Juniper/healthbot-rules"
+group = "Devices and storage"
+use = "alerts"
+what = "The health of routers of Juniper: only about redundancy, lost contact and what expires"
+license = "Apache-2.0"
+commit = "7cdda08c5cfbe61036a1f3a47554c31ab441bcbb"
+files = ["/**/*.rule"]
+
+[[repository]]
+name = "proxmox/pve-ha-manager"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "What the high availability of Proxmox says"
+license = "AGPL-3.0"
+license-file = "debian/copyright"
+commit = "c86bca477f4e10763c470526ca33f8e2d656593b"
+files = ["/src/PVE/**/*.pm"]
+
+[[repository]]
+name = "matteocorti/check_ssl_cert"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Certificates that end"
+license = "GPL-3.0"
+license-file = "COPYING.md"
+commit = "e60435d98f5ad6ec10857999432093d54ab8a323"
+files = ["/check_ssl_cert"]
+
+[[repository]]
+name = "openbao/openbao"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Certificates that end"
+license = "MPL-2.0"
+commit = "5119841323e1b1e6e70c32da74ce3ef870e15fd3"
+files = ["/internal/vault/diagnose/tls_verification.go"]
+
+[[repository]]
+name = "instructure/canvas-lms"
+group = "Accounts, licenses and tasks"
+use = "alerts"
+what = "Keys that end"
+license = "AGPL-3.0"
+commit = "1c9f0bb8013ed69c4f2efe11fd483025469b7e6c"
+files = ["/app/messages/access_token_expiring_soon.email.erb"]
+
+[[repository]]
 name = "freebsd/freebsd-ports"
 group = "Updates"
 use = "alerts"

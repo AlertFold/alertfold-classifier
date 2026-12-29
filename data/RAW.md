@@ -30,38 +30,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 59,484 alerts, without what repeats. With them and the 421 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 61,479 alerts, without what repeats. With them and the 428 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
-alerts labeled by hand, and 10,031 texts fit no words. We want about 800 different ones of each kind, from several sources.
+alerts labeled by hand, and 10,402 texts fit no words. We want about 800 different ones of each kind, from several sources.
 
-[formats.toml](formats.toml) has 421 messages. Tools really send them, and their text is copied from the code of each one, except
+[formats.toml](formats.toml) has 428 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
-3,779 variations apart, because they say almost the same. 273 of them fit no words. They must never be used to test a model.
+3,876 variations apart, because they say almost the same. 275 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `deadline` | task | 471 | 286 | 67 | **Look for more** |
-| `redundancy` | degradation | 502 | 157 | 70 | **Look for more** |
-| `no-data` | outage | 575 | 45 | 61 | **Look for more** |
-| `deploy-failed` | task | 761 | 221 | 77 | **Look for more** |
-| `available` | update | 790 | 325 | 52 | **Look for more** |
+| `deadline` | task | 545 | 381 | 74 | **Look for more** |
+| `no-data` | outage | 603 | 45 | 65 | **Look for more** |
+| `redundancy` | degradation | 648 | 157 | 74 | **Look for more** |
+| `deploy-failed` | task | 799 | 221 | 82 | **Look for more** |
 | `attack` | security | 948 | 95 | 22 | Enough |
-| `job-failed` | task | 954 | 411 | 77 | Enough |
-| `success` | none | 970 | 502 | 68 | Enough |
-| `other` | none | 1,007 | 128 | 33 | Enough |
-| `unreachable` | outage | 1,219 | 5 | 45 | Enough |
+| `job-failed` | task | 966 | 411 | 81 | Enough |
+| `success` | none | 994 | 502 | 72 | Enough |
+| `other` | none | 1,030 | 128 | 35 | Enough |
+| `unreachable` | outage | 1,244 | 5 | 48 | Enough |
 | `end-of-support` | update | 1,265 | 439 | 51 | Enough |
-| `action-needed` | task | 1,326 | 101 | 81 | Enough |
+| `action-needed` | task | 1,336 | 101 | 83 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
-| `hardware` | degradation | 1,819 | 8 | 34 | Enough |
+| `available` | update | 1,708 | 325 | 53 | Enough |
+| `hardware` | degradation | 1,901 | 8 | 38 | Enough |
 | `software-flaw` | vulnerability | 2,112 | 0 | 9 | Enough |
-| `capacity` | degradation | 2,436 | 65 | 92 | Enough |
-| `installed` | update | 2,721 | 302 | 61 | Enough |
-| `down` | outage | 3,455 | 86 | 103 | Enough |
+| `capacity` | degradation | 2,469 | 65 | 96 | Enough |
+| `installed` | update | 2,722 | 302 | 62 | Enough |
+| `down` | outage | 3,476 | 86 | 106 | Enough |
 | `misconfiguration` | vulnerability | 3,704 | 7 | 39 | Enough |
 | `intrusion` | security | 4,538 | 0 | 20 | Enough |
-| `slow` | degradation | 5,300 | 57 | 90 | Enough |
-| `errors` | degradation | 11,563 | 233 | 124 | Enough |
+| `slow` | degradation | 5,314 | 57 | 93 | Enough |
+| `errors` | degradation | 11,745 | 233 | 128 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them. `training/release_notes.py` collects the first words of the notes of up to three
@@ -122,6 +122,7 @@ releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl),
 | [openshift/machine-config-operator](https://github.com/openshift/machine-config-operator) | Servers of OpenShift | Apache-2.0 | [`8dbf77f501`](https://github.com/openshift/machine-config-operator/tree/8dbf77f501c8cff75c94170c84266d956c8f5ec0) | 1 | 13 KB |
 | [openshift/cluster-storage-operator](https://github.com/openshift/cluster-storage-operator) | Volumes of vSphere and OpenShift | Apache-2.0 | [`046eb99957`](https://github.com/openshift/cluster-storage-operator/tree/046eb99957960ef1ce8815917796f8f41d5908b4) | 4 | 36 KB |
 | [openshift/cluster-ingress-operator](https://github.com/openshift/cluster-ingress-operator) | HAProxy and names of OpenShift | Apache-2.0 | [`ef284f738f`](https://github.com/openshift/cluster-ingress-operator/tree/ef284f738fe2b430cf693f02743fffc98621ca67) | 1 | 9 KB |
+| [NetApp/harvest](https://github.com/NetApp/harvest) | Storage of NetApp: disks, copies, failovers and licenses | Apache-2.0 | [`74226b5c07`](https://github.com/NetApp/harvest/tree/74226b5c07cce1682d79b58b64613af3eb8a166c) | 3 | 171 KB |
 
 ## Alerts of other tools
 
@@ -342,6 +343,9 @@ Those don't say which kind of security it is.
 | [owncloud/core](https://github.com/owncloud/core) | Licenses that end | AGPL-3.0 | [`0ea13ee6de`](https://github.com/owncloud/core/tree/0ea13ee6de9d1b4dbac4bf0ae5e6b8b38e3bac28) | 1 | 22 KB |
 | [firefly-iii/firefly-iii](https://github.com/firefly-iii/firefly-iii) | Payments that are late | AGPL-3.0 | [`37a3ffe413`](https://github.com/firefly-iii/firefly-iii/tree/37a3ffe413aced383cc3f3037b79030f5e2ee26a) | 16 | 413 KB |
 | [frappe/erpnext](https://github.com/frappe/erpnext) | Quotations, orders and payments that are late | GPL-3.0 | [`e53e0bb992`](https://github.com/frappe/erpnext/tree/e53e0bb9920254537529e952f06c09ee10818743) | 1 | 3 MB |
+| [matteocorti/check_ssl_cert](https://github.com/matteocorti/check_ssl_cert) | Certificates that end | GPL-3.0 | [`e60435d98f`](https://github.com/matteocorti/check_ssl_cert/tree/e60435d98f5ad6ec10857999432093d54ab8a323) | 1 | 335 KB |
+| [openbao/openbao](https://github.com/openbao/openbao) | Certificates that end | MPL-2.0 | [`5119841323`](https://github.com/openbao/openbao/tree/5119841323e1b1e6e70c32da74ce3ef870e15fd3) | 1 | 13 KB |
+| [instructure/canvas-lms](https://github.com/instructure/canvas-lms) | Keys that end | AGPL-3.0 | [`1c9f0bb801`](https://github.com/instructure/canvas-lms/tree/1c9f0bb8013ed69c4f2efe11fd483025469b7e6c) | 1 | 1 KB |
 
 ## Clusters and copies of data
 
@@ -366,12 +370,16 @@ Those don't say which kind of security it is.
 | [sysown/proxysql](https://github.com/sysown/proxysql) | What it writes in its log when its copies or members fail | GPL-3.0 | [`e856522b4e`](https://github.com/sysown/proxysql/tree/e856522b4e1939831112be39970117c27cc7b8fd) | 149 | 8 MB |
 | [postgres/postgres](https://github.com/postgres/postgres) | What it writes in its log when its copies or members fail | PostgreSQL | [`bd97ae1a9c`](https://github.com/postgres/postgres/tree/bd97ae1a9c2a3ac788eeb2c432009e1501f29af4) | 68 | 4 MB |
 | [gluster/glusterfs](https://github.com/gluster/glusterfs) | What it writes in its log when its copies or members fail | LGPL-3.0 | [`8bed9a24f5`](https://github.com/gluster/glusterfs/tree/8bed9a24f5ee2fed2cd76c5d2be8a6c11de4a88d) | 290 | 12 MB |
+| [proxmox/pve-ha-manager](https://github.com/proxmox/pve-ha-manager) | What the high availability of Proxmox says | AGPL-3.0 | [`c86bca477f`](https://github.com/proxmox/pve-ha-manager/tree/c86bca477f4e10763c470526ca33f8e2d656593b) | 42 | 450 KB |
 
 ## Devices and storage
 
 | Source | What | License | Version | Files | Size |
 |---|---|---|---|---|---|
 | [openbmc/bmcweb](https://github.com/openbmc/bmcweb) | What the controller of a server reports: only the messages of OpenBMC, because those of DMTF have no clear license | Apache-2.0 | [`32e9a374b9`](https://github.com/openbmc/bmcweb/tree/32e9a374b9d60985e2a5eca54a4265b340cc2675) | 1 | 75 KB |
+| [starlingx/fault](https://github.com/starlingx/fault) | The alarms and events of StarlingX, a cloud for telephone networks | Apache-2.0 | [`b408ecd1b7`](https://github.com/starlingx/fault/tree/b408ecd1b7764c6625e1c3f60043573788ed3bf3) | 1 | 166 KB |
+| [OpenNMS/opennms](https://github.com/OpenNMS/opennms) | What network and power devices report, in the one line that OpenNMS shows: only about redundancy, lost contact and what expires | AGPL-3.0 | [`abb74c7af9`](https://github.com/OpenNMS/opennms/tree/abb74c7af9dd9ffc2d3082b4fa172d300f8dd730) | 233 | 32 MB |
+| [Juniper/healthbot-rules](https://github.com/Juniper/healthbot-rules) | The health of routers of Juniper: only about redundancy, lost contact and what expires | Apache-2.0 | [`7cdda08c5c`](https://github.com/Juniper/healthbot-rules/tree/7cdda08c5cfbe61036a1f3a47554c31ab441bcbb) | 537 | 4 MB |
 
 ## Incidents
 

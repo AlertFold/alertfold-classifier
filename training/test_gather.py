@@ -736,6 +736,13 @@ for host in hosts:
 """)
             self.assertEqual([title for title, _ in gather.ntopng(Path(name))], ["app-2 is an ICMP flooder [214 > 100 flows/sec]", "SYN Scan Attacker"])
 
+    def test_line_of_a_device(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "a.xml").write_text("""<events><event><descr>Long redundancy text of its maker</descr>
+<logmsg dest="logndisplay">&lt;p>Cisco Event: redundancySwitchover trap received peer=%parm[#1]%.&lt;/p></logmsg></event>
+<event><logmsg dest="logndisplay">Link up on %parm[#1]%</logmsg></event></events>""")
+            self.assertEqual(list(gather.opennms(Path(name))), [("Cisco Event: redundancySwitchover trap received", "")])
+
     def test_log_of_a_cluster(self):
         with tempfile.TemporaryDirectory() as name:
             (Path(name) / "A.java").write_text("""

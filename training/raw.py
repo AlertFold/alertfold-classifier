@@ -36,7 +36,7 @@ STARTS = {
     "LGPL-3.0": "GNU LESSER GENERAL PUBLIC LICENSE Version 3",
     "AGPL-3.0": "(?i)GNU Affero General Public License (as published by the Free Software Foundation, either )?version 3",
     "PostgreSQL": "Permission to use, copy, modify, and distribute this software and its documentation for any purpose, without fee",
-    "MPL-2.0": r"Mozilla Public License Version 2\.0",
+    "MPL-2.0": r"Mozilla Public License,? [Vv]ersion 2\.0",
     "CC-BY-4.0": "Attribution 4.0 International",
 }
 

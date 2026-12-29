@@ -805,6 +805,31 @@ formats = [
   ["messages.json", "You have {days} days left in your trial. You will be charged the total above on {day}.", ""],
 ]
 
+[[tool]]
+name = "matteocorti/check_ssl_cert"
+folder = ""
+formats = [
+  ["check_ssl_cert", "certificate element {few_more} ({domain}) will expire in {days} day(s) on {day}", ""],
+  ["check_ssl_cert", "certificate element {few_more} ({domain}) is expired (was valid until {day})", ""],
+  ["check_ssl_cert", "OCSP stapling will expire on {day}", ""],
+]
+
+[[tool]]
+name = "openbao/openbao"
+folder = "internal/vault/diagnose/"
+formats = [
+  ["tls_verification.go", "Leaf certificate (serial {hash}) is expired or near expiry. Time to expire is: {time}.", ""],
+  ["tls_verification.go", "Intermediate certificate (serial {hash}) is expired or near expiry. Time to expire is: {time}.", ""],
+  ["tls_verification.go", "Root certificate (serial {hash}) is expired or near expiry. Time to expire is: {time}.", ""],
+]
+
+[[tool]]
+name = "instructure/canvas-lms"
+folder = "app/messages/"
+formats = [
+  ["access_token_expiring_soon.email.erb", "Your Canvas access token will expire in 7 days", ""],
+]
+
 [values]
 order = ["PUR-SQTN-2026-00042", "PUR-SQTN-2026-00117", "MFG-BLR-2026-00008"]
 customer = ["Example Retail", "Example Foods", "Example Hotels"]

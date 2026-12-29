@@ -8,6 +8,7 @@ formats of data/formats.toml. Nothing gets a label here.
 import ast
 import csv
 import hashlib
+import html
 import json
 import re
 from collections import Counter, defaultdict
@@ -710,6 +711,49 @@ def openbmc(folder):
         yield name, re.sub(r"%\d", "{{ count }}", text)
 
 
+# Of the thousands of messages of devices, the ones that other sources have few of.
+FEW = re.compile(r"redundan|fail(ed)? ?over|switch ?over|take ?over|give ?back|quorum|standby|hot ?spare|heart ?beat|stale|no (data|response)|not (respond|receiv)|expir|(comm\w*|contact|connection|agent|peer|link to \w+) ?(is )?(lost|failure|timeout)|lost ?(comm|contact)|mirror ?(broken|fail)|out ?of ?sync", re.I)
+STARLINGX = {"hostname": "app-1", "host_name": "app-1", "host name": "app-1", "instance_name": "shop", "tenant_name": "ana", "tenant": "ana", "reason_text": "no space left on device", "if-name": "eth0"}
+
+
+def starlingx(folder):
+    for event in yaml.safe_load((folder / "fm-doc/fm_doc/events.yaml").read_text()).values():
+        said = event.get("Description")
+        # One text, one for each severity, or several with an OR between them.
+        for text in (said if isinstance(said, list) else said.values() if isinstance(said, dict) else re.split(r"\n\s*OR\s*\n", str(said or ""))):
+            text = re.sub(r"\[, reason = .*?\]\]?|<by .*?\|.*?>|\n\s*(CRITICAL|MAJOR|MINOR)\s*@.*", "", str(text), flags=re.S)
+            text = re.sub(r"<([^<>]+)>", lambda value: STARLINGX.get(value[1].lower(), "{{ " + re.sub(r"\W+", "_", value[1]) + " }}"), text)
+            if says(text) and "x%" not in text:
+                yield " ".join(text.split()), ""
+
+
+def opennms(folder):
+    """Its own line about each message of a device. The long description comes from who made the device, so it stays out."""
+    for file in files(folder, ".xml"):
+        for text in re.findall(r"<logmsg[^>]*>(.*?)</logmsg>", file.read_text(errors="ignore"), re.S):
+            text = re.sub(r"<[^>]*>", " ", html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", text)))
+            # Without the values, that are numbers of parameters here.
+            text = " ".join(re.sub(r"[\w.-]*\s*[=:]?\s*%[^%\s]+%", " ", text).split()).strip(" .,;:-")
+            if FEW.search(text):
+                yield text, ""
+
+
+def juniper(folder):
+    for file in files(folder, ".rule"):
+        for text in re.findall(r'message "([^"]+)"', file.read_text(errors="ignore")):
+            if FEW.search(text):
+                yield fitting(re.sub(r"\$([\w-]+)", lambda value: "{{ " + value[1].replace("-", "_") + " }}", text)), ""
+
+
+def proxmox_ha(folder):
+    for file in files(folder, ".pm"):
+        for text in re.findall(r"""->log\(\s*['"]\w+['"],\s*"((?:[^"\\]|\\.)+)\"""", file.read_text()):
+            text = re.sub(r"\$[@!]", "{{ error }}", text.replace("\\n", " ").replace('\\"', '"'))
+            text = re.sub(r"\$(?:self->\{)?(\w+)\}?", lambda value: {"node": "{{ node }}", "sid": "vm:101", "nodename": "{{ node }}"}.get(value[1], "{{ " + value[1] + " }}"), text)
+            if says(text) and "{" not in re.sub(r"\{\{ \w+ \}\}", "", text) and "->" not in text and text.count("(") == text.count(")"):
+                yield " ".join(text.split()), ""
+
+
 def python_text(node, given: list) -> str:
     """The text of an expression of Python, with a placeholder for each value. Empty if it isn't in the code."""
     def name(value) -> str:
@@ -1080,7 +1124,7 @@ OTHERS = {
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
-    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "openbmc/bmcweb": openbmc, "ntop/ntopng": ntopng, "PHPIDS/PHPIDS": phpids, "wargio/naxsi": naxsi, "zeek/zeek": zeek,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "openbmc/bmcweb": openbmc, "starlingx/fault": starlingx, "OpenNMS/opennms": opennms, "Juniper/healthbot-rules": juniper, "proxmox/pve-ha-manager": proxmox_ha, "ntop/ntopng": ntopng, "PHPIDS/PHPIDS": phpids, "wargio/naxsi": naxsi, "zeek/zeek": zeek,
     **dict.fromkeys(("apache/kafka", "apache/zookeeper", "apache/cassandra", "apache/hbase", "apache/hadoop", "apache/ozone", "apache/druid", "apache/pinot", "apache/rocketmq", "apache/activemq-artemis", "apache/bookkeeper", "apache/doris", "valkey-io/valkey", "corosync/corosync", "EnterpriseDB/repmgr", "hapostgres/pg_auto_failover", "sysown/proxysql", "postgres/postgres", "gluster/glusterfs"), cluster),
     "linuxserver/docker-documentation": linuxserver, "openshift/hive": hive, "saltstack/salt": python, "blakeblackshear/frigate": python, "freeipa/freeipa": python,
     **dict.fromkeys(("cilium/cilium", "rancher/rancher", "operator-framework/operator-lifecycle-manager", "kubernetes-sigs/cluster-api"), go),

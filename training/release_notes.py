@@ -1,7 +1,8 @@
 """Collects the first words of the notes of releases: data/raw/release-notes.jsonl
 
 They are what the feed of a project sends when there is a new version. The projects are those of
-data/raw/more-releases.jsonl. Needs GitHub's gh, with a session.
+data/raw/more-releases.jsonl, and those of GitHub's topics below with the most stars. Needs GitHub's
+gh, with a session.
 """
 
 import json
@@ -13,6 +14,8 @@ from common import ROOT
 
 # Those that the AGPL-3.0 of our data allows. GitHub doesn't say whether a GPL-2.0 is "or later".
 LICENSES = {"Apache-2.0", "MIT", "AGPL-3.0", "GPL-3.0", "BSD-3-Clause", "BSD-2-Clause", "MPL-2.0", "LGPL-2.1", "LGPL-3.0", "Zlib", "ISC"}
+TOPICS = ("devops", "docker", "backup", "networking", "observability", "authentication", "homeserver", "linux", "sysadmin", "proxy", "storage", "message-queue", "vpn", "logging", "ci-cd", "home-assistant")
+SKIP = re.compile(r"\bai\b|\bllm|awesome|tutorial|interview")     # many projects have these topics, and they send no alerts to who runs servers
 EACH = 3     # of each project, so that none is most of them
 FIELDS = "nameWithOwner isPrivate licenseInfo { spdxId } releases(first: 15, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName isDraft isPrerelease description } }"
 
@@ -42,8 +45,19 @@ def ask(names: list[str]) -> list[dict]:
         raise SystemExit(f"GitHub: {done.stderr.strip()[-300:]}") from None
 
 
+def popular(topic: str) -> list[str]:
+    """The 100 projects of a topic with the most stars."""
+    command = ["gh", "api", "-X", "GET", "search/repositories", "-f", f"q=topic:{topic} archived:false is:public", "-f", "sort=stars", "-f", "per_page=100"]
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"{topic}: {done.stderr.strip()[-300:]}")
+    return [repo["full_name"] for repo in json.loads(done.stdout)["items"] if not repo["private"] and not SKIP.search(" ".join([repo["name"], *repo["topics"]]).lower())]
+
+
 def main():
-    names = sorted({json.loads(line)["repo"] for line in (ROOT / "data/raw/more-releases.jsonl").open()})
+    names = {json.loads(line)["repo"] for line in (ROOT / "data/raw/more-releases.jsonl").open()}
+    with ThreadPoolExecutor(3) as pool:
+        names = sorted(names.union(*pool.map(popular, TOPICS)))
     with ThreadPoolExecutor(3) as pool:
         repos = {r["nameWithOwner"]: r for found in pool.map(ask, [names[n:n + 15] for n in range(0, len(names), 15)]) for r in found}
     rows = []
