@@ -251,7 +251,7 @@ func mount(pod *Pod) {
             (Path(folder) / "a.go").write_text(code)
             for package, reason in (("events", "FailedMountVolume"), ("names", "SomethingElse")):
                 (Path(folder) / "pkg" / package).mkdir(parents=True)
-                (Path(folder) / "pkg" / package / "a.go").write_text(f'package {package}\nconst FailedMount = "{reason}"\n'.replace("const ", "const (\n\t") + ")\n")
+                (Path(folder) / "pkg" / package / "a.go").write_text(f'package {package}\nconst FailedMount = "{reason}"\n' if package == "names" else f'package {package}\nconst (\n\tFailedMount = "{reason}"\n)\n')
             (Path(folder) / "a_test.go").write_text(code)
             self.assertEqual(list(events(Path(folder))), [
                 ("FailedMountVolume", "Unable to mount {{ volume }} of {{ pod }}, retry {{ count }}: {{ err }}"),
@@ -318,6 +318,8 @@ func run() {
         for code, wanted in (('if bad { message = "Inner one" }', "Inner one"), ('if bad { message := "Inner one" }', "Outer one"), ('if bad { x := 1; message = "Inner one" }', "Inner one"), ("if sign == '}' {\n\tmessage := \"Inner one\"\n}", "Outer one"),
                              ('message = fmt.Sprintf("Failed on %s", host) + " after a timeout"', ""), ("message = fmt.Sprintf(\"Failed on %s, %c\", host, ')')", "Failed on {{ host }}, {{ value }}"), ('if bad { message = "Inner one"; stop() }', "Inner one"), ('message = join([]string{"a", "b"})', "")):
             self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
+        for code, wanted in (('var message string = "Typed one"', "Typed one"), ('message := "first part " +\n\t"second part"', "first part second part"), ('message := "first part " +\n\tdisk.Name + " is full"\nother := 1', "first part {{ disk }} is full")):
+            self.assertEqual(assigned(f"{code}\n", {})["message"], wanted, code)
         # What an if declares before its condition is there in its else, too.
         for code, wanted in (('if message := "Inner one"; bad {\n} else {', "Inner one"), ('if message := "Inner one"; bad {\n} else if worse {\n} else {', "Inner one"), ('if bad {\n\tmessage := "Inner one"\n} else {', "Outer one"), ('if message := "Inner one"; bad {\n} else {\n}', "Outer one")):
             self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
@@ -341,7 +343,7 @@ func run() {
         text = "used more than 75% for <%= p('time') %><% if_p('values') do | off | %> <% if !(off) %> <%= ': {{$value}}%' %> <% end %> <% end %>"
         self.assertRegex(fill(text, text), r"^used more than 75% for (12m|3h|2 days) : 9[68]%$")
         for text, wanted in {"Requests are {{ $value }}% of the prior 50 minute baseline which is above the threshold of 150%.": "180", "CPU {{ $value }}% is more than 98%": "99", "Only {{ $value }}% left, less than 1%": "0.8",
-                             "Lag is above the defined threshold of 600secs. Current value is {{ $value }}secs": "720", "Fewer than 3 nodes: {{ $value }} nodes": "2", "Fewer than 1 nodes: {{ $value }} nodes": "0", "Fewer than 1 secrets: {{ $value }} secrets": "0", "Free: {{ $value }} GB, less than 1 GB": "0.8", "Using {{ $value }} percent, above 90 percent": "95", "Using {{ $value }} Percent, above 96 Percent": "98"}.items():
+                             "Lag is above the defined threshold of 600secs. Current value is {{ $value }}secs": "720", "Fewer than 3 nodes: {{ $value }} nodes": "2", "Fewer than 1 nodes: {{ $value }} nodes": "0", "Fewer than 2 nodes: {{ count }} and {{ count_again2 }} nodes": "1 and 0", "Fewer than 1 secrets: {{ $value }} secrets": "0", "Free: {{ $value }} GB, less than 1 GB": "0.8", "Using {{ $value }} percent, above 90 percent": "95", "Using {{ $value }} Percent, above 96 Percent": "98"}.items():
             self.assertRegex(fill(text, text), rf"(?<![\d.]){re.escape(wanted)}(?=[% A-Za-z])", text)
         self.assertRegex(fill("{{ $value }} minutes late, seen over the last 500 minutes", "{{ $value }} minutes late, seen over the last 500 minutes"), r"^\d\d? minutes")
         self.assertEqual(len(set(re.findall(r"\d+", fill(gather.written("%s of %s", ["count(a)", "count(b)"]), "x")))), 2)
@@ -376,6 +378,8 @@ func run() {
         self.assertEqual(gather.in_order(contradiction), contradiction)
         self.assertEqual(fill(gather.written("Wanted version (%s) is newer than the used version (%s). It stays at (%s)", ["wantedVersion", "version", "currentVersion"]), "x"), "Wanted version (13.4.1) is newer than the used version (2.8.0). It stays at (2.8.0)")
         self.assertRegex(fill(gather.written("resize of pod %s from %d to %s", ["pod", "old", "cpu"]), "x"), r"from \d+ to \d+$")
+        self.assertRegex(fill(gather.written("scaled from %s to %d after %d attempts", ["pod", "new", "new"]), "x"), r"after \d+ attempts$")
+        self.assertEqual(gather.written("offset %d is less zero", ["slot"]), "offset -1 is less zero")
         self.assertRegex(fill(gather.written("failing over from %s to %s", ["size", "pod"]), "x"), r"from (shop|billing)-\S+ to (shop|billing)-\S+$")
         self.assertRegex(fill(gather.written("moved from %s to %s", ["old", "new"]), "x"), "from [a-z]+ to [a-z]+$")
 
@@ -395,7 +399,7 @@ func run() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "Failed to load auto-renewed certificate": "errors", "Auto-renewed certificate expired": "deadline", "DNS is correctly set, but server is down": "unreachable", "Failed: database already created": "errors", "Unable to verify pod created": "errors", "Service hasn't started": "?", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):

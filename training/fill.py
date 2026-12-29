@@ -108,6 +108,8 @@ def beyond(number: str, key: str, rests: list[str], turn: int = 0) -> str:
 
     A second value of the same name, with another turn, is another number.
     """
+    # "3 and 4 nodes" are both nodes.
+    rests = [re.sub(r"^(?:\s(?:and|or|to)\s\{\{[^{}]*\}\})+", "", rest) for rest in rests]
     unit = next((found[1] for rest in rests if (found := re.match(r"\s?(%|[A-Za-z]+\b)", rest)) and found[1].lower() not in ("of", "in", "for", "on", "is", "and", "or", "at", "to", "from")), None)
     if not unit:
         return number

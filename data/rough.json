@@ -6,7 +6,7 @@
  "variations": 2695,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8464,
+ "unknown": 8474,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -34,9 +34,9 @@
   },
   "success": {
    "nature": "none",
-   "texts": 252,
+   "texts": 231,
    "variations": 451,
-   "sources": 42
+   "sources": 39
   },
   "deadline": {
    "nature": "task",
@@ -70,7 +70,7 @@
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 518,
+   "texts": 521,
    "variations": 221,
    "sources": 41
   },
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10280,
+   "texts": 10288,
    "variations": 184,
    "sources": 58
   }
