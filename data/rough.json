@@ -1,12 +1,12 @@
 {
  "sources": "b3c5aef73fdc",
- "texts": 47649,
- "taken": 17880,
+ "texts": 47646,
+ "taken": 17877,
  "formats": 235,
  "variations": 2676,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8461,
+ "unknown": 8460,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10097,
+   "texts": 10095,
    "variations": 165,
    "sources": 57
   }

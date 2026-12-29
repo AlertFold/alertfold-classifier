@@ -279,7 +279,7 @@ def message(node: ast.expr) -> str:
         return written(str(node.left.value), [ast.unparse(part) for part in given])
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format" and isinstance(node.func.value, ast.Constant):
         given = iter(ast.unparse(part) for part in node.args)
-        return re.sub(r"\{([\w.\[\]]*)[^{}]*\}", lambda name: placeholder(name[1] or next(given, "value")), node.func.value.value)
+        return re.sub(r"\{([^{}]*)\}", lambda name: placeholder(re.split(r"[:!]", name[1])[0] or next(given, "value")), node.func.value.value)
     if not isinstance(node, ast.JoinedStr):
         return "{{ value }}"
     text = ""
@@ -493,11 +493,18 @@ def named(text: str) -> str:
     return re.sub(r"\{(\w+)\}", lambda name: TOGETHER.get(name[1]) or "{{ " + name[1] + " }}", text)
 
 
+RESULTS = ("success", "succeeded", "failed", "failure", "upgraded", "updated", "created", "removed", "deleted", "renewed", "complete", "completed", "done",
+           "started", "stopped", "enabled", "disabled", "required")
+# What the daily check says about itself.
+NOT_FOUND = ("_details", "_description", "_ignored_issues", "_cache_still_valid", "_no_cache", "_cant_run_because_of_dep")
+
+
 def yunohost(folder):
     texts = json.loads((folder / "locales/en.json").read_text())
     for name, text in texts.items():
         # The results of its work, and what its daily check finds. The others are for its own pages.
-        if re.search(r"^diagnosis_(?!.*(_details|_description|_ignored\w*|_cache\w*)$)|(success|succeeded|failed|failure|upgraded|updated|created|removed|deleted|renewed|completed?|done|started|stopped|enabled|disabled|required)$", name) and says(text):
+        found = not name.endswith(NOT_FOUND) if name.startswith("diagnosis_") else name.endswith(RESULTS)
+        if found and says(text):
             yield named(text), named(texts.get(f"{name}_details", ""))
 
 

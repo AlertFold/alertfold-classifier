@@ -29,9 +29,9 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 47,414 alerts, without what repeats. With them and the 235 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 47,411 alerts, without what repeats. With them and the 235 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,461 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,460 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 235 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -60,7 +60,7 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `misconfiguration` | vulnerability | 3,669 | 0 | 25 | Enough |
 | `intrusion` | security | 4,456 | 0 | 15 | Enough |
 | `slow` | degradation | 5,170 | 0 | 37 | Enough |
-| `errors` | degradation | 10,097 | 165 | 57 | Enough |
+| `errors` | degradation | 10,095 | 165 | 57 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
