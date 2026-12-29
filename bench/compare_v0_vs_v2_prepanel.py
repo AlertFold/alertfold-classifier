@@ -250,7 +250,11 @@ def check_overlap(
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--v0-dir", type=Path, default=Path("/tmp/af_001_model"))
+    p.add_argument(
+        "--v0-dir",
+        type=Path,
+        default=Path.home() / ".cache/alertfold-classifier/af_001_model",
+    )
     p.add_argument("--v0-http", default="http://127.0.0.1:8090/v1/classify")
     p.add_argument("--v2-dir", type=Path, default=REPO_ROOT / "onnx_artifacts/ettin17m_v2_prepanel_anchored")
     p.add_argument("--set-292", type=Path, default=Path("/Users/leon/code/alertfold-classifier/dist/dataset/test.jsonl"))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Standalone interactive labeling cost estimator using live models.dev pricing (stdlib-only).
 
-Fetches https://models.dev/api.json (cached at /tmp/models_dev_api.json for 24h), measures
+Fetches https://models.dev/api.json (cached under ~/.cache/alertfold-classifier for 24h), measures
 actual dataset counts and system-prompt length from this repository, and computes a per-model
 USD cost breakdown across Annotator A, Annotator B, Frontier Arbiter, and optional Synthesis.
 """
@@ -24,13 +24,12 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS_DEV_URL = "https://models.dev/api.json"
-DEFAULT_CACHE_PATH = Path("/tmp/models_dev_api.json")
+DEFAULT_CACHE_PATH = Path.home() / ".cache/alertfold-classifier/models_dev_api.json"
 CACHE_TTL_SECS = 24 * 3600
 
 LOCAL_FREE_KEY = "local/free"
 DEFAULT_TEXTS_CANDIDATES = (
     ROOT / "raw-wt/data/texts.jsonl",
-    Path("/private/tmp/claude-501/s/972585539081/scratchpad/raw-wt/data/texts.jsonl"),
     ROOT / "data/texts.jsonl",
 )
 

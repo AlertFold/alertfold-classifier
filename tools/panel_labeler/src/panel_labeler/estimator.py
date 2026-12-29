@@ -13,7 +13,7 @@ from typing import Any
 from panel_labeler.config import LabelerConfig
 
 MODELS_DEV_URL = "https://models.dev/api.json"
-DEFAULT_MODELS_CACHE = Path("/tmp/models_dev_api.json")
+DEFAULT_MODELS_CACHE = Path.home() / ".cache/panel-labeler/models_dev_api.json"
 CACHE_TTL_SECS = 86400
 
 

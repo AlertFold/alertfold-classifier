@@ -206,7 +206,11 @@ def cmd_sample(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
 
-    out_dir = Path(args.out_dir or f"/tmp/panel_sample_{args.size}")
+    out_dir = (
+        Path(args.out_dir)
+        if args.out_dir
+        else Path.home() / ".cache/panel-labeler" / f"sample_{args.size}"
+    )
     sample_path = out_dir / "sample.jsonl"
     cache_path = out_dir / "cache.jsonl"
     cons_path = out_dir / "consensus.jsonl"
