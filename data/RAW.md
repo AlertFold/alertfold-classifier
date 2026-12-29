@@ -29,38 +29,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 47,400 alerts, without what repeats. With them and the 235 messages below, `training/rough.py` counts the kinds
-of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,464 texts fit no words. We want at least 500 of each kind, from several sources.
+`training/gather.py` turns these sources into 50,275 alerts, without what repeats. With them and the 266 messages below, `training/rough.py` counts the kinds
+of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
+alerts labeled by hand, and 8,605 texts fit no words. We want at least 500 of each kind, from several sources.
 
-[formats.toml](formats.toml) has 235 messages. Tools really send them, and their text is copied from the code of each one, except
+[formats.toml](formats.toml) has 266 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
-2,676 variations apart, because they say almost the same. 208 of them fit no words. They must never be used to test a model.
+3,098 variations apart, because they say almost the same. 206 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `installed` | update | 103 | 162 | 20 | **Look for more** |
-| `available` | update | 124 | 213 | 29 | **Look for more** |
-| `end-of-support` | update | 184 | 429 | 19 | Enough with variations |
-| `action-needed` | task | 186 | 51 | 33 | **Look for more** |
-| `success` | none | 252 | 451 | 42 | Enough with variations |
-| `deadline` | task | 316 | 93 | 27 | **Look for more** |
-| `redundancy` | degradation | 343 | 125 | 31 | **Look for more** |
-| `job-failed` | task | 407 | 384 | 44 | Enough with variations |
-| `no-data` | outage | 413 | 15 | 25 | **Look for more** |
-| `other` | none | 453 | 28 | 18 | **Look for more** |
-| `deploy-failed` | task | 518 | 221 | 41 | Enough |
-| `attack` | security | 707 | 0 | 13 | Enough |
-| `unreachable` | outage | 1,347 | 5 | 26 | Enough |
-| `sensitive-change` | security | 1,424 | 33 | 11 | Enough |
-| `hardware` | degradation | 1,731 | 0 | 21 | Enough |
-| `capacity` | degradation | 1,812 | 42 | 41 | Enough |
-| `software-flaw` | vulnerability | 2,107 | 0 | 6 | Enough |
-| `down` | outage | 3,171 | 51 | 38 | Enough |
-| `misconfiguration` | vulnerability | 3,669 | 0 | 25 | Enough |
-| `intrusion` | security | 4,454 | 0 | 15 | Enough |
-| `slow` | degradation | 5,172 | 0 | 37 | Enough |
-| `errors` | degradation | 10,278 | 165 | 57 | Enough |
+| `installed` | update | 107 | 162 | 23 | **Look for more** |
+| `available` | update | 139 | 213 | 35 | **Look for more** |
+| `end-of-support` | update | 196 | 429 | 25 | Enough with variations |
+| `action-needed` | task | 215 | 51 | 44 | **Look for more** |
+| `success` | none | 259 | 483 | 48 | Enough with variations |
+| `deadline` | task | 328 | 93 | 34 | **Look for more** |
+| `redundancy` | degradation | 395 | 130 | 49 | Enough with variations |
+| `other` | none | 468 | 128 | 24 | Enough with variations |
+| `no-data` | outage | 469 | 34 | 42 | Enough with variations |
+| `job-failed` | task | 483 | 388 | 59 | Enough with variations |
+| `deploy-failed` | task | 576 | 221 | 51 | Enough |
+| `attack` | security | 719 | 95 | 17 | Enough |
+| `unreachable` | outage | 1,361 | 5 | 35 | Enough |
+| `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
+| `hardware` | degradation | 1,779 | 0 | 28 | Enough |
+| `software-flaw` | vulnerability | 2,109 | 0 | 7 | Enough |
+| `capacity` | degradation | 2,261 | 61 | 70 | Enough |
+| `down` | outage | 3,394 | 79 | 66 | Enough |
+| `misconfiguration` | vulnerability | 3,672 | 19 | 28 | Enough |
+| `intrusion` | security | 4,533 | 0 | 16 | Enough |
+| `slow` | degradation | 5,455 | 57 | 62 | Enough |
+| `errors` | degradation | 11,580 | 211 | 88 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -80,7 +80,7 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [grafana/tempo](https://github.com/grafana/tempo) | Tempo | AGPL-3.0 | [`97820b5198`](https://github.com/grafana/tempo/tree/97820b5198e0a016ca9e56b89ea8e8f3bde9a1a9) | 1 | 20 KB |
 | [rook/rook](https://github.com/rook/rook) | Ceph | Apache-2.0 | [`70af48482a`](https://github.com/rook/rook/tree/70af48482a352d9891f64fa1dc79c49120da7f61) | 2 | 64 KB |
 | [cloudnative-pg/cloudnative-pg](https://github.com/cloudnative-pg/cloudnative-pg) | PostgreSQL in Kubernetes | Apache-2.0 | [`2a11e517e4`](https://github.com/cloudnative-pg/cloudnative-pg/tree/2a11e517e49d608d1ce8c07e34deef5990086b9e) | 852 | 6 MB |
-| [strimzi/strimzi-kafka-operator](https://github.com/strimzi/strimzi-kafka-operator) | Kafka | Apache-2.0 | [`c1a8b31bee`](https://github.com/strimzi/strimzi-kafka-operator/tree/c1a8b31beeb25be98d0ba81d98442132917e327e) | 48 | 954 KB |
+| [strimzi/strimzi-kafka-operator](https://github.com/strimzi/strimzi-kafka-operator) | Kafka: its rules, and what its operator warns about | Apache-2.0 | [`c1a8b31bee`](https://github.com/strimzi/strimzi-kafka-operator/tree/c1a8b31beeb25be98d0ba81d98442132917e327e) | 246 | 3 MB |
 | [VictoriaMetrics/VictoriaMetrics](https://github.com/VictoriaMetrics/VictoriaMetrics) | VictoriaMetrics | Apache-2.0 | [`dc941f10a3`](https://github.com/VictoriaMetrics/VictoriaMetrics/tree/dc941f10a3c03c11f20aad378fb9d73b340ee0a9) | 9 | 90 KB |
 | [pingcap/tidb](https://github.com/pingcap/tidb) | TiDB | Apache-2.0 | [`0a1dcb4f6b`](https://github.com/pingcap/tidb/tree/0a1dcb4f6b886d7b3327a119eff2cfbbc33d465d) | 2 | 8 KB |
 | [scylladb/scylla-monitoring](https://github.com/scylladb/scylla-monitoring) | ScyllaDB | Apache-2.0 | [`03abfbc7a7`](https://github.com/scylladb/scylla-monitoring/tree/03abfbc7a77a182b83c670a2af2f779d5a554926) | 6 | 152 KB |
@@ -90,11 +90,44 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [cloudfoundry/prometheus-boshrelease](https://github.com/cloudfoundry/prometheus-boshrelease) | Cloud Foundry, BOSH and databases | Apache-2.0 | [`50b487b4c6`](https://github.com/cloudfoundry/prometheus-boshrelease/tree/50b487b4c6bd4d0994b32614789c4f2c4c5857b5) | 49 | 177 KB |
 | [openstack/openstack-helm](https://github.com/openstack/openstack-helm) | OpenStack | Apache-2.0 | [`4458de7c4e`](https://github.com/openstack/openstack-helm/tree/4458de7c4ee769e508ca2ab97256da59cfa3dbf6) | 15 | 78 KB |
 | [wikimedia/operations-alerts](https://github.com/wikimedia/operations-alerts) | What Wikimedia's teams are told about its servers | Apache-2.0 | [`a47ff9b96e`](https://github.com/wikimedia/operations-alerts/tree/a47ff9b96ed769aa18c9c5d1ee6ef12288adbb0b) | 223 | 636 KB |
+| [truvity/nats](https://github.com/truvity/nats) | NATS and JetStream | MIT | [`32888ae457`](https://github.com/truvity/nats/tree/32888ae457b85ab0cde51cdc0bbb0410d93630e7) | 1 | 16 KB |
+| [pgsty/pigsty](https://github.com/pgsty/pigsty) | PostgreSQL, etcd, Kafka, Redis, MinIO and servers | Apache-2.0 | [`877a2a7c42`](https://github.com/pgsty/pigsty/tree/877a2a7c429bbea745e3f41194930d02fb657fd4) | 9 | 184 KB |
+| [cozystack/cozystack](https://github.com/cozystack/cozystack) | etcd, Kafka, PostgreSQL and clusters | Apache-2.0 | [`864df05fb8`](https://github.com/cozystack/cozystack/tree/864df05fb8786b2c07d15563d8da6af9479c2b4a) | 43 | 193 KB |
+| [AutoMQ/automq](https://github.com/AutoMQ/automq) | Kafka | Apache-2.0 | [`93b9ed8383`](https://github.com/AutoMQ/automq/tree/93b9ed8383e4480b32f245ac666618d840e80289) | 2 | 29 KB |
+| [redpanda-data/observability](https://github.com/redpanda-data/observability) | Redpanda, which speaks like Kafka | Apache-2.0 | [`a893cc87dc`](https://github.com/redpanda-data/observability/tree/a893cc87dc4f0d4e2a0231912542d724c7314d93) | 2 | 22 KB |
+| [confluentinc/jmx-monitoring-stacks](https://github.com/confluentinc/jmx-monitoring-stacks) | Kafka, Kafka Connect and ZooKeeper | Apache-2.0 | [`f376263fc6`](https://github.com/confluentinc/jmx-monitoring-stacks/tree/f376263fc6d7270185ab6abab9a8c379079e2a92) | 6 | 9 KB |
+| [Altinity/clickhouse-operator](https://github.com/Altinity/clickhouse-operator) | ClickHouse, its Keeper, ZooKeeper and backups | Apache-2.0 | [`9fda0d6637`](https://github.com/Altinity/clickhouse-operator/tree/9fda0d663734dcfdde4f51a841ece404047a590e) | 4 | 112 KB |
+| [percona/pmm](https://github.com/percona/pmm) | MySQL, MongoDB, PostgreSQL, ProxySQL, Valkey and Redis | AGPL-3.0 | [`64d332f382`](https://github.com/percona/pmm/tree/64d332f38271383f552155f2acc0b4a606d9c3b2) | 54 | 56 KB |
+| [red-hat-storage/ocs-operator](https://github.com/red-hat-storage/ocs-operator) | Storage of OpenShift | Apache-2.0 | [`bf27001676`](https://github.com/red-hat-storage/ocs-operator/tree/bf27001676d24b17f135ed902e88a1aae7ea46b8) | 2 | 63 KB |
+| [piraeusdatastore/piraeus-operator](https://github.com/piraeusdatastore/piraeus-operator) | Replicated disks of DRBD and LINSTOR | Apache-2.0 | [`cd8f0676b8`](https://github.com/piraeusdatastore/piraeus-operator/tree/cd8f0676b897ef290d1e8b099b4c063f2839733b) | 1 | 5 KB |
+| [canonical/hardware-observer-operator](https://github.com/canonical/hardware-observer-operator) | RAID controllers, disks, sensors and GPUs of servers | Apache-2.0 | [`ebe49cab59`](https://github.com/canonical/hardware-observer-operator/tree/ebe49cab59a1b1fed7835840c55a4232b32b4e6f) | 11 | 32 KB |
+| [Obmondo/KubeAid](https://github.com/Obmondo/KubeAid) | Linux servers: disks, RAID, ZFS, mail, DNS, backups and updates | AGPL-3.0 | [`01b5955298`](https://github.com/Obmondo/KubeAid/tree/01b595529829f5a91c9875420d01732d75920f42) | 33 | 72 KB |
+| [DrDroidLab/prometheus-alert-templates](https://github.com/DrDroidLab/prometheus-alert-templates) | Databases, queues and Kubernetes | MIT | [`029573c4dc`](https://github.com/DrDroidLab/prometheus-alert-templates/tree/029573c4dc3034f14f99dd125dadb2d6a3582913) | 13 | 51 KB |
+| [GoogleCloudPlatform/prometheus-engine](https://github.com/GoogleCloudPlatform/prometheus-engine) | Databases, proxies and other servers | Apache-2.0 | [`aadf8fb3a8`](https://github.com/GoogleCloudPlatform/prometheus-engine/tree/aadf8fb3a83b9fc96ebcfe0d1e063e252cd5c073) | 32 | 76 KB |
+| [3scale-sre/prometheus-exporter-operator](https://github.com/3scale-sre/prometheus-exporter-operator) | Databases, web checks and services of AWS | Apache-2.0 | [`cfcdbec674`](https://github.com/3scale-sre/prometheus-exporter-operator/tree/cfcdbec6747269fb524a37e0f281075da7002c5f) | 11 | 18 KB |
+| [dcos/prometheus-alert-rules](https://github.com/dcos/prometheus-alert-rules) | Cassandra, Elasticsearch, Kafka and storage | Apache-2.0 | [`3e597c4c14`](https://github.com/dcos/prometheus-alert-rules/tree/3e597c4c146ab08c6f257aaeada12e9aae482358) | 5 | 23 KB |
+| [pluralsh/plural-artifacts](https://github.com/pluralsh/plural-artifacts) | Kafka, MongoDB, Redis, InfluxDB and MySQL | Apache-2.0 | [`6c1ea2f7fb`](https://github.com/pluralsh/plural-artifacts/tree/6c1ea2f7fb2099b03ce820a6c34fed2f7446ecc7) | 5 | 20 KB |
+| [autobase-tech/autobase](https://github.com/autobase-tech/autobase) | PostgreSQL with Patroni, pgBackRest and etcd | MIT | [`acd4808574`](https://github.com/autobase-tech/autobase/tree/acd480857479e04087fbce5c2b0850766dd77701) | 1 | 22 KB |
+| [canonical/postgresql-operator](https://github.com/canonical/postgresql-operator) | Patroni, pgBackRest and PgBouncer | Apache-2.0 | [`9a3f13ad6e`](https://github.com/canonical/postgresql-operator/tree/9a3f13ad6ee264e2b8de54e7b8dc7592d404a703) | 3 | 6 KB |
+| [rabbitmq/cluster-operator](https://github.com/rabbitmq/cluster-operator) | RabbitMQ | MPL-2.0 | [`673b6ee2a5`](https://github.com/rabbitmq/cluster-operator/tree/673b6ee2a5d958cae833db74e574489874ffb16f) | 13 | 22 KB |
+| [totvslabs/couchbase-exporter](https://github.com/totvslabs/couchbase-exporter) | Couchbase | MIT | [`85b6cee2aa`](https://github.com/totvslabs/couchbase-exporter/tree/85b6cee2aa3754530533f8eb36c218d80aea362e) | 1 | 5 KB |
+| [openshift/elasticsearch-operator](https://github.com/openshift/elasticsearch-operator) | Elasticsearch | Apache-2.0 | [`81cd6e70c1`](https://github.com/openshift/elasticsearch-operator/tree/81cd6e70c15eea7c947e5f2aee3a9a2ba3b0806e) | 1 | 10 KB |
+| [apache/solr](https://github.com/apache/solr) | Solr | Apache-2.0 | [`ac63fa007d`](https://github.com/apache/solr/tree/ac63fa007d3726dc782e42fa8bdd53853074f292) | 1 | 13 KB |
+| [VictoriaMetrics/VictoriaLogs](https://github.com/VictoriaMetrics/VictoriaLogs) | VictoriaLogs and what collects its logs | Apache-2.0 | [`b1d78c266e`](https://github.com/VictoriaMetrics/VictoriaLogs/tree/b1d78c266e169d14ffde702586793e9ccc5ab90b) | 3 | 17 KB |
+| [metallb/metallb](https://github.com/metallb/metallb) | Addresses that MetalLB gives | Apache-2.0 | [`ef9ab5d843`](https://github.com/metallb/metallb/tree/ef9ab5d843dacd7368f1b62e0c8a62547e815e91) | 1 | 4 KB |
+| [openshift/cluster-monitoring-operator](https://github.com/openshift/cluster-monitoring-operator) | Clusters of OpenShift | Apache-2.0 | [`6471cbc3b1`](https://github.com/openshift/cluster-monitoring-operator/tree/6471cbc3b19a2544940628dd31a21eb7c75ba7af) | 13 | 135 KB |
+| [openshift/cluster-etcd-operator](https://github.com/openshift/cluster-etcd-operator) | etcd of OpenShift | Apache-2.0 | [`e4a5c63a29`](https://github.com/openshift/cluster-etcd-operator/tree/e4a5c63a29e84fc834334f58dba39ad73cf30acc) | 3 | 58 KB |
+| [openshift/machine-config-operator](https://github.com/openshift/machine-config-operator) | Servers of OpenShift | Apache-2.0 | [`8dbf77f501`](https://github.com/openshift/machine-config-operator/tree/8dbf77f501c8cff75c94170c84266d956c8f5ec0) | 1 | 13 KB |
+| [openshift/cluster-storage-operator](https://github.com/openshift/cluster-storage-operator) | Volumes of vSphere and OpenShift | Apache-2.0 | [`046eb99957`](https://github.com/openshift/cluster-storage-operator/tree/046eb99957960ef1ce8815917796f8f41d5908b4) | 4 | 36 KB |
+| [openshift/cluster-ingress-operator](https://github.com/openshift/cluster-ingress-operator) | HAProxy and names of OpenShift | Apache-2.0 | [`ef284f738f`](https://github.com/openshift/cluster-ingress-operator/tree/ef284f738fe2b430cf693f02743fffc98621ca67) | 1 | 9 KB |
 
 ## Alerts of other tools
 
 | Source | What | License | Version | Files | Size |
 |---|---|---|---|---|---|
+| [nats-io/nats-server](https://github.com/nats-io/nats-server) | What NATS warns about in its log | Apache-2.0 | [`1644187440`](https://github.com/nats-io/nats-server/tree/164418744058e704ded16bd015c6804e6c06b5c0) | 144 | 14 MB |
+| [nats-io/jsm.go](https://github.com/nats-io/jsm.go) | Notices of JetStream, and what `nats server check` finds | Apache-2.0 | [`4603604f5d`](https://github.com/nats-io/jsm.go/tree/4603604f5d72929f8d591d2966a7c377356e3fca) | 50 | 268 KB |
+| [etcd-io/etcd](https://github.com/etcd-io/etcd) | What etcd warns about in its log | Apache-2.0 | [`ebc79446e2`](https://github.com/etcd-io/etcd/tree/ebc79446e22b1771bc940bc5833cb7f5ecf01383) | 309 | 2 MB |
 | [netdata/netdata](https://github.com/netdata/netdata) | Netdata: servers, disks, databases | GPL-3.0 | [`707338ce7b`](https://github.com/netdata/netdata/tree/707338ce7b1a02d161e01c0da9bead3e1f159692) | 146 | 743 KB |
 | [zabbix/community-templates](https://github.com/zabbix/community-templates) | Zabbix triggers: servers, network, hardware, backups. Many repeat, and not all are in English | MIT | [`54bbc2a4d2`](https://github.com/zabbix/community-templates/tree/54bbc2a4d2bffee5b5244d4bde38658b371cca22) | 2,035 | 62 MB |
 | [Azure/azure-monitor-baseline-alerts](https://github.com/Azure/azure-monitor-baseline-alerts) | Services of Azure | MIT | [`3c1180e84e`](https://github.com/Azure/azure-monitor-baseline-alerts/tree/3c1180e84e0456ae5174a1147e4422c5502964e6) | 78 | 531 KB |
@@ -122,6 +155,7 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [crowdsecurity/hub](https://github.com/crowdsecurity/hub) | CrowdSec: attacks on web servers and SSH | MIT | [`a84cc3d901`](https://github.com/crowdsecurity/hub/tree/a84cc3d9012d412f48597a670f3735f1e151984e) | 804 | 1 MB |
 | [chainguard-dev/osquery-defense-kit](https://github.com/chainguard-dev/osquery-defense-kit) | osquery | Apache-2.0 | [`7993e824af`](https://github.com/chainguard-dev/osquery-defense-kit/tree/7993e824afd068b0f936b6ab820de532782dab2f) | 163 | 739 KB |
 | [coreruleset/coreruleset](https://github.com/coreruleset/coreruleset) | Attacks on websites that a firewall sees | Apache-2.0 | [`b8531dd5b7`](https://github.com/coreruleset/coreruleset/tree/b8531dd5b73cff9adf30bc3f05cc393c25cbd3f2) | 27 | 758 KB |
+| [falcosecurity/rules](https://github.com/falcosecurity/rules) | What programs do in a container or a server that they shouldn't | Apache-2.0 | [`e7b066bfbc`](https://github.com/falcosecurity/rules/tree/e7b066bfbc8d81226ca5fa3e95ffd4dee38a2428) | 3 | 235 KB |
 
 ## Documentation
 
@@ -177,8 +211,8 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 
 | Source | What | License | Version | Files | Size |
 |---|---|---|---|---|---|
-| [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends, and log lines of attacks on 80 services | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 118 | 347 KB |
-| [crowdsecurity/crowdsec](https://github.com/crowdsecurity/crowdsec) | What CrowdSec sends | MIT | [`812f8b1023`](https://github.com/crowdsecurity/crowdsec/tree/812f8b102336812ee8540c1ca3276c6bf40aca00) | 7 | 8 KB |
+| [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends when it bans an address | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 15 | 26 KB |
+| [crowdsecurity/crowdsec](https://github.com/crowdsecurity/crowdsec) | What CrowdSec sends when it bans an address | MIT | [`812f8b1023`](https://github.com/crowdsecurity/crowdsec/tree/812f8b102336812ee8540c1ca3276c6bf40aca00) | 7 | 8 KB |
 
 ## Security settings
 
