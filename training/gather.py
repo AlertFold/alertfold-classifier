@@ -493,7 +493,7 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     # In one line, what a long text says doesn't look like code.
     before = re.sub(GO, lambda text: text[0].replace("\n", " "), before)
     scopes, following = [{}], {}
-    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=\}}))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
+    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=[{{}}]))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
         if found[0] == "{":
             scopes.append(following)
             following = {}
@@ -501,8 +501,8 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
             scopes = scopes[:-1] or [{}]
         elif found[1] and found[1].strip():
             rest = before[found.end():].lstrip(" \t")
-            # The values of Sprintf can be in the next lines. An if has its condition after the value.
-            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|[^;\"`\n])*", rest)[0]
+            # The values of Sprintf can be in the next lines. An if has its condition after the value, and a block in one line its end.
+            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|\{{[^{{}}\n]*\}}|[^;\"`{{}}\n])*", rest)[0]
             left = [part.split() for part in found[1].split(",") if part.strip()]
             text = go_text(value, shared) if len(left) == 1 else ""
             new = found[2] == ":" or left[0][0] == "var"

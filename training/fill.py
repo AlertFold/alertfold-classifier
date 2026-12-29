@@ -75,7 +75,7 @@ HIGH = re.compile(r"\b(high|above|exceed\w*|more than|over(?! ?(?:\d|the\b))|ful
 LOW = re.compile(r"\b(low|below|less|fewer|free|remaining|left)\b", re.I)
 HELM = re.compile(r"\{\{-?\s*`|`\s*-?\}\}")     # around the placeholders of Prometheus
 # After a percentage: what it is of.
-SAID = re.compile(r"\s?%?\s(?:of \w+ )?(?:is |are )?(?:(free|left|remaining|available|idle)|full|used|usage|in use)\b")
+SAID = re.compile(r"\s?%?\s(?:of \w+ )?(?:is |are )?(?:(free|left|remaining|available|idle)|full|used|usage|in use)\b", re.I)
 
 
 def after(key: str, name: str) -> list[str]:

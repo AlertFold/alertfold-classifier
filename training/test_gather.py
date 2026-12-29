@@ -315,12 +315,14 @@ func run() {
 """
         names = assigned(code, {})
         self.assertEqual((names["message"], names["other"]), ("The disk is low", "This one stays"))
+        for code, wanted in (('if bad { message = "Inner one" }', "Inner one"), ('if bad { message := "Inner one" }', "Outer one"), ('if bad { message = "Inner one"; stop() }', "Inner one"), ('message = join([]string{"a", "b"})', "")):
+            self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
         for given, wanted in ((["tries", "tries"], "{{ count }} and {{ count }}"), (["old", "new"], "{{ count }} and {{ count2 }}")):
             self.assertEqual(gather.written("%d and %d", given), wanted)
         self.assertEqual(gather.written("Mount %s%s failed: %v%s", ["pod.Name", "node.Name", "err", "detail"]), "Mount {{ pod }} {{ node }} failed: {{ err }}")
 
     def test_values_that_fit(self):
-        for text, wanted in {"High CPU load: {{ $value }}%": {"96", "98"}, "Low disk space: {{ $value }} %": {"3", "4"}, "DiskSpaceLow {{ $value | humanizePercentage }}": {"3", "4"}, "Only {{ $value }}% free, more than usual": {"3", "4"}, "CPU over {$MAX.LIMIT}%": {"80", "75"}}.items():
+        for text, wanted in {"High CPU load: {{ $value }}%": {"96", "98"}, "Low disk space: {{ $value }} %": {"3", "4"}, "DiskSpaceLow {{ $value | humanizePercentage }}": {"3", "4"}, "Only {{ $value }}% free, more than usual": {"3", "4"}, "CPU over {$MAX.LIMIT}%": {"80", "75"}, "Usage {{ $value }}% Used": {"96", "98"}, "Only {{ $value }}% FREE, more than usual": {"3", "4"}}.items():
             for turn in range(9):
                 self.assertIn(re.search(r"(\d+) ?%", fill(text, f"{turn}/{text}"))[1], wanted, text)
         text = "CPU usage: {{ $value }}% used. Again: {{ $value }}%, or {{ $value }}"
