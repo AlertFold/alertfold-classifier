@@ -113,6 +113,8 @@ def beyond(number: str, key: str, rests: list[str], turn: int = 0) -> str:
 
     A second value of the same name, with another turn, is another number.
     """
+    # "3 and 4 nodes" are both nodes.
+    rests = [re.sub(r"^(?:\s(?:and|or|to)\s\{\{[^{}]*\}\})+", "", rest) for rest in rests]
     unit = next((found[1] for rest in rests if (found := re.match(r"\s?(%|[A-Za-z]+\b)", rest)) and found[1].lower() not in ("of", "in", "for", "on", "is", "and", "or", "at", "to", "from")), None)
     if not unit:
         return number
@@ -187,7 +189,7 @@ def fill(text: str, key: str | None = "") -> str:
         some = values(name)
         # In Prometheus, the state of something is a label, and never a number.
         if state := re.search(r"labels\.\w*(state|status|phase|condition)$", inside.split("|")[0].strip(), re.I):
-            some = STATES["http" if state[1].lower() == "status" and "HTTP" in match.string else state[1].lower().replace("phase", "state").replace("status", "state")]
+            some = STATES["http" if state[1].lower() == "status" and "HTTP" in match.string and not re.match(r"\s*(state|phase|condition)\b", rest) else state[1].lower().replace("phase", "state").replace("status", "state")]
         if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
             some = WORDS["value"]
         percent = re.match(r"%(?![sdv]\b|\()", rest)     # not %s, which is another placeholder
@@ -203,12 +205,12 @@ def fill(text: str, key: str | None = "") -> str:
         again = re.fullmatch(r"([a-z]\w*?)_again(\d+)", which)
         number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
         value = start + of[number % len(of)]
-        return beyond(value, key, rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and not limit(match[0], name) and "threshold" not in which else value
+        return beyond(value, key, rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and of is not STATES["http"] and not limit(match[0], name) and "threshold" not in which else value
 
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)
     # What it asks for can have a usual value, after an else.
-    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}\s*\{\{-?\s*"([^"]*)"\s*-?\}\}\s*\{\{-?\s*end\s*-?\}\}', r"\1", text, flags=re.S)
+    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}\s*(?:\{\{-?\s*"([^"]*)"\s*-?\}\}|([^{}]*?))\s*\{\{-?\s*end\s*-?\}\}', r"\1\2", text, flags=re.S)
     text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
     text = one_branch(text)
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often

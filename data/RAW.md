@@ -31,7 +31,7 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 `training/gather.py` turns these sources into 49,081 alerts, without what repeats. With them and the 243 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,730 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,740 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 243 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -43,13 +43,13 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `available` | update | 130 | 213 | 32 | **Look for more** |
 | `end-of-support` | update | 194 | 429 | 23 | Enough with variations |
 | `action-needed` | task | 196 | 51 | 40 | **Look for more** |
-| `success` | none | 257 | 451 | 45 | Enough with variations |
+| `success` | none | 236 | 451 | 42 | Enough with variations |
 | `deadline` | task | 330 | 93 | 33 | **Look for more** |
 | `redundancy` | degradation | 379 | 125 | 41 | Enough with variations |
 | `no-data` | outage | 451 | 15 | 38 | **Look for more** |
 | `job-failed` | task | 456 | 384 | 55 | Enough with variations |
 | `other` | none | 461 | 66 | 23 | Enough with variations |
-| `deploy-failed` | task | 533 | 221 | 48 | Enough |
+| `deploy-failed` | task | 536 | 221 | 48 | Enough |
 | `attack` | security | 719 | 95 | 17 | Enough |
 | `unreachable` | outage | 1,362 | 5 | 33 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
@@ -60,7 +60,7 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `misconfiguration` | vulnerability | 3,671 | 0 | 27 | Enough |
 | `intrusion` | security | 4,533 | 0 | 16 | Enough |
 | `slow` | degradation | 5,391 | 0 | 53 | Enough |
-| `errors` | degradation | 10,663 | 184 | 80 | Enough |
+| `errors` | degradation | 10,671 | 184 | 80 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
