@@ -211,6 +211,7 @@ base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "tencent/hy4.1-flash"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+response_format = "json_object"
 extra_body = { reasoning = { enabled = false }, provider = { only = ["tencent/fp8"], allow_fallbacks = false } }
 weight = 1.0
 parallel = 8

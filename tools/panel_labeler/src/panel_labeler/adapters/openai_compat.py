@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from typing import Any
@@ -62,6 +63,10 @@ class OpenAICompatAdapter(BaseAdapter):
             }
         elif self.cfg.response_format == "json_object":
             body["response_format"] = {"type": "json_object"}
+            body["messages"][0]["content"] = (
+                f"{system_prompt}\n\n"
+                f"Respond ONLY with a valid JSON object matching this schema:\n{json.dumps(schema)}"
+            )
 
         if self.cfg.logprobs and not is_arbiter:
             body["logprobs"] = True
