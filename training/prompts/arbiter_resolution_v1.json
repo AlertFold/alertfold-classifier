@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "resolution_rationale",
+    "winning_model",
+    "domain",
+    "severity_inferred",
+    "is_noise",
+    "drop_sample"
+  ],
+  "properties": {
+    "resolution_rationale": {
+      "type": "string",
+      "description": "One to two sentences explaining why the disagreement or uncertainty occurred and justifying the final label."
+    },
+    "winning_model": {
+      "type": "string",
+      "enum": [
+        "model_a",
+        "model_b",
+        "neither"
+      ]
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "auth",
+        "network",
+        "database",
+        "storage",
+        "k8s_infra",
+        "runtime_app",
+        "hardware",
+        "security"
+      ]
+    },
+    "severity_inferred": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warn",
+        "error",
+        "critical"
+      ]
+    },
+    "is_noise": {
+      "type": "boolean"
+    },
+    "drop_sample": {
+      "type": "boolean",
+      "description": "True only if the template is corrupted, garbled, or unlabelable."
+    }
+  }
+}

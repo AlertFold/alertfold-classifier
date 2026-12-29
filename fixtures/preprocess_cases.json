@@ -1,0 +1,52 @@
+[
+  {
+    "name": "url_with_ipv4_port_and_http_status",
+    "input": "upstream: https://10.244.2.18:8080/v1/checkout, status=503",
+    "expected": "upstream: <URL>, status=503"
+  },
+  {
+    "name": "url_with_userinfo_and_uuid",
+    "input": "http://user:pass@10.0.0.1:5432/db?id=550e8400-e29b-41d4-a716-446655440000",
+    "expected": "<URL>"
+  },
+  {
+    "name": "ipv6_bracket_port_and_nginx_errno",
+    "input": "upstream timed out (110: Connection timed out) to [::1]:8080",
+    "expected": "upstream timed out (110: Connection timed out) to <IP>:<PORT>"
+  },
+  {
+    "name": "cve_and_exit_code_preserved",
+    "input": "CVE-2026-1234 in openssl on app-host (exit code 137)",
+    "expected": "CVE-2026-1234 in openssl on app-host (exit code 137)"
+  },
+  {
+    "name": "openssh_uuid_ts_ipv4_port_ssh2",
+    "input": "2026-03-14T12:01:02.412Z Failed password for invalid user admin from 192.168.1.44 port 51234 ssh2 req=550e8400-e29b-41d4-a716-446655440000",
+    "expected": "<TS> Failed password for invalid user admin from <IP> port <PORT> ssh2 req=<UUID>"
+  },
+  {
+    "name": "syslog_ts_and_unix_path",
+    "input": "Mar 14 12:34:56 db-host error opening /var/log/postgresql/main.log",
+    "expected": "<TS> db-host error opening <PATH>"
+  },
+  {
+    "name": "hex_and_numbers",
+    "input": "segfault at 0x7fff5fbff8c0 commit deadbeef1234567890abcdef latency=42.5ms",
+    "expected": "segfault at <HEX> commit <HEX> latency=<NUM>ms"
+  },
+  {
+    "name": "jwt_and_bearer_scrubbed",
+    "input": "Authorization: Bearer abc.def.ghi token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.sig_xyz",
+    "expected": "Authorization: <TOKEN> token=<TOKEN>"
+  },
+  {
+    "name": "aws_and_api_keys_and_email_scrubbed",
+    "input": "user ops@example.com failed with AKIAIOSFODNN7EXAMPLE and sk-abcdefghijklmnopqrstuvwxyz1234 password=hunter2",
+    "expected": "user <EMAIL> failed with <SECRET> and <SECRET> password=<SECRET>"
+  },
+  {
+    "name": "ansi_escape_stripped",
+    "input": "\u001b[31mERROR\u001b[0m HTTP/1.1 502 from 10.0.0.5:9000",
+    "expected": "ERROR HTTP/1.1 502 from <IP>:<PORT>"
+  }
+]

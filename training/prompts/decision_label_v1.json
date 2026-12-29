@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rationale",
+    "domain",
+    "severity_inferred",
+    "is_noise",
+    "confidence"
+  ],
+  "properties": {
+    "rationale": {
+      "type": "string",
+      "description": "One concise sentence explaining the primary root-cause domain, operational impact, and noise status."
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "auth",
+        "network",
+        "database",
+        "storage",
+        "k8s_infra",
+        "runtime_app",
+        "hardware",
+        "security"
+      ]
+    },
+    "severity_inferred": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warn",
+        "error",
+        "critical"
+      ]
+    },
+    "is_noise": {
+      "type": "boolean"
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    }
+  }
+}

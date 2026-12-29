@@ -1,0 +1,111 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incident_summary",
+    "domain",
+    "positive_events",
+    "hard_negatives"
+  ],
+  "properties": {
+    "incident_summary": {
+      "type": "string",
+      "description": "One-sentence summary of the causal chain across services."
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "auth",
+        "network",
+        "database",
+        "storage",
+        "k8s_infra",
+        "runtime_app",
+        "hardware",
+        "security"
+      ]
+    },
+    "positive_events": {
+      "type": "array",
+      "description": "4 to 6 heterogeneous log/alert lines from different services/layers in the same incident.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "service",
+          "format",
+          "raw_log"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "nginx",
+              "envoy",
+              "k8s_event",
+              "json_log",
+              "stack_trace",
+              "db_log",
+              "prometheus_alert",
+              "syslog"
+            ]
+          },
+          "raw_log": {
+            "type": "string",
+            "description": "Unmasked, realistic log line or alert under 400 characters."
+          }
+        }
+      }
+    },
+    "hard_negatives": {
+      "type": "array",
+      "description": "6 hard-negative log lines sharing exact source, service, and format with positive_events but caused by unrelated faults.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unrelated_root_cause",
+          "source",
+          "service",
+          "format",
+          "raw_log"
+        ],
+        "properties": {
+          "unrelated_root_cause": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "nginx",
+              "envoy",
+              "k8s_event",
+              "json_log",
+              "stack_trace",
+              "db_log",
+              "prometheus_alert",
+              "syslog"
+            ]
+          },
+          "raw_log": {
+            "type": "string",
+            "description": "Unmasked, realistic log line for the unrelated root cause under 400 characters."
+          }
+        }
+      }
+    }
+  }
+}
