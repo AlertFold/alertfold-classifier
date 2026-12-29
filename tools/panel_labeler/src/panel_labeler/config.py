@@ -137,6 +137,7 @@ class PanelConfig(BaseModel):
     min_consensus_ratio: float = Field(default=0.8, gt=0.0, le=1.0)
     arbitrate_splits: bool = True
     arbitrate_3_2: bool = True
+    human_overrides: bool = True
     priority_choices: list[str] = Field(default_factory=list)
     blend_mode: Literal["weighted", "equal"] = "weighted"
     arbiter_prompt_tag: str | None = None

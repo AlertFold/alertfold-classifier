@@ -142,7 +142,15 @@ class PanelEngine:
         proposals = {n: r for n, r in zip(names, raw_results) if r is not None}
         weights = {n: self.cfg.annotators[n].weight for n in names}
 
-        outcome = aggregate_votes(proposals, weights, self.cfg.task.choices, self.cfg.panel)
+        human_pair = self.cache.get_human(i_hash, self.cfg.task.prompt_tag)
+        human_override = human_pair[1] if human_pair is not None else None
+        outcome = aggregate_votes(
+            proposals,
+            weights,
+            self.cfg.task.choices,
+            self.cfg.panel,
+            human_override=human_override,
+        )
         arb_res: AnnotatorResult | None = None
 
         if outcome.needs_arbiter and self.cfg.panel.arbiter and not self._stop:

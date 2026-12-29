@@ -407,61 +407,163 @@ def test_alertfold_profile_loads_and_stats_cli(tmp_path: Path, capsys: pytest.Ca
     assert "Pairwise Agreement Matrix" in out
 
 
-def test_hitl_export_and_import_review_roundtrip(tmp_path: Path) -> None:
+def test_human_override_and_review_queue_roundtrip(tmp_path: Path) -> None:
     import csv
+    from panel_labeler.review import build_review_queue
 
-    splits_path = tmp_path / "splits.jsonl"
-    splits_path.write_text(
-        "\n".join(
-            [
-                json.dumps(
-                    {
-                        "item_hash": "low1",
-                        "reason": "below_consensus_ratio",
-                        "vote_counts": {"errors": 3, "slow": 2},
-                        "text": "elevated latency",
-                        "proposals": {"a": {"label": "errors", "rationale": "r1"}},
-                    }
-                ),
-                json.dumps(
-                    {
-                        "item_hash": "tie1",
-                        "reason": "tie",
-                        "vote_counts": {"down": 2, "errors": 2, "other": 1},
-                        "text": "node unresponsive",
-                        "proposals": {"a": {"label": "down", "rationale": "r2"}},
-                    }
-                ),
-            ]
-        )
-        + "\n",
+    task = TaskConfig(
+        name="incidents",
+        choices=["down", "errors", "slow", "other"],
+        secondary_choices=["outage", "degradation", "none"],
+        prompt_tag="t1",
+    )
+    panel = PanelConfig(
+        annotators=["a", "b"],
+        arbiter="arb",
+        min_consensus_ratio=0.8,
+        arbitrate_splits=True,
+        human_overrides=True,
+        priority_choices=["other"],
+    )
+    cfg = LabelerConfig(
+        task=task,
+        annotators={
+            "a": AnnotatorConfig(adapter="decider", model="m1", base_url="http://127.0.0.1:1"),
+            "b": AnnotatorConfig(adapter="decider", model="m2", base_url="http://127.0.0.1:1"),
+            "arb": AnnotatorConfig(adapter="decider", model="m3", base_url="http://127.0.0.1:1"),
+        },
+        panel=panel,
+    )
+
+    # 1. Human override precedence in aggregator: skips arbiter & preserves blended model soft_probs
+    model_votes = {
+        "a": AnnotatorResult(label="down", probs={"down": 0.6, "errors": 0.4}, rationale="r1"),
+        "b": AnnotatorResult(label="errors", probs={"down": 0.2, "errors": 0.8}, rationale="r2"),
+    }
+    ho = AnnotatorResult(label="slow", secondary="degradation", confidence="high", rationale="expert")
+    out_h = aggregate_votes(model_votes, {"a": 1.0, "b": 1.0}, task.choices, panel, human_override=ho)
+    assert out_h.status == "consensus" and out_h.reason == "human"
+    assert out_h.winning_label == "slow" and out_h.secondary == "degradation"
+    assert not out_h.needs_arbiter
+    assert abs(out_h.soft_probs["down"] - 0.4) < 1e-4 and abs(out_h.soft_probs["errors"] - 0.6) < 1e-4
+
+    # 2. Review queue prioritization + --audit-pct + skip already human-reviewed items
+    items = [
+        {"item_hash": "agreed_hi", "text": "clean outage"},
+        {"item_hash": "agreed_hi2", "text": "clean outage 2"},
+        {"item_hash": "agreed_lo", "text": "ambiguous outage"},
+        {"item_hash": "prio_split", "text": "weird other alert"},
+        {"item_hash": "tie_split", "text": "down vs errors"},
+        {"item_hash": "already_done", "text": "reviewed item"},
+    ]
+    cache_path = tmp_path / "hitl_cache.jsonl"
+    cache = JsonlCache(cache_path)
+    # agreed_hi & agreed_hi2: high confidence unanimous
+    for ih in ("agreed_hi", "agreed_hi2"):
+        cache.put(ih, "a", "t1", AnnotatorResult(label="down", probs={"down": 0.99, "errors": 0.01}))
+        cache.put(ih, "b", "t1", AnnotatorResult(label="down", probs={"down": 0.98, "errors": 0.02}))
+    # agreed_lo: unanimous label but high entropy / low margin
+    cache.put("agreed_lo", "a", "t1", AnnotatorResult(label="errors", probs={"errors": 0.52, "slow": 0.48}))
+    cache.put("agreed_lo", "b", "t1", AnnotatorResult(label="errors", probs={"errors": 0.55, "slow": 0.45}))
+    # prio_split: touches priority_choice `other`
+    cache.put("prio_split", "a", "t1", AnnotatorResult(label="other", probs={"other": 0.6, "errors": 0.4}))
+    cache.put("prio_split", "b", "t1", AnnotatorResult(label="errors", probs={"errors": 0.7, "other": 0.3}))
+    # tie_split: unresolved tie
+    cache.put("tie_split", "a", "t1", AnnotatorResult(label="down", probs={"down": 0.55, "errors": 0.45}))
+    cache.put("tie_split", "b", "t1", AnnotatorResult(label="errors", probs={"errors": 0.55, "down": 0.45}))
+    # already_done: split, but already human-reviewed -> MUST be skipped
+    cache.put("already_done", "a", "t1", AnnotatorResult(label="down"))
+    cache.put("already_done", "b", "t1", AnnotatorResult(label="errors"))
+    cache.put("already_done", "human:alice", "t1", AnnotatorResult(label="down"), is_arbiter=True)
+
+    q_all = build_review_queue(cfg, items, cache, filter_mode="all", audit_pct=50.0, seed=1)
+    ids = [r.item_hash for r in q_all]
+    assert "already_done" not in ids
+    assert ids[:3] == ["tie_split", "prio_split", "agreed_lo"]
+    assert len(ids) == 4  # 1 of 2 agreed_hi audited at 50%
+
+    # 3. Export CSV -> edit -> Import CSV (validates choices & secondary_choices, appends human:<reviewer>)
+    items_path = tmp_path / "items.jsonl"
+    items_path.write_text("".join(json.dumps(it) + "\n" for it in items), encoding="utf-8")
+    cfg_path = tmp_path / "cfg.toml"
+    cfg_path.write_text(
+        """
+[task]
+name = "incidents"
+choices = ["down", "errors", "slow", "other"]
+secondary_choices = ["outage", "degradation", "none"]
+prompt_tag = "t1"
+
+[panel]
+annotators = ["a", "b"]
+arbiter = "arb"
+priority_choices = ["other"]
+
+[annotators.a]
+adapter = "decider"
+model = "m1"
+base_url = "http://127.0.0.1:1"
+
+[annotators.b]
+adapter = "decider"
+model = "m2"
+base_url = "http://127.0.0.1:1"
+
+[annotators.arb]
+adapter = "decider"
+model = "m3"
+base_url = "http://127.0.0.1:1"
+""",
         encoding="utf-8",
     )
 
     csv_path = tmp_path / "review.csv"
     with pytest.raises(SystemExit) as exc:
-        cli_main(["export-review", "--splits", str(splits_path), "--out", str(csv_path)])
+        cli_main(
+            [
+                "export-review",
+                "--config", str(cfg_path),
+                "--input", str(items_path),
+                "--cache", str(cache_path),
+                "--out", str(csv_path),
+                "--filter", "all",
+                "--audit-pct", "50",
+            ]
+        )
     assert exc.value.code == 0
 
     rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
-    assert [r["item_hash"] for r in rows] == ["tie1", "low1"]  # tie sorted ahead of below_consensus_ratio
+    assert [r["item_hash"] for r in rows[:3]] == ["tie_split", "prio_split", "agreed_lo"]
     rows[0]["human_label"] = "down"
     rows[0]["human_secondary"] = "outage"
-    rows[0]["notes"] = "confirmed outage"
-    rows[1]["human_label"] = "not-a-valid-kind"  # rejected when config passed
+    rows[0]["notes"] = "confirmed"
+    rows[1]["human_label"] = "bogus-label"  # invalid primary -> rejected
+    rows[2]["human_label"] = "errors"
+    rows[2]["human_secondary"] = "bogus-sec"  # invalid secondary -> rejected
 
     with csv_path.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
 
-    profile = Path(__file__).resolve().parents[3] / "configs/panel_alertfold_v3.toml"
-    hitl_cache = tmp_path / "hitl_cache.jsonl"
     with pytest.raises(SystemExit) as exc2:
-        cli_main(["import-review", "--csv", str(csv_path), "--cache", str(hitl_cache), "--config", str(profile)])
+        cli_main(
+            [
+                "import-review",
+                "--config", str(cfg_path),
+                "--csv", str(csv_path),
+                "--cache", str(cache_path),
+                "--reviewer", "bob",
+            ]
+        )
     assert exc2.value.code == 0
 
-    loaded = JsonlCache(hitl_cache)
-    assert len(loaded) == 1
-    got = loaded.get("tie1", "human", "kinds-v3")
-    assert got is not None and got.label == "down" and got.secondary == "outage" and got.rationale == "confirmed outage"
+    reloaded = JsonlCache(cache_path)
+    hp = reloaded.get_human("tie_split", "t1")
+    assert hp is not None and hp[0] == "human:bob" and hp[1].label == "down" and hp[1].secondary == "outage"
+    assert reloaded.get_human("prio_split", "t1") is None
+    assert reloaded.get_human("agreed_lo", "t1") is None
+
+    # 4. Append-only tombstone undo works cleanly across reloads
+    reloaded.delete("tie_split", "human:bob", "t1")
+    assert JsonlCache(cache_path).get_human("tie_split", "t1") is None

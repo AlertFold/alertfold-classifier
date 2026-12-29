@@ -65,9 +65,11 @@ def aggregate_votes(
     weights: dict[str, float],
     choices: list[str],
     panel: PanelConfig,
+    *,
+    human_override: AnnotatorResult | None = None,
 ) -> AggregationOutcome:
-    """Aggregate N annotator results with weighted voting and priority-choice split routing."""
-    if not results:
+    """Aggregate N annotator results with weighted voting, human overrides, and split routing."""
+    if not results and human_override is None:
         return AggregationOutcome(
             status="no_votes",
             winning_label=None,
@@ -94,6 +96,22 @@ def aggregate_votes(
         if res.secondary:
             secondary_votes[res.secondary] += 1
 
+    soft_probs = blend_soft_probs(results, weights, choices, blend_mode=panel.blend_mode)
+
+    if human_override is not None and panel.human_overrides:
+        return AggregationOutcome(
+            status="consensus",
+            winning_label=human_override.label,
+            secondary=human_override.secondary,
+            consensus_ratio=1.0,
+            vote_counts=dict(vote_counts),
+            weighted_votes=weighted_votes,
+            soft_probs=soft_probs,
+            needs_arbiter=False,
+            reason="human",
+            proposals=dict(results),
+        )
+
     ranked = sorted(
         weighted_votes.items(),
         key=lambda kv: (kv[1], vote_counts[kv[0]], kv[0]),
@@ -104,8 +122,6 @@ def aggregate_votes(
     consensus_ratio = top_weight / max(total_weight, 1e-9)
     unanimous = len(vote_counts) == 1
     touches_priority = any(lbl in panel.priority_choices for lbl in vote_counts) and not unanimous
-
-    soft_probs = blend_soft_probs(results, weights, choices, blend_mode=panel.blend_mode)
     top_secondary = secondary_votes.most_common(1)[0][0] if secondary_votes else None
     is_3_2_split = len(results) == 5 and len(ranked) == 2 and ranked[0][1] > ranked[1][1] and vote_counts[top_label] == 3
 

@@ -25,6 +25,17 @@ def compute_item_hash(text: str) -> str:
 CacheKey = tuple[str, str, str]  # (item_hash, annotator_name, prompt_tag)
 
 
+def is_human_annotator(name: str) -> bool:
+    return name == "human" or name.startswith("human:")
+
+
+def format_reviewer_name(reviewer: str | None) -> str:
+    clean = (reviewer or "").strip()
+    if not clean or clean == "human":
+        return "human"
+    return clean if clean.startswith("human:") else f"human:{clean}"
+
+
 class JsonlCache:
     """Thread/async-safe append-only JSONL cache with partial tail-line recovery."""
 
@@ -52,7 +63,10 @@ class JsonlCache:
                 except (json.JSONDecodeError, KeyError, TypeError):
                     self.skipped_corrupt += 1
                     continue
-                self._entries[key] = rec
+                if rec.get("tombstone"):
+                    self._entries.pop(key, None)
+                else:
+                    self._entries[key] = rec
         if self.skipped_corrupt:
             print(
                 f"WARN: skipped {self.skipped_corrupt} malformed/partial line(s) in {self.path}",
@@ -64,6 +78,37 @@ class JsonlCache:
         if rec is None or "result" not in rec:
             return None
         return AnnotatorResult.model_validate(rec["result"])
+
+    def get_human(self, item_hash: str, prompt_tag: str) -> tuple[str, AnnotatorResult] | None:
+        """Return the latest human review `(annotator_name, AnnotatorResult)` for `(item_hash, prompt_tag)`."""
+        match: tuple[str, dict[str, Any]] | None = None
+        with self._lock:
+            for (ih, ann, pt), rec in self._entries.items():
+                if ih == item_hash and pt == prompt_tag and is_human_annotator(ann) and "result" in rec:
+                    if match is None or str(rec.get("created_at", "")) >= str(match[1].get("created_at", "")):
+                        match = (ann, rec)
+        if match is None:
+            return None
+        return match[0], AnnotatorResult.model_validate(match[1]["result"])
+
+    def delete(self, item_hash: str, annotator_name: str, prompt_tag: str) -> None:
+        """Append a tombstone so undo remains strictly append-only and crash-safe."""
+        key: CacheKey = (item_hash, annotator_name, prompt_tag)
+        rec = {
+            "item_hash": item_hash,
+            "annotator_name": annotator_name,
+            "prompt_tag": prompt_tag,
+            "tombstone": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        line = json.dumps(rec, ensure_ascii=False) + "\n"
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(line)
+                f.flush()
+                os.fsync(f.fileno())
+            self._entries.pop(key, None)
 
     def has(self, item_hash: str, annotator_name: str, prompt_tag: str) -> bool:
         return (item_hash, annotator_name, prompt_tag) in self._entries

@@ -15,10 +15,10 @@ uv run --directory tools/panel_labeler panel-labeler run \
   --out-splits splits.jsonl
 uv run --directory tools/panel_labeler panel-labeler stats --cache labels_cache.jsonl
 
-# Human-in-the-loop (HITL) review for split/priority items
-uv run --directory tools/panel_labeler panel-labeler export-review --splits splits.jsonl --out review.csv --priority-only
-uv run --directory tools/panel_labeler panel-labeler import-review --csv review.csv --cache labels_cache.jsonl --config ../../configs/panel_alertfold_v3.toml
-uv run --directory tools/panel_labeler panel-labeler review --config ../../configs/panel_alertfold_v3.toml --splits splits.jsonl --cache labels_cache.jsonl
+# Human-in-the-loop (HITL) review for splits, priority choices, low-confidence, and audit samples
+uv run --directory tools/panel_labeler panel-labeler export-review --config ../../configs/panel_alertfold_v3.toml --input items.jsonl --cache labels_cache.jsonl --out review.csv --filter all --audit-pct 5
+uv run --directory tools/panel_labeler panel-labeler import-review --config ../../configs/panel_alertfold_v3.toml --csv review.csv --cache labels_cache.jsonl --reviewer alice
+uv run --directory tools/panel_labeler panel-labeler review --config ../../configs/panel_alertfold_v3.toml --input items.jsonl --cache labels_cache.jsonl --filter splits --reviewer alice
 ```
 
 ## TOML Configuration Reference
