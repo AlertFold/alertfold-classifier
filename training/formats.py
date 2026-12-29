@@ -8,6 +8,7 @@ import hashlib
 import re
 import tomllib
 from datetime import date
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -40,14 +41,18 @@ def variations(format: list[str]) -> list[list[str]]:
     """Up to MOST different texts, always the same ones."""
     values, found = FORMATS["values"], []
     names = dict.fromkeys(re.findall(r"\{([\w.]+)\}", " ".join(format)))
+
+    def value(group, part, turn):
+        # The parts of a group go together: a package with its own versions.
+        some = values[group][part] if part else values[group]
+        return some[number(f"{format}{group}{turn}") % len(some)]
+
     for turn in range(MOST * 8):
         def one(match, turn=turn):
             group, _, part = match[1].partition(".")
             if group == "domain" and "url" in names:     # a certificate is of the server in the same text
-                return re.sub(r"^\w+://|[:/].*", "", one(re.match(r"\{(url)\}", "{url}")))
-            # The parts of a group go together: a package with its own versions.
-            some = values[group][part] if part else values[group]
-            return some[number(f"{format}{group}{turn}") % len(some)]
+                return urlsplit(value("url", "", turn)).hostname
+            return value(group, part, turn)
 
         texts = [" ".join(re.sub(r"\{([\w.]+)\}", one, text).split()) for text in format]
         if texts not in found:
