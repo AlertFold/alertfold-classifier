@@ -1,6 +1,4 @@
 //! Two-stage deduplication and time-decayed centroid issue grouping over SQLite.
-//!
-//! Ready to wire into `src/lib.rs` once `rusqlite` is added to `Cargo.toml`.
 
 use rusqlite::{Connection, Result, params};
 
@@ -91,8 +89,8 @@ pub fn bytes_to_emb(bytes: &[u8]) -> Option<[f32; EMB_DIM]> {
         return None;
     }
     let mut emb = [0.0f32; EMB_DIM];
-    for (i, chunk) in bytes.chunks_exact(4).enumerate() {
-        emb[i] = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    for (i, &chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
+        emb[i] = f32::from_le_bytes(chunk);
     }
     Some(emb)
 }
@@ -295,4 +293,215 @@ pub fn ingest_alert(
     tx.commit()?;
 
     Ok(CorrelateDecision::NewIssue { alert_id, issue_id })
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    use super::{AlertInference, CorrelateDecision, CorrelatorConfig, EMB_DIM, ingest_alert};
+
+    fn setup_db() -> Connection {
+        let conn = match Connection::open_in_memory() {
+            Ok(c) => c,
+            Err(err) => panic!("open_in_memory failed: {err}"),
+        };
+        let schema = include_str!("../migrations/001_alert_grouping.sql");
+        if let Err(err) = conn.execute_batch(schema) {
+            panic!("schema failed: {err}");
+        }
+        conn
+    }
+
+    fn cfg() -> CorrelatorConfig {
+        CorrelatorConfig {
+            dedup_threshold: 0.88,
+            issue_threshold: 0.68,
+            dedup_window_secs: 3600,
+            issue_window_secs: 900,
+            decay_per_min: 0.005,
+        }
+    }
+
+    fn unit_vec(dim_weights: &[(usize, f32)]) -> [f32; EMB_DIM] {
+        let mut v = [0.0f32; EMB_DIM];
+        let mut norm_sq = 0.0f32;
+        for &(idx, w) in dim_weights {
+            v[idx] = w;
+            norm_sq += w * w;
+        }
+        let inv = 1.0 / norm_sq.sqrt().max(1e-9);
+        for x in &mut v {
+            *x *= inv;
+        }
+        v
+    }
+
+    fn make_inf(
+        raw_message: &str,
+        is_resolved: bool,
+        dedup_emb: [f32; EMB_DIM],
+        issue_emb: [f32; EMB_DIM],
+    ) -> AlertInference {
+        AlertInference {
+            raw_message: raw_message.to_owned(),
+            nature: "outage".to_owned(),
+            kind: "down".to_owned(),
+            is_resolved,
+            dedup_emb,
+            issue_emb,
+        }
+    }
+
+    #[test]
+    fn exact_repeat_deduplicates_into_same_alert_and_issue() {
+        let mut conn = setup_db();
+        let c = cfg();
+        let e = unit_vec(&[(0, 1.0)]);
+
+        let d1 = ingest_alert(&mut conn, &c, &make_inf("db down", false, e, e), 1000)
+            .unwrap_or_else(|err| panic!("{err}"));
+        let (a1, i1) = match d1 {
+            CorrelateDecision::NewIssue { alert_id, issue_id } => (alert_id, issue_id),
+            other => panic!("expected NewIssue, got {other:?}"),
+        };
+
+        let d2 = ingest_alert(&mut conn, &c, &make_inf("db down", false, e, e), 1060)
+            .unwrap_or_else(|err| panic!("{err}"));
+        match d2 {
+            CorrelateDecision::Deduplicated {
+                alert_id,
+                issue_id,
+                similarity,
+            } => {
+                assert_eq!(alert_id, a1);
+                assert_eq!(issue_id, i1);
+                assert!(similarity >= 0.999);
+            }
+            other => panic!("expected Deduplicated, got {other:?}"),
+        }
+
+        let occ: i64 = conn
+            .query_row("SELECT occurrences FROM alerts WHERE id = ?1", [a1], |r| {
+                r.get(0)
+            })
+            .unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(occ, 2);
+    }
+
+    #[test]
+    fn firing_to_resolved_auto_resolves_and_duplicate_resolved_does_not_open_new_issue() {
+        let mut conn = setup_db();
+        let c = cfg();
+        let dedup_fire = unit_vec(&[(0, 1.0)]);
+        let dedup_res = unit_vec(&[(0, 0.95), (1, 0.312)]); // cos = 0.95 >= 0.88
+        let issue = unit_vec(&[(2, 1.0)]);
+
+        let (a1, i1) = match ingest_alert(
+            &mut conn,
+            &c,
+            &make_inf("api down", false, dedup_fire, issue),
+            1000,
+        )
+        .unwrap_or_else(|err| panic!("{err}"))
+        {
+            CorrelateDecision::NewIssue { alert_id, issue_id } => (alert_id, issue_id),
+            other => panic!("expected NewIssue, got {other:?}"),
+        };
+
+        // First resolved folds into firing alert and auto-resolves parent issue.
+        match ingest_alert(
+            &mut conn,
+            &c,
+            &make_inf("api back", true, dedup_res, issue),
+            1060,
+        )
+        .unwrap_or_else(|err| panic!("{err}"))
+        {
+            CorrelateDecision::Deduplicated {
+                alert_id, issue_id, ..
+            } => {
+                assert_eq!(alert_id, a1);
+                assert_eq!(issue_id, i1);
+            }
+            other => panic!("expected Deduplicated on resolve, got {other:?}"),
+        }
+
+        let issue_status: String = conn
+            .query_row("SELECT status FROM issues WHERE id = ?1", [i1], |r| {
+                r.get(0)
+            })
+            .unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(issue_status, "resolved");
+
+        // Duplicate resolved must match existing resolved alert and NOT create a new issue.
+        match ingest_alert(
+            &mut conn,
+            &c,
+            &make_inf("api back", true, dedup_res, issue),
+            1120,
+        )
+        .unwrap_or_else(|err| panic!("{err}"))
+        {
+            CorrelateDecision::Deduplicated {
+                alert_id, issue_id, ..
+            } => {
+                assert_eq!(alert_id, a1);
+                assert_eq!(issue_id, i1);
+            }
+            other => panic!("expected Deduplicated on duplicate resolve, got {other:?}"),
+        }
+
+        let issue_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM issues", [], |r| r.get(0))
+            .unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(issue_count, 1);
+    }
+
+    #[test]
+    fn time_decayed_centroid_groups_within_window_and_splits_past_window() {
+        let mut conn = setup_db();
+        let c = cfg();
+
+        let d1 = unit_vec(&[(0, 1.0)]);
+        let d2 = unit_vec(&[(1, 1.0)]);
+        let d3 = unit_vec(&[(2, 1.0)]);
+        let i1 = unit_vec(&[(10, 1.0)]);
+        let i2 = unit_vec(&[(10, 0.72), (11, 0.694)]); // raw cos = 0.72; at 2 min -> 0.71 >= 0.68
+        let i3 = unit_vec(&[(10, 0.72), (11, 0.694)]);
+
+        let issue_1 = match ingest_alert(&mut conn, &c, &make_inf("redis oom", false, d1, i1), 1000)
+            .unwrap_or_else(|err| panic!("{err}"))
+        {
+            CorrelateDecision::NewIssue { issue_id, .. } => issue_id,
+            other => panic!("expected NewIssue, got {other:?}"),
+        };
+
+        // 2 minutes later: decayed score = 0.72 - 0.01 = 0.71 >= 0.68 -> groups into issue_1.
+        match ingest_alert(&mut conn, &c, &make_inf("api 503", false, d2, i2), 1120)
+            .unwrap_or_else(|err| panic!("{err}"))
+        {
+            CorrelateDecision::GroupedIntoIssue {
+                issue_id, score, ..
+            } => {
+                assert_eq!(issue_id, issue_1);
+                assert!(score >= c.issue_threshold);
+            }
+            other => panic!("expected GroupedIntoIssue, got {other:?}"),
+        }
+
+        // Past the 900s issue window: opens a brand-new issue.
+        let issue_2 = match ingest_alert(
+            &mut conn,
+            &c,
+            &make_inf("later api 503", false, d3, i3),
+            2100,
+        )
+        .unwrap_or_else(|err| panic!("{err}"))
+        {
+            CorrelateDecision::NewIssue { issue_id, .. } => issue_id,
+            other => panic!("expected NewIssue past window, got {other:?}"),
+        };
+        assert_ne!(issue_1, issue_2);
+    }
 }
