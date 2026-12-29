@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import gather
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
 from gather import MAIL, WANTED, assigned, calls, clean, english, events, failures, falco, go_text, message, parameters, percona, rule_texts, same, says, value, yunohost
@@ -303,11 +304,33 @@ func mount() {
         self.assertEqual({name: names[name] for name in ("one", "two", "three", "four", "five", "six")},
                          {"one": "", "two": "", "three": "Rollout is not healthy: {{ count }} of {{ count2 }} pods, {{ error }}", "four": "", "five": "", "six": "It is down"})
         self.assertEqual(len(list(calls(r"\.Event", code))), 2)
+        code = """
+func run() {
+	message := "The disk is low"
+	other := "Nothing to say"
+	help := `An example:
+	message = "The disk is fine"
+	`
+	if bad {
+		message := "Only inside"
+		other = "This one stays"
+	} else if message := "Only in the else"; message != "" {
+	}
+"""
+        names = assigned(code, {})
+        self.assertEqual((names["message"], names["other"]), ("The disk is low", "This one stays"))
+        for given, wanted in ((["tries", "tries"], "{{ count }} and {{ count }}"), (["old", "new"], "{{ count }} and {{ count2 }}")):
+            self.assertEqual(gather.written("%d and %d", given), wanted)
+        self.assertEqual(gather.written("Mount %s%s failed: %v%s", ["pod.Name", "node.Name", "err", "detail"]), "Mount {{ pod }} {{ node }} failed: {{ err }}")
 
     def test_values_that_fit(self):
-        for text, wanted in {"High CPU load: {{ $value }}%": "9698", "Low disk space: {{ $value }} %": "34", "DiskSpaceLow {{ $value | humanizePercentage }}": "34", "Only {{ $value }}% free, more than usual": "34", "CPU over {$MAX.LIMIT}%": "8075"}.items():
+        for text, wanted in {"High CPU load: {{ $value }}%": {"96", "98"}, "Low disk space: {{ $value }} %": {"3", "4"}, "DiskSpaceLow {{ $value | humanizePercentage }}": {"3", "4"}, "Only {{ $value }}% free, more than usual": {"3", "4"}, "CPU over {$MAX.LIMIT}%": {"80", "75"}}.items():
             for turn in range(9):
                 self.assertIn(re.search(r"(\d+) ?%", fill(text, f"{turn}/{text}"))[1], wanted, text)
+        text = "CPU usage: {{ $value }}% used. Again: {{ $value }}%, or {{ $value }}"
+        self.assertEqual(len(set(re.findall(r"\d+", fill(text, text)))), 1)
+        text = "Disk usage at {{`{{ $value }}`}}%, above 85%"
+        self.assertRegex(fill(text, text), "at 9[68]%")
         text = "Usage is above {{ $threshold }}%: {{ $value }}%"
         limit, now = re.findall(r"\d+", fill(text, text))
         self.assertLess(int(limit), int(now))
@@ -330,8 +353,8 @@ func mount() {
             self.assertEqual(fill(text), wanted)
 
     def test_links(self):
-        for text, wanted in {"Scrapes fail. Check <https://example.com/a?b=1>.": "Scrapes fail.", "Scrapes fail. Messages are in https://example.com/a. Restart it.": "Scrapes fail. Restart it.",
-                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "It failed (see https://example.com/a). Restart it.": "It failed. Restart it.", "Rules (https://example.com/a, https://example.com/b) apply": "Rules apply", "'As part of content migration, this file is moved": ""}.items():
+        for text, wanted in {"Scrapes fail. Check <https://example.com/a?b=1>.": "Scrapes fail.", "Scrapes fail. Messages are found in https://example.com/a. Restart it.": "Scrapes fail. Restart it.",
+                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "Scrapes fail. The API is down at https://example.com.": "Scrapes fail. The API is down at.", "It failed (see https://example.com/a). Restart it.": "It failed. Restart it.", "Rules (https://example.com/a, https://example.com/b) apply": "Rules apply", "'As part of content migration, this file is moved": ""}.items():
             self.assertEqual(clean(text, None), wanted)
 
     def test_numbered_fields(self):
@@ -340,7 +363,7 @@ func mount() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):
@@ -434,6 +457,8 @@ for host in hosts:
         two = '{{ "first" }} and {{ "second" }}'
         self.assertNotIn('first" }}', fill(two, None))
         self.assertIn("x", fill('{{ with "a" | query }}x{{ end }} and {{ with "b" | query }}y{{ end }}', None))
+        usual = """above {{ with printf "limit{name='%s'}" .Labels.name | query }}{{ . | first | value }}{{ else }}{{ "80" }}{{ end }}% now"""
+        self.assertEqual(fill(usual, "x"), "above 80% now")
         asks = """running for {{ with printf "query{hostname='%s'}" .Labels.hostname | query }}{{ . | first | value | printf "%.2f" }} seconds{{ end }}"""
         self.assertFalse(unfilled(fill(asks, None)), fill(asks, None))
         self.assertTrue(fill(asks, None).endswith(" seconds"))

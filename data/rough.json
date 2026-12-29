@@ -32,6 +32,12 @@
    "variations": 429,
    "sources": 24
   },
+  "success": {
+   "nature": "none",
+   "texts": 257,
+   "variations": 451,
+   "sources": 45
+  },
   "deadline": {
    "nature": "task",
    "texts": 330,
@@ -43,12 +49,6 @@
    "texts": 379,
    "variations": 125,
    "sources": 41
-  },
-  "success": {
-   "nature": "none",
-   "texts": 415,
-   "variations": 451,
-   "sources": 47
   },
   "no-data": {
    "nature": "outage",
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10504,
+   "texts": 10662,
    "variations": 165,
    "sources": 79
   }

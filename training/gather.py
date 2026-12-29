@@ -461,21 +461,23 @@ def placeholder(node: str) -> str:
 
 def written(text: str, values: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
-    left, counts = iter(values), 0
+    left, counts = iter(values), {}
 
     def one(sign):
-        nonlocal counts
-        if not sign[1]:
+        if sign[0] == "%%":
             return "%"
+        if sign[0] == "%v%s":     # the second is a detail that can be empty
+            value = next(left, "value")
+            next(left, None)
+            return placeholder(value)
         value = next(left, "value")
         name = "{{ count }}" if sign[1] == "d" else placeholder(value)
         if name != "{{ count }}":
             return name
-        counts += 1     # "from 3 to 12", and not the same number twice
-        return name if counts == 1 else f"{{{{ count{counts} }}}}"
+        number = counts.setdefault(value, len(counts) + 1)     # "from 3 to 12", and not the same number twice
+        return name if number == 1 else f"{{{{ count{number} }}}}"
 
-    # In "%v%s", the second is a detail that can be empty.
-    return re.sub(r"(\{\{ \w+ \}\})\{\{ \w+ \}\}", r"\1", re.sub(r"%%|%[-+#0-9.]*([a-zA-Z])", one, text))
+    return re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text).replace("}}{{", "}} {{")
 
 
 def calls(names: str, code: str):
@@ -484,19 +486,31 @@ def calls(names: str, code: str):
 
 
 def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
-    """The last text of each variable in a piece of Go. Empty if the code doesn't say it."""
-    names = {}
-    for found in re.finditer(r"^([\w, \t]+)([+:]?)=(?!=)(.*)", before, re.M):
-        value = re.match(rf"(?:{GO}|[^;\"`])*", found[3].strip())[0]     # without the condition of an if
-        if value.startswith("fmt.Sprintf("):     # its values can be in the next lines
-            rest = before[found.start(3):].lstrip()
-            value = rest[:closes(rest)]
-        left = [part.split()[-1] for part in found[1].split(",") if part.strip()]     # without var or if
-        text = go_text(value, shared) if len(left) == 1 else ""
-        for name in left:
-            if name[0].islower():
-                names[name] = text if not found[2] == "+" else names[name] + text if text and names.get(name) else ""
-    return names
+    """The last text of each variable at the end of a piece of Go. Empty if the code doesn't say it.
+
+    What a block declares ends with it. What it changes stays.
+    """
+    # In one line, what a long text says doesn't look like code.
+    before = re.sub(GO, lambda text: text[0].replace("\n", " "), before)
+    scopes, following = [{}], {}
+    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=\}}))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
+        if found[0] == "{":
+            scopes.append(following)
+            following = {}
+        elif found[0] == "}":
+            scopes = scopes[:-1] or [{}]
+        elif found[1] and found[1].strip():
+            rest = before[found.end():].lstrip(" \t")
+            # The values of Sprintf can be in the next lines. An if has its condition after the value.
+            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|[^;\"`\n])*", rest)[0]
+            left = [part.split() for part in found[1].split(",") if part.strip()]
+            text = go_text(value, shared) if len(left) == 1 else ""
+            new = found[2] == ":" or left[0][0] == "var"
+            inside = following if left[0][0] in ("if", "for", "switch", "else") else scopes[-1]
+            for name in (words[-1] for words in left if words[-1][0].islower()):
+                scope = inside if new else next((scope for scope in reversed(scopes) if name in scope), inside)
+                scope[name] = text if found[2] != "+" else scope[name] + text if text and scope.get(name) else ""
+    return {name: text for scope in scopes for name, text in scope.items()}
 
 
 def events(folder):
@@ -694,13 +708,16 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
                    r"| (detects?|identifies|monitors for|looks for|alerts (on|when)|generically detects)|^(Detects?|Identifies|Finds))( when)? ", re.I)
 
 
+POINTS = re.compile(r"\b(check|see|find|found|look|refer|visit|read|more|details|information|explained|document\w*|ticket|conventions)\b", re.I)
+
+
 def without_links(text: str) -> str:
     """Without the links, and without a sentence that only says where the link is, like "Check https://…"."""
     # What closes the sentence or the parenthesis isn't part of the link.
     text = re.sub(r"<?https?://\S+", lambda link: "\0" + "".join(sign for sign in link[0][len(link[0].rstrip(").,>")):] if sign in ")."), text)
     text = re.sub(r" ?\([^()]*\0\)", "", text)
     first, *others = re.split(r"(?<=[.!?\0]) ", text)
-    others = [part for part in others if not re.search(r"\b(check|see|at|in|the|here) \0\.?$", part, re.I)]
+    others = [part for part in others if not (re.search(r"\b(check|see|at|in|the|here) \0\.?$", part, re.I) and POINTS.search(part))]
     return " ".join([first, *others]).replace("\0", "")
 
 
