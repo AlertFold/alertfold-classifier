@@ -42,7 +42,7 @@ FORMS = [
 ]
 # In a macro of Zabbix, these tell a limit from a name like {$DATABASE}. Most of those that we don't know are limits too.
 LIMITS = set("warn warning crit critical err error high low max min avg info disaster limit threshold trigger free used util rate alert alarm temperature".split())
-LOGIC = re.compile(r"^\s*((if|else|end|range|with|define|include|template|each)\b|/|#|!|\$\w+\s*:=)", re.I)
+LOGIC = re.compile(r"^\s*((if|if_p|else|end|range|with|define|include|template|each)\b|/|#|!|\$\w+\s*:=)", re.I)
 
 
 def named(inside: str) -> str:
@@ -135,7 +135,7 @@ def fill(text: str, key: str | None = "") -> str:
         number = int(hashlib.sha256(f"{key}{'count' if again else which}".encode()).hexdigest(), 16) + (int(again[1]) - 1 if again else 0)
         return start + of[number % len(of)]
 
-    text = HELM.sub("", text)
+    text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
