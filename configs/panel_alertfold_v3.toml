@@ -203,3 +203,48 @@ pricing_id = "anthropic/claude-sonnet-5-6"
 parallel = 2
 timeout_s = 120.0
 unset_env = ["ANTHROPIC_API_KEY"]
+
+[annotators."hy4.1-flash"]
+adapter = "openai_compat"
+model = "tencent/hy4.1-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "tencent/hy4.1-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+extra_body = { reasoning = { enabled = false }, provider = { only = ["tencent/fp8"], allow_fallbacks = false } }
+weight = 1.0
+parallel = 8
+
+[annotators."minimax-m3.1-flash"]
+adapter = "openai_compat"
+model = "minimax/minimax-m3.1-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "minimax/minimax-m3.1-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+max_tokens = 1024
+extra_body = { reasoning = { effort = "low" }, provider = { ignore = ["minimax"] } }
+weight = 1.0
+parallel = 8
+
+[annotators."mistral-small-2603"]
+adapter = "openai_compat"
+model = "mistralai/mistral-small-2603"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "mistralai/mistral-small-2603"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+weight = 1.0
+parallel = 8
+
+[annotators."muse-ember-1.1"]
+adapter = "openai_compat"
+model = "meta/muse-ember-1.1"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "meta/muse-ember-1.1"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+max_tokens = 1536
+extra_body = { reasoning = { effort = "low" } }
+weight = 1.0
+parallel = 8
