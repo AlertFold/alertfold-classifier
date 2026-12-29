@@ -194,7 +194,7 @@ class IssueClusterHardNegative(BaseModel):
 
 
 class IssueClusterBundle(BaseModel):
-    root_cause_chain: str = Field(min_length=10, max_length=400)
+    root_cause_chain: str = Field(min_length=10, max_length=600)
     shared_anchors: SharedAnchors
     incident_alerts: list[IssueClusterAlert]
     same_service_hard_negatives: list[IssueClusterHardNegative]
@@ -1193,7 +1193,7 @@ def main() -> None:
                 cache_path=cache_path,
                 parallel=args.parallel,
                 temperature=args.temperature,
-                max_tokens=args.max_tokens or 512,
+                max_tokens=args.max_tokens or 2048,
                 thinking=args.thinking,
                 retries=args.retries,
             )
@@ -1241,7 +1241,7 @@ def main() -> None:
                 cache_path=cache_path,
                 parallel=args.parallel,
                 temperature=args.temperature,
-                max_tokens=args.max_tokens or 512,
+                max_tokens=args.max_tokens or 2048,
                 thinking=args.thinking,
                 retries=args.retries,
             )
@@ -1262,7 +1262,7 @@ def main() -> None:
         ]
         real_tpls = [t for t in real_tpls if t]
     seeds = _build_issue_seeds(catalog, args.count, args.seed, real_tpls)
-    issue_max_tok = args.max_tokens or (1536 if args.thinking == "low" else 1024)
+    issue_max_tok = args.max_tokens or (2560 if args.thinking == "low" else 2048)
     with endpoint(args.labeler) as (url, headers):
         recs, st = _run_pool(
             seeds,
