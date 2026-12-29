@@ -60,14 +60,14 @@ _DOC_NETS = (
 # 1. Pydantic Post-Validators (enforce length/cardinality omitted in strict JSON Schema)
 # ---------------------------------------------------------------------------
 class DecisionLabel(BaseModel):
-    rationale: str = Field(min_length=1, max_length=300)
+    rationale: str = Field(min_length=1, max_length=800)
     kind: KIND_VALUES
     also: NATURE_VALUES | None = None
     confidence: CONFIDENCE_VALUES
 
 
 class ArbiterResolution(BaseModel):
-    resolution_rationale: str = Field(min_length=1, max_length=450)
+    resolution_rationale: str = Field(min_length=1, max_length=1000)
     winning_model: Literal["model_a", "model_b", "neither"]
     kind: KIND_VALUES
     also: NATURE_VALUES | None = None
@@ -244,7 +244,15 @@ def call_with_retries(fn, max_retries: int = 3, base_delay: float = 0.5) -> Any:
     for attempt in range(max_retries):
         try:
             return fn()
-        except (urllib.error.HTTPError, urllib.error.URLError, ValidationError, ValueError, json.JSONDecodeError) as err:
+        except (
+            urllib.error.HTTPError,
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            ValidationError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as err:
             last_err = err
             if isinstance(err, urllib.error.HTTPError) and err.code not in (429, 500, 502, 503, 504):
                 raise
