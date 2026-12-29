@@ -502,6 +502,7 @@ def train(args: argparse.Namespace) -> None:
         [KIND_TO_ID[r["kind"]] for r in cls_train.rows if r.get("kind") in KIND_TO_ID],
         len(KIND_LABELS),
         device,
+        max_weight=args.max_class_weight,
     )
     kind_ce = nn.CrossEntropyLoss(weight=kind_w, label_smoothing=0.05)
 
@@ -580,7 +581,12 @@ def train(args: argparse.Namespace) -> None:
                 l_kind = l_kind_ce
             l_dedup = cosent_fn(d_a, d_b, db["score"])
             l_issue = cosent_fn(i_a, i_b, ib["score"])
-            loss = l_issue + 0.8 * l_dedup + 0.6 * l_nature + 0.4 * l_kind
+            loss = (
+                args.issue_weight * l_issue
+                + args.dedup_weight * l_dedup
+                + args.nature_weight * l_nature
+                + args.kind_weight * l_kind
+            )
 
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -669,6 +675,11 @@ def main() -> None:
     p.add_argument("--num-workers", type=int, default=2)
     p.add_argument("--backbone-lr", type=float, default=float(cfg.get("backbone_lr", 3e-5)))
     p.add_argument("--head-lr", type=float, default=float(cfg.get("head_lr", 1e-4)))
+    p.add_argument("--issue-weight", type=float, default=1.0)
+    p.add_argument("--dedup-weight", type=float, default=0.8)
+    p.add_argument("--nature-weight", type=float, default=0.6)
+    p.add_argument("--kind-weight", type=float, default=0.4)
+    p.add_argument("--max-class-weight", type=float, default=3.0)
     p.add_argument("--scale-cosent-by-batch", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--resume", action="store_true", help="Resume from <output-dir>/last_checkpoint.pt if present.")
     p.add_argument("--max-steps", type=int, default=0, help="Optional cap on steps per epoch (smoke tests).")

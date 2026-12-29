@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -119,7 +120,33 @@ class OnnxAlertFoldEvaluator:
         }
 
 
-def eval_categorization(evaluator: OnnxAlertFoldEvaluator, templates_jsonl: str | Path) -> dict[str, Any]:
+def fit_temperature(logits: np.ndarray, labels: np.ndarray) -> float:
+    """Fit post-hoc scalar temperature T > 0 on val kind_logits to minimize NLL (preserves argmax)."""
+    from scipy.optimize import minimize_scalar
+
+    valid = labels >= 0
+    if not np.any(valid):
+        return 1.0
+    z = logits[valid].astype(np.float64)
+    y = labels[valid]
+
+    def _nll(log_t: float) -> float:
+        t = math.exp(log_t)
+        zt = z / t
+        zt -= zt.max(axis=-1, keepdims=True)
+        log_probs = zt - np.log(np.exp(zt).sum(axis=-1, keepdims=True))
+        return float(-log_probs[np.arange(len(y)), y].mean())
+
+    res = minimize_scalar(_nll, bounds=(math.log(0.25), math.log(4.0)), method="bounded")
+    return float(math.exp(res.x)) if res.success else 1.0
+
+
+def eval_categorization(
+    evaluator: OnnxAlertFoldEvaluator,
+    templates_jsonl: str | Path,
+    *,
+    temperature: float = 1.0,
+) -> dict[str, Any]:
     rows = [json.loads(line) for line in Path(templates_jsonl).open(encoding="utf-8") if line.strip()]
     preds = evaluator.predict_batch([r["raw_message"] for r in rows])
     nat_map = {k: i for i, k in enumerate(evaluator.nature_labels)}
@@ -128,7 +155,7 @@ def eval_categorization(evaluator: OnnxAlertFoldEvaluator, templates_jsonl: str 
     y_nat = np.array([nat_map[r.get("nature") or KIND_TO_NATURE[r["kind"]]] for r in rows])
     y_also = np.array([nat_map[r["also"]] if (r.get("also") and r["also"] in nat_map) else -1 for r in rows])
 
-    kind_probs = softmax(preds["kind_logits"])
+    kind_probs = softmax(preds["kind_logits"].astype(np.float64) / max(temperature, 1e-4))
     nat_probs = kind_probs @ evaluator.m_22_to_7
     nat_pred = nat_probs.argmax(axis=-1)
     lenient_truth = np.where(nat_pred == y_also, y_also, y_nat)
@@ -255,6 +282,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--onnx", required=True)
     p.add_argument("--tokenizer-dir", default=None)
+    p.add_argument("--val-templates", default=None, help="Optional val_templates.jsonl for post-hoc temperature scaling T.")
     p.add_argument("--val-dedup-pairs", required=True)
     p.add_argument("--val-issue-pairs", required=True)
     p.add_argument("--test-templates", required=True)
@@ -269,15 +297,27 @@ def main() -> None:
     dedup_thr = calibrate_threshold(ev, args.val_dedup_pairs, "dedup_emb")
     issue_thr = calibrate_threshold(ev, args.val_issue_pairs, "issue_emb")
 
+    kind_temp = 1.0
+    if args.val_templates and Path(args.val_templates).exists():
+        val_rows = [json.loads(ln) for ln in Path(args.val_templates).open(encoding="utf-8") if ln.strip()]
+        val_logits = ev.predict_batch([r["raw_message"] for r in val_rows])["kind_logits"]
+        kind_to_id = {k: i for i, k in enumerate(ev.kind_labels)}
+        val_y = np.array([kind_to_id.get(r.get("kind", ""), -1) for r in val_rows], dtype=np.int64)
+        kind_temp = fit_temperature(val_logits, val_y)
+
     if args.write_manifest:
         mpath = Path(args.onnx).parent / "manifest.json"
         if mpath.exists():
             manifest = json.loads(mpath.read_text(encoding="utf-8"))
             manifest["dedup_threshold"] = round(dedup_thr, 4)
             manifest["issue_threshold"] = round(issue_thr, 4)
+            if args.val_templates:
+                manifest["kind_temperature"] = round(kind_temp, 4)
             mpath.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    cat = eval_categorization(ev, args.test_templates)
+    cat = eval_categorization(ev, args.test_templates, temperature=kind_temp)
+    if args.val_templates:
+        cat["kind_temperature"] = round(kind_temp, 4)
     dedup = eval_pairs(ev, args.test_dedup_pairs, "dedup_emb", dedup_thr)
     issue = eval_pairs(ev, args.test_issue_pairs, "issue_emb", issue_thr)
 

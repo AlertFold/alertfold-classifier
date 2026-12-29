@@ -128,6 +128,32 @@ def _normalize_row(
     return out, resynced
 
 
+def _load_qwen_soft_cache(path: Path) -> dict[str, dict[str, float]]:
+    """Load validated, normalized 22-kind qwen soft_probs keyed by template_hash."""
+    valid_kinds = set(KIND_TO_NATURE)
+    out: dict[str, dict[str, float]] = {}
+    if not path.exists():
+        return out
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            if "qwen" not in str(r.get("model_id", "")).lower():
+                continue
+            th = r.get("template_hash")
+            sp = r.get("soft_probs")
+            if not th or not isinstance(sp, dict) or not sp:
+                continue
+            if not set(sp.keys()).issubset(valid_kinds):
+                continue
+            s_sum = sum(max(0.0, float(v)) for v in sp.values())
+            if s_sum <= 0.0:
+                continue
+            out[str(th)] = {k: round(max(0.0, float(v)) / s_sum, 6) for k, v in sp.items() if float(v) > 0.0}
+    return out
+
+
 def merge_templates(
     *,
     texts_jsonl: Path | None = None,
@@ -137,6 +163,7 @@ def merge_templates(
     arbitrated_paths: list[Path] | None = None,
     panel_override_paths: list[Path] | None = None,
     backfill_paths: list[Path] | None = None,
+    qwen_soft_cache_path: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     pp = LogPreprocessor()
     merged: dict[str, tuple[int, dict[str, Any]]] = {}
@@ -203,6 +230,22 @@ def merge_templates(
                     if rec:
                         _upsert(rec)
 
+    # 3. Optional local qwen4 soft_probs backfill (never overwrite existing soft_probs or human/arbiter overrides).
+    soft_backfilled = 0
+    soft_skipped_override = 0
+    if qwen_soft_cache_path and qwen_soft_cache_path.exists():
+        qsoft = _load_qwen_soft_cache(qwen_soft_cache_path)
+        for th, (prio, rec) in merged.items():
+            if th not in qsoft:
+                continue
+            if isinstance(rec.get("soft_probs"), dict) and rec["soft_probs"]:
+                continue
+            if prio >= SOURCE_PRIORITY["arbiter"]:
+                soft_skipped_override += 1
+                continue
+            rec["soft_probs"] = qsoft[th]
+            soft_backfilled += 1
+
     rows = [rec for _, rec in sorted(merged.values(), key=lambda kv: kv[1]["template_hash"])]
     by_source = Counter(r["label_source"].split(":", 1)[0] for r in rows)
     by_kind = Counter(r["kind"] for r in rows)
@@ -210,6 +253,8 @@ def merge_templates(
         "total_unique": len(rows),
         "replaced_by_higher_priority": replaced,
         "nature_resynced": nature_resynced,
+        "qwen_soft_backfilled": soft_backfilled,
+        "qwen_soft_skipped_override": soft_skipped_override,
         "by_source": dict(by_source.most_common()),
         "by_kind": dict(by_kind.most_common()),
     }
@@ -224,6 +269,7 @@ def main() -> None:
     p.add_argument("--auto-resolved", action="append", default=[])
     p.add_argument("--arbitrated", action="append", default=[])
     p.add_argument("--panel-overrides", action="append", default=[], help="Repeatable panel-labeler consensus/HITL JSONL.")
+    p.add_argument("--qwen-soft-cache", default=None, help="Optional Stage 1 cache.jsonl to backfill qwen4 soft_probs (skips human/arbiter overrides).")
     p.add_argument("--backfill", action="append", default=[])
     p.add_argument("--out", default="data/labels/v1_templates.jsonl")
     args = p.parse_args()
@@ -236,6 +282,7 @@ def main() -> None:
         arbitrated_paths=[Path(x) for x in args.arbitrated],
         panel_override_paths=[Path(x) for x in args.panel_overrides],
         backfill_paths=[Path(x) for x in args.backfill],
+        qwen_soft_cache_path=Path(args.qwen_soft_cache) if args.qwen_soft_cache else None,
     )
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

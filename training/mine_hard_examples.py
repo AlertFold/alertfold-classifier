@@ -72,10 +72,11 @@ def load_human_reviewed_hashes(cache_path: Path | None) -> set[str]:
 
 
 def _extract_text(row: dict[str, Any]) -> str:
+    # Always prefer masked_template so zero unmasked text leaves the host for cloud APIs.
     return str(
-        row.get("raw_message")
+        row.get("masked_template")
         or row.get("text")
-        or row.get("masked_template")
+        or row.get("raw_message")
         or f"{row.get('title', '')}\n{row.get('summary', '')}".strip()
     )
 
@@ -141,11 +142,31 @@ def score_candidates(
     return scored
 
 
+def parse_reserve_kinds(spec: str | None) -> dict[str, int]:
+    """Parse 'action-needed:70,attack:50,redundancy:40' into a dict of quotas."""
+    out: dict[str, int] = {}
+    if not spec:
+        return out
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" not in part:
+            raise ValueError(f"Invalid --reserve-kind entry {part!r} (expected kind:count)")
+        k, n_str = part.split(":", 1)
+        k = k.strip()
+        n = int(n_str.strip())
+        if k and n > 0:
+            out[k] = n
+    return out
+
+
 def select_hard_examples(
     scored: list[dict[str, Any]],
     *,
     top_k: int = 2500,
     rare_quota: int = 0,
+    reserve_kinds: dict[str, int] | None = None,
     dedup_similar: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Deterministic ranking: smallest margin first (ties broken by highest entropy, hash)."""
@@ -168,7 +189,17 @@ def select_hard_examples(
         selected.append(item)
         return True
 
-    # 1. Reserve rare-8 quota first (most ambiguous rare-touching items).
+    # 1. Reserve explicit true-label quotas first (e.g., starved classes v1 rarely predicts).
+    if reserve_kinds:
+        for want_kind, want_n in reserve_kinds.items():
+            picked_for_kind = 0
+            for item in ranked:
+                if len(selected) >= top_k or picked_for_kind >= want_n:
+                    break
+                if str(item.get("label") or "") == want_kind and _accept(item):
+                    picked_for_kind += 1
+
+    # 2. Reserve rare-8 quota next (most ambiguous rare-predicting items).
     if rare_quota > 0:
         target_rare = min(rare_quota, top_k)
         for item in ranked:
@@ -177,7 +208,7 @@ def select_hard_examples(
             if item["touches_rare_8"]:
                 _accept(item)
 
-    # 2. Fill remaining budget strictly by global uncertainty rank.
+    # 3. Fill remaining budget strictly by global uncertainty rank.
     for item in ranked:
         if len(selected) >= top_k:
             break
@@ -272,6 +303,7 @@ def main() -> None:
     p.add_argument("--exclude-cache", default=None, help="panel_labeler JSONL cache; skips human-reviewed items.")
     p.add_argument("--top-k", type=int, default=2500)
     p.add_argument("--rare-quota", type=int, default=0, help="Reserve up to N slots for touches_rare_8 rows.")
+    p.add_argument("--reserve-kind", default="", help="Optional true-label quotas, e.g. 'action-needed:70,attack:50,redundancy:40'.")
     p.add_argument("--dedup-similar", type=float, default=0.0, help="Optional Jaccard threshold (e.g. 0.85) to drop near-dups.")
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--batch-size", type=int, default=64)
@@ -291,7 +323,11 @@ def main() -> None:
     )
     scored = score_candidates(rows, probs, kind_labels, pp, excluded_hashes=excluded)
     selected = select_hard_examples(
-        scored, top_k=args.top_k, rare_quota=args.rare_quota, dedup_similar=args.dedup_similar
+        scored,
+        top_k=args.top_k,
+        rare_quota=args.rare_quota,
+        reserve_kinds=parse_reserve_kinds(args.reserve_kind),
+        dedup_similar=args.dedup_similar,
     )
 
     out_path = Path(args.out)

@@ -11,6 +11,7 @@ cd "$REPO_ROOT"
 SPARK_HOST="${SPARK_HOST:-spark}"
 SPARK_REPO="${SPARK_REPO:-~/code/alertfold-classifier-log-encoder}"
 PANEL_CONFIG="${PANEL_CONFIG:-configs/panel_alertfold_v3.toml}"
+QWEN_SOFT_CACHE="${QWEN_SOFT_CACHE:-/Users/leon/.gemini/antigravity-cli/brain/d9461a64-1abb-4810-91d3-f31071ca22a0/scratch/unmatched_v3/cache.jsonl}"
 
 # ---------------------------------------------------------------------------
 # CLI defaults
@@ -27,10 +28,10 @@ ANNOTATORS=""
 REVIEWER="${USER:-human}"
 REVIEW_FILTER="priority"
 SKIP_REVIEW=0
-DEDUP_PAIRS="data/labels/v1_dedup_pairs.jsonl"
-ISSUE_PAIRS="data/labels/v1_issue_pairs.jsonl"
+DEDUP_PAIRS="data/labels/v2_dedup_pairs.jsonl"
+ISSUE_PAIRS="data/labels/v2_issue_pairs.jsonl"
 BATCH_SIZE=256
-EPOCHS=5
+EPOCHS=7
 SKIP_SYNC=0
 NO_SYSTEMD=0
 STATE_DIR=".stage2_state"
@@ -312,16 +313,16 @@ build_recovery_cmd() {
   if [ "$SKIP_REVIEW" -eq 1 ]; then
     cmd="$cmd --skip-review"
   fi
-  if [ "$DEDUP_PAIRS" != "data/labels/v1_dedup_pairs.jsonl" ]; then
+  if [ "$DEDUP_PAIRS" != "data/labels/v2_dedup_pairs.jsonl" ]; then
     cmd="$cmd --dedup-pairs $(printf '%q' "$DEDUP_PAIRS")"
   fi
-  if [ "$ISSUE_PAIRS" != "data/labels/v1_issue_pairs.jsonl" ]; then
+  if [ "$ISSUE_PAIRS" != "data/labels/v2_issue_pairs.jsonl" ]; then
     cmd="$cmd --issue-pairs $(printf '%q' "$ISSUE_PAIRS")"
   fi
   if [ "$BATCH_SIZE" -ne 256 ]; then
     cmd="$cmd --batch-size $BATCH_SIZE"
   fi
-  if [ "$EPOCHS" -ne 5 ]; then
+  if [ "$EPOCHS" -ne 7 ]; then
     cmd="$cmd --epochs $EPOCHS"
   fi
   if [ "$SKIP_SYNC" -eq 1 ]; then
@@ -398,6 +399,7 @@ exec_step() {
         --input data/splits/v1/train_templates.jsonl
         --top-k "$TOP_K"
         --rare-quota "$RARE_QUOTA"
+        --reserve-kind "action-needed:70,attack:50,redundancy:40"
       )
       if [ -f "data/labels/v2_panel_cache.jsonl" ]; then
         args+=(--exclude-cache data/labels/v2_panel_cache.jsonl)
@@ -468,11 +470,18 @@ exec_step() {
           run_cmd "${args[@]}"
         fi
       fi
-      run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" \
-        training/build_v1_templates.py \
-        --existing data/splits/v1/train_templates.jsonl \
-        --panel-overrides data/labels/v2_panel_consensus.jsonl \
-        --out data/labels/v2_templates.jsonl
+      args=(
+        training/build_v1_templates.py
+        --existing data/splits/v1/train_templates.jsonl
+        --panel-overrides data/labels/v2_panel_consensus.jsonl
+      )
+      if [ -f "$QWEN_SOFT_CACHE" ]; then
+        args+=(--qwen-soft-cache "$QWEN_SOFT_CACHE")
+      elif [ "$DRY_RUN" -eq 1 ]; then
+        printf '  # note: --qwen-soft-cache %s added when cache exists\n' "$QWEN_SOFT_CACHE"
+      fi
+      args+=(--out data/labels/v2_templates.jsonl)
+      run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" "${args[@]}"
       run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" \
         training/split_dataset.py \
         --templates data/labels/v2_templates.jsonl \
@@ -519,6 +528,11 @@ exec_step() {
         --batch-size "$BATCH_SIZE"
         --backbone-lr 3e-5
         --head-lr 1e-4
+        --issue-weight 0.8
+        --dedup-weight 0.8
+        --nature-weight 0.8
+        --kind-weight 0.8
+        --max-class-weight 3.5
         --train-templates data/splits/v2/train_templates.jsonl
         --train-dedup-pairs data/splits/v2/train_dedup_pairs.jsonl
         --train-issue-pairs data/splits/v2/train_issue_pairs.jsonl
@@ -555,6 +569,7 @@ exec_step() {
         training/eval_onnx_harness.py \
         --onnx onnx_artifacts/ettin17m_v2/model-gather-i8.onnx \
         --tokenizer-dir onnx_artifacts/ettin17m_v2 \
+        --val-templates data/splits/v2/val_templates.jsonl \
         --val-dedup-pairs data/splits/v2/val_dedup_pairs.jsonl \
         --val-issue-pairs data/splits/v2/val_issue_pairs.jsonl \
         --test-templates data/splits/v2/test_templates.jsonl \
@@ -578,6 +593,7 @@ exec_step() {
         printf '  # note: if v1 and v2 eval_report.json both exist, prints side-by-side metric diff\n'
       elif [ -f "onnx_artifacts/ettin17m_v1/eval_report.json" ] && [ -f "onnx_artifacts/ettin17m_v2/eval_report.json" ]; then
         run_cmd "${PY_CMD[@]}" -c '
+import math
 import json
 v1 = json.load(open("onnx_artifacts/ettin17m_v1/eval_report.json", encoding="utf-8"))
 v2 = json.load(open("onnx_artifacts/ettin17m_v2/eval_report.json", encoding="utf-8"))

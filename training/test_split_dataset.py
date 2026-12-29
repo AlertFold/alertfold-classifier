@@ -349,6 +349,39 @@ class TestSplitFreezeAndNatureSync(unittest.TestCase):
         with self.assertRaises(ValueError):
             sd.split_templates(real_rows + [collide_inc], val_ratio=0.2, test_ratio=0.2, seed=42, pin_synthetic_to_train=True)
 
+    def test_qwen_soft_cache_backfill_skips_overrides(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            pp = LogPreprocessor()
+            m1, m2, m3 = "alpha log one", "beta log two", "gamma log three"
+            h1 = template_hash(pp.mask_message(m1))
+            h2 = template_hash(pp.mask_message(m2))
+            h3 = template_hash(pp.mask_message(m3))
+            existing = d / "existing.jsonl"
+            existing.write_text(
+                "\n".join([
+                    json.dumps({"template_hash": h1, "raw_message": m1, "kind": "errors", "label_source": "consensus"}),
+                    json.dumps({"template_hash": h2, "raw_message": m2, "kind": "down", "label_source": "human_arbitration"}),
+                    json.dumps({"template_hash": h3, "raw_message": m3, "kind": "slow", "label_source": "consensus", "soft_probs": {"slow": 1.0}}),
+                ]) + "\n"
+            )
+            qcache = d / "qcache.jsonl"
+            qcache.write_text(
+                "\n".join([
+                    json.dumps({"template_hash": h1, "model_id": "qwen4-35b-a3b", "soft_probs": {"errors": 0.8, "slow": 0.2}}),
+                    json.dumps({"template_hash": h2, "model_id": "qwen4-35b-a3b", "soft_probs": {"other": 0.9, "errors": 0.1}}),
+                    json.dumps({"template_hash": h3, "model_id": "qwen4-35b-a3b", "soft_probs": {"errors": 1.0}}),
+                ]) + "\n"
+            )
+            rows, stats = bt.merge_templates(existing_paths=[existing], qwen_soft_cache_path=qcache)
+            by_h = {r["template_hash"]: r for r in rows}
+            # h1 gets qwen4 soft_probs; h2 (human_arbitration) is SKIPPED; h3 keeps its existing soft_probs!
+            self.assertEqual(by_h[h1]["soft_probs"], {"errors": 0.8, "slow": 0.2})
+            self.assertNotIn("soft_probs", by_h[h2])
+            self.assertEqual(by_h[h3]["soft_probs"], {"slow": 1.0})
+            self.assertEqual(stats["qwen_soft_backfilled"], 1)
+            self.assertEqual(stats["qwen_soft_skipped_override"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

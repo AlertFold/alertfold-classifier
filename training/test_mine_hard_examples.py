@@ -70,6 +70,22 @@ class TestMineHardExamples(unittest.TestCase):
         self.assertEqual(summary["selected"], 2)
         self.assertEqual(summary["rare_8_coverage"]["other"], 1)
 
+    def test_masked_template_preferred_and_reserve_kinds(self) -> None:
+        pp = LogPreprocessor()
+        rows = [
+            {"template_hash": "h1", "raw_message": "token Bearer secret123 expired", "masked_template": "token <TOKEN> expired", "kind": "action-needed"},
+            {"template_hash": "h2", "raw_message": "routine error spike", "masked_template": "routine error spike", "kind": "errors"},
+        ]
+        # h2 has tighter margin so pure margin mining would pick h2 unless action-needed is reserved.
+        probs = np.zeros((2, 22), dtype=np.float32)
+        probs[0, 0] = 0.90; probs[0, 1] = 0.10
+        probs[1, 0] = 0.51; probs[1, 1] = 0.49
+        scored = mhe.score_candidates(rows, probs, ["errors", "down"] + [f"k{i}" for i in range(20)], pp)
+        picked = mhe.select_hard_examples(scored, top_k=1, reserve_kinds=mhe.parse_reserve_kinds("action-needed:1"))
+        self.assertEqual([r["template_hash"] for r in picked], ["h1"])
+        self.assertEqual(picked[0]["text"], "token <TOKEN> expired")
+        self.assertNotIn("secret123", picked[0]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

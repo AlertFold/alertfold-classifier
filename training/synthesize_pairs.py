@@ -501,6 +501,8 @@ def assemble_dedup_records(
             (item.firing_text, item.cross_tool_paraphrase_text, 1.0, "cross_tool_paraphrase"),
             (item.firing_text, item.resolved_text, 0.9, "firing_resolved"),
             (item.firing_text, item.distinct_negative_text, 0.0, "hard_negative_distinct"),
+            (item.paraphrase_text, item.distinct_negative_text, 0.0, "hard_negative_paraphrase"),
+            (item.cross_tool_paraphrase_text, item.distinct_negative_text, 0.0, "hard_negative_cross_tool"),
         ]
         for raw_a, raw_b, score, ptype in candidates:
             safe_a = pp.scrub_secrets(raw_a)
