@@ -448,7 +448,10 @@ def go_text(node: str, names: dict[str, str]) -> str:
 
 def placeholder(node: str) -> str:
     """pod.Name is a pod, and err.Error() an error."""
-    words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta")]
+    words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta",
+                                                                                                                        "getName", "getNamespace", "getMetadata", "getSpec", "getStatus")]
+    if words[-1:] == ["getMessage"]:
+        words = ["error"]
     return "{{ " + (words[-1] if words else "error" if "Error" in node else "value") + " }}"
 
 
@@ -465,11 +468,52 @@ def written(text: str, values: list[str]) -> str:
     return re.sub(r"%%|%[-+#0-9.]*([a-zA-Z])", one, text)
 
 
+def go_files(folder) -> dict:
+    """The code of each file, without the comments, but not without what looks like one inside of a text."""
+    return {file: re.sub(rf"({GO}|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/", lambda part: part[1] or " ", file.read_text(), flags=re.S)
+            for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts}
+
+
+def pigsty(folder):
+    """Its descriptions are only the numbers and a link."""
+    for title, summary in prometheus(folder):
+        if title == title.split(" ")[0]:
+            yield title, summary
+
+
+def logs(folder):
+    """What a server warns about in its log: a format with its values, or a text and the error."""
+    for code in go_files(folder).values():
+        for call in re.finditer(r"(?<!fmt)(?<!errors)\.(?:\w*Warnf|\w*Errorf|Warn|Error|warn|error)\(", code):
+            given = arguments(code[call.end() - 1:])
+            if not given or not re.match(GO, given[0]):
+                continue
+            text = go_text(given[0], {})
+            text = written(text, given[1:]) if "%" in text else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
+            if says(text):
+                yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
+
+
+def strimzi(folder):
+    """Its rules, and what its operator warns about: in its log, and in the state of a cluster."""
+    yield from prometheus(folder)
+    for file in files(folder, ".java"):
+        code = file.read_text()
+        for call in re.finditer(r"LOGGER\.(?:warn|error)(?:Cr|Op)\(|buildWarningCondition\(", code):
+            given = arguments(code[call.end() - 1:])
+            state = call[0].startswith("build")
+            texts = [go_text(part, {}) for part in given]
+            message = next((n for n, text in enumerate(texts) if text and (n or not state)), None)
+            if message is None or not says(texts[message]):
+                continue
+            left = iter(given[message + 1:])
+            text = re.sub(r"\{\}|%[sd]", lambda _: placeholder(next(left, "value")), texts[message])
+            yield (texts[0], text) if state and texts[0] else (text, "")
+
+
 def events(folder):
     """What a program reports to Kubernetes, from the calls in its code: a reason and a message."""
-    # Without the comments, but not what looks like one inside of a text.
-    found = {file: re.sub(rf"({GO}|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/", lambda part: part[1] or " ", file.read_text(), flags=re.S)
-             for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts}
+    found = go_files(folder)
     # The names of the reasons start with a capital, and belong to a package: the files of one folder.
     packages = {}
     for file, code in found.items():
@@ -640,7 +684,8 @@ OTHERS = {
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
-    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona, "Sonarr/Sonarr": sonarr,
+    "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 

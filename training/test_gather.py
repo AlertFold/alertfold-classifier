@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import MAIL, WANTED, clean, english, events, failures, falco, go_text, message, parameters, percona, rule_texts, same, says, value, yunohost
+from gather import MAIL, WANTED, clean, english, events, failures, falco, go_text, logs, message, parameters, percona, rule_texts, same, says, strimzi, value, yunohost
 from raw import SOURCES
 from rough import ALL, KINDS, kind
 
@@ -261,6 +261,34 @@ func mount(pod *Pod) {
                 ("Completed", "Backup of {{ cluster }} completed ({{ getSize }})"),
                 ("SomethingElse", "Look at https://example.com/mount for more")])
 
+    def test_logs_of_a_server(self):
+        code = '''package x
+func run() {
+	s.Warnf("Stream '%s > %s' has %d messages", acc, stream, count)
+	// s.Warnf("Nobody logs this one")
+	lg.Warn("failed to send the snapshot", zap.String("to", id), zap.Error(err))
+	lg.Warn(name, zap.Error(err))
+	return fmt.Errorf("not in the log %v", err)
+}
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a.go").write_text(code)
+            self.assertEqual(list(logs(Path(folder))), [("Stream '{{ acc }} > {{ stream }}' has {{ count }} messages", ""), ("failed to send the snapshot: {{ error }}", "")])
+
+    def test_warnings_of_strimzi(self):
+        code = '''class X {
+    void run() {
+        LOGGER.warnCr(reconciliation, "Pod {} will be rolled, due to error: {}", podName, e.getMessage());
+        LOGGER.debugCr(reconciliation, "Nobody has to know this {}", podName);
+        conditions.add(StatusUtils.buildWarningCondition("KafkaStorage", "A cluster with a single node " +
+            "will lose data after a restart."));
+    }
+}
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "X.java").write_text(code)
+            self.assertEqual(list(strimzi(Path(folder))), [("Pod {{ podName }} will be rolled, due to error: {{ error }}", ""), ("KafkaStorage", "A cluster with a single node will lose data after a restart.")])
+
     def test_texts_of_go(self):
         for code, wanted in (('fmt.Sprintf("a %s", foo(bar', ""), ('fmt.Sprintf("failed: %s", err) + "!"', ""), ('errors.New("disk full")', ""), ('strings.TrimPrefix(msg, "err: ")', ""),
                              ('"Disk " + disk.Name + " is full"', "Disk {{ disk }} is full"), ('fmt.Sprintf("Usage %d%%free of %s", used, disk)', "Usage {{ count }}%free of {{ disk }}"),
@@ -303,6 +331,12 @@ func mount() {
             for text, _ in yunohost(Path(folder)):
                 part, percent, total = (float(number) for number in re.findall(r"\d+(?:\.\d+)?", text))
                 self.assertAlmostEqual(100 * part / total, percent, delta=0.6, msg=text)
+
+    def test_words_of_nats(self):
+        for title, wanted in {"CRITICAL ORDERS Crit:1 replicas offline": "redundancy", "CRITICAL JetStream Crit:94% storage": "capacity", "CRITICAL mailer Crit:Ack Pending: 1000": "slow",
+                              "[RAFT] Stream ORDERS lost quorum of 3 peers": "down", "[RAFT] Stream ORDERS elected nats-1 of 3 peers": "other", "[Restore Complete] ORDERS restored 812 MiB bytes": "success"}.items():
+            self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
+        self.assertIn(fill("silent for {{ $g.brokerDownFor }}", ""), [f"silent for {time}" for time in values("duration")])
 
     def test_words_of_a_name(self):
         for title, wanted in {"SparesMissing event on /dev/md0:backup-1": "redundancy", "FailSpare event on /dev/md0:backup-1": "redundancy", "Backup of backup-1 failed": "job-failed",

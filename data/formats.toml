@@ -435,6 +435,36 @@ formats = [
   ["notification-email/email.yaml", "CrowdSec Notification", "{attacker} will get {ban} for next {ban_time} for triggering {scenario} on machine {host}."],
 ]
 
+[[tool]]
+name = "nats-io/jsm.go"
+folder = ""
+formats = [
+  ["api/jetstream/advisory/stream_quorum_lost.go", "[RAFT] Stream {stream} lost quorum of {peers} peers", ""],
+  ["api/jetstream/advisory/cosumer_quorum_lost.go", "[RAFT] Consumer {stream} > {consumer} lost quorum of {peers} peers", ""],
+  ["api/jetstream/advisory/stream_leader_elected.go", "[RAFT] Stream {stream} elected {broker} of {peers} peers", ""],
+  ["api/jetstream/advisory/consumer_leader_elected.go", "[RAFT] Consumer {stream} > {consumer} elected {broker} of {peers} peers", ""],
+  ["api/jetstream/advisory/domain_leader_elected.go", "[RAFT] Domain leader elected {broker} in cluster {nats}", ""],
+  ["api/jetstream/advisory/server_out_of_space.go", "[Out of Space] {broker} in cluster {nats} ran out of disk space", ""],
+  ["api/jetstream/advisory/server_removed.go", "[Server Removed] {broker} in cluster {nats} was removed", ""],
+  ["api/jetstream/advisory/max_deliver.go", "[JS Max Deliveries] {stream} ({dozen}) > {consumer}: {few} deliveries", ""],
+  ["api/jetstream/advisory/terminated.go", "[JS Delivery Terminated] {stream} ({dozen}) > {consumer}: {few} deliveries", ""],
+  ["api/jetstream/advisory/nak.go", "[JS Delivery NAKed] {stream} ({dozen}) > {consumer}: {few} deliveries", ""],
+  ["api/jetstream/advisory/api_limit_reached.go", "[JS API Limit] {broker} discarded {messages} messages", ""],
+  ["api/jetstream/advisory/snapshot_complete.go", "[Snapshot {failed}] {stream}", ""],
+  ["api/jetstream/advisory/snapshot_complete.go", "[Snapshot Complete] {stream}", ""],
+  ["api/jetstream/advisory/restore_complete.go", "[Restore Complete] {stream} restored {size} bytes", ""],
+  ["api/jetstream/advisory/consumer_pause.go", "[Consumer Pause] Consumer: {stream} > {consumer} Paused: {yes}", ""],
+  ["api/jetstream/advisory/stream_batch_abandoned.go", "[Batch Abandoned] {stream} abandoned batch {dozen}: {abandoned}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_crit}", ""],
+  ["monitor/consumer.go", "{critical} {consumer} Crit:{consumer_crit}", ""],
+  ["monitor/meta.go", "{critical} {meta} Crit:{meta_crit}", ""],
+  ["monitor/js_account.go", "{critical} {jetstream} Crit:{jetstream_crit}", ""],
+  ["monitor/js_account.go", "{warning} {jetstream} Warn:{jetstream_warn}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_crit}", ""],
+  ["monitor/credentials.go", "{critical} {credential} Crit:{credential_crit}", ""],
+  ["monitor/stream.go", "{ok} {stream} OK:{stream_ok}", ""],
+]
+
 [support]
 name = "endoflife-date/endoflife.date"
 before = [
@@ -550,6 +580,30 @@ jail = ["sshd", "sshd", "nginx-http-auth", "nginx-botsearch", "apache-auth", "ap
 scenario = ["crowdsecurity/ssh-bf", "crowdsecurity/ssh-slow-bf", "crowdsecurity/http-probing", "crowdsecurity/http-crawl-non_statics", "crowdsecurity/http-sensitive-files", "crowdsecurity/http-bad-user-agent", "crowdsecurity/http-cve-2021-41773", "crowdsecurity/http-path-traversal-probing", "crowdsecurity/postfix-spam", "crowdsecurity/iptables-scan-multi_ports", "crowdsecurity/http-admin-interface-probing", "crowdsecurity/grafana-cve-2021-43798"]
 ban = ["ban", "ban", "captcha"]
 ban_time = ["4h", "12h", "24h", "168h"]
+# Of NATS. After Crit: and Warn: comes what monitor/ of jsm.go says.
+stream = ["ORDERS", "EVENTS", "INVOICES", "EMAILS", "PAYMENTS"]
+consumer = ["billing-worker", "mailer", "archiver", "webhooks", "search-index"]
+broker = ["nats-0", "nats-1", "nats-2"]
+nats = ["acme-nats", "nats-main"]
+peers = ["3", "5"]
+messages = ["12", "340", "1,204"]
+yes = ["true"]
+abandoned = ["timeout", "incomplete"]
+critical = ["CRITICAL"]
+warning = ["WARNING"]
+ok = ["OK"]
+failed = ["Failed"]
+meta = ["JetStream Meta Cluster"]
+jetstream = ["JetStream"]
+credential = ["Credential"]
+stream_crit = ["No leader", "1 replicas offline", "1 replicas lagged", "2 replicas inactive", "Expected 3 replicas got 2", "Mirror Lag 5210", "1 sources are inactive", "2 sources are lagged", "No messages", "Last message 2h31m0s ago", "Stream is not clustered"]
+stream_ok = ["3 current replicas", "1204 messages"]
+consumer_crit = ["Ack Pending: 1000", "Unprocessed Messages: 48210", "Redelivered: 312", "Waiting Pulls: 0", "Last delivery 1h6m0s ago", "Last ack 42m0s ago", "No acks", "No deliveries"]
+meta_crit = ["No leader", "1 offline", "1 not current", "2 lagged more than 100 ops", "1 inactive more than 1m0s", "2 peers of expected 3"]
+jetstream_crit = ["94% storage", "96% memory", "91% streams", "3 unhealthy streams", "storage: exceed server limits"]
+jetstream_warn = ["82% storage", "78% memory", "80% consumers"]
+server_crit = ["JetStream not enabled", "TLS not required", "Authentication not required", "no data received", "Up 42.00s", "CPU 97.00", "Slow Consumers 14.00", "nats-0 TLS certificate expires in 71h12m0s (expires_at=2027-01-01T00:00:00Z)"]
+credential_crit = ["expires sooner than 7d0h0m0s", "credential not accessible"]
 
 [values.package]
 name = ["openssl", "linux-image-amd64", "nginx", "postgresql-17", "curl", "openssh-server", "libc6"]

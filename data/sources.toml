@@ -106,10 +106,10 @@ files = ["/docs/src/samples/monitoring/", "/internal/**/*.go", "/pkg/**/*.go"]
 name = "strimzi/strimzi-kafka-operator"
 group = "Prometheus rules"
 use = "alerts"
-what = "Kafka"
+what = "Kafka: its rules, and what its operator warns about"
 license = "Apache-2.0"
 commit = "c1a8b31beeb25be98d0ba81d98442132917e327e"
-files = ["/examples/metrics/"]
+files = ["/examples/metrics/", "/cluster-operator/src/main/java/**/*.java"]
 
 [[repository]]
 name = "VictoriaMetrics/VictoriaMetrics"
@@ -191,6 +191,87 @@ what = "What Wikimedia's teams are told about its servers"
 license = "Apache-2.0"
 commit = "a47ff9b96ed769aa18c9c5d1ee6ef12288adbb0b"
 files = ["/team-*/*.yaml", "!*_test.yaml"]
+
+[[repository]]
+name = "truvity/nats"
+group = "Prometheus rules"
+use = "alerts"
+what = "NATS and JetStream"
+license = "MIT"
+commit = "32888ae457b85ab0cde51cdc0bbb0410d93630e7"
+files = ["/charts/nats-broker/templates/alerts.yaml"]
+
+[[repository]]
+name = "pgsty/pigsty"
+group = "Prometheus rules"
+use = "alerts"
+what = "PostgreSQL, etcd, Kafka, Redis, MinIO and servers"
+license = "Apache-2.0"
+commit = "877a2a7c429bbea745e3f41194930d02fb657fd4"
+files = ["/files/victoria/rules/*.yml"]
+
+[[repository]]
+name = "cozystack/cozystack"
+group = "Prometheus rules"
+use = "alerts"
+what = "etcd, Kafka, PostgreSQL and clusters"
+license = "Apache-2.0"
+commit = "864df05fb8786b2c07d15563d8da6af9479c2b4a"
+files = ["/packages/apps/postgres/templates/prometheus-rules.yaml", "/packages/extra/etcd/templates/prometheus-rules.yaml", "/packages/system/kafka-operator/alerts/*.yaml", "/packages/system/keda/templates/alerts.yaml", "/packages/system/monitoring-agents/alerts/*.yaml"]
+
+[[repository]]
+name = "AutoMQ/automq"
+group = "Prometheus rules"
+use = "alerts"
+what = "Kafka"
+license = "Apache-2.0"
+commit = "93b9ed8383e4480b32f245ac666618d840e80289"
+files = ["/docker/telemetry/prometheus/rules/*.yml"]
+
+[[repository]]
+name = "redpanda-data/observability"
+group = "Prometheus rules"
+use = "alerts"
+what = "Redpanda, which speaks like Kafka"
+license = "Apache-2.0"
+commit = "a893cc87dc4f0d4e2a0231912542d724c7314d93"
+files = ["/demo/config/alert-definitions.yml", "/demo/config/prometheus/alert-rules.yml"]
+
+[[repository]]
+name = "confluentinc/jmx-monitoring-stacks"
+group = "Prometheus rules"
+use = "alerts"
+what = "Kafka, Kafka Connect and ZooKeeper"
+license = "Apache-2.0"
+commit = "f376263fc6d7270185ab6abab9a8c379079e2a92"
+files = ["/jmxexporter-prometheus-grafana/assets/prometheus/prometheus-alerts/*.yml", "/jmxexporter-prometheus-grafana/assets/prometheus/prometheus-config/alert.rules"]
+
+[[repository]]
+name = "nats-io/nats-server"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What NATS warns about in its log"
+license = "Apache-2.0"
+commit = "164418744058e704ded16bd015c6804e6c06b5c0"
+files = ["/server/*.go"]
+
+[[repository]]
+name = "nats-io/jsm.go"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Notices of JetStream, and what `nats server check` finds"
+license = "Apache-2.0"
+commit = "4603604f5d72929f8d591d2966a7c377356e3fca"
+files = ["/api/jetstream/advisory/*.go", "/monitor/*.go"]
+
+[[repository]]
+name = "etcd-io/etcd"
+group = "Alerts of other tools"
+use = "alerts"
+what = "What etcd warns about in its log"
+license = "Apache-2.0"
+commit = "ebc79446e22b1771bc940bc5833cb7f5ecf01383"
+files = ["/server/auth/*.go", "/server/etcdserver/**/*.go", "/server/storage/**/*.go"]
 
 [[repository]]
 name = "Altinity/clickhouse-operator"

@@ -86,6 +86,8 @@ def fill(text: str, key: str | None = "") -> str:
         if "humanizeduration" in inside.lower():
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
+        if re.search(r"[a-z]For$|\.(for|window)$", inside):
+            name = "duration"
         some = values(name)
         if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
             some = WORDS["value"]
