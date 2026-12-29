@@ -122,8 +122,7 @@ scripts/image.sh        # builds and tests the container image; `publish` pushes
 ```
 
 *(Note: `tests/service.rs` tests the legacy `0.0.1` `card.json` bundle in `models/small`, which is
-not committed. Before running `scripts/image.sh` for a `0.0.2` release, copy the `ettin17m_v2`
-bundle into `models/small` or update `Dockerfile`'s `COPY models/small /models/small`.)*
+not committed. `Dockerfile` and `scripts/image.sh` bundle `onnx_artifacts/ettin17m_v2` directly.)*
 
 ## Train it again
 

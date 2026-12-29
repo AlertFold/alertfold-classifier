@@ -20,9 +20,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=cl
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY LICENSE licenses/ /usr/share/licenses/alertfold-classifier/
 COPY --from=build /LIBRARIES /usr/share/licenses/alertfold-classifier/LIBRARIES
-COPY models/small /models/small
+COPY onnx_artifacts/ettin17m_v2 /models/ettin17m_v2
 COPY --from=build /alertfold-classifier /usr/local/bin/
-ENV CLASSIFIER_MODEL=/models/small CLASSIFIER_LISTEN=0.0.0.0:8090
+ENV CLASSIFIER_MODEL=/models/ettin17m_v2 CLASSIFIER_LISTEN=0.0.0.0:8090
 EXPOSE 8090
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --start-interval=1s CMD ["alertfold-classifier", "health"]
 ENTRYPOINT ["alertfold-classifier"]

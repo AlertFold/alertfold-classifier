@@ -1,6 +1,6 @@
 [package]
 name = "alertfold-classifier"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2024"
 description = "Finds the nature of an alert when its source doesn't say it"
 license = "AGPL-3.0-only"

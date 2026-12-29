@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Docker image, with the model in it, and tests it. Needs Docker with buildx,
-# curl, jq, Trivy and the model in models/small.
+# curl, jq, Trivy and the verified bundle in onnx_artifacts/ettin17m_v2.
 #
 #   scripts/image.sh           build alertfold-classifier:dev for this computer
 #   scripts/image.sh all       the same for amd64 and arm64
@@ -13,6 +13,7 @@ name=ghcr.io/alertfold/alertfold-classifier
 source=https://github.com/AlertFold/alertfold-classifier
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 revision=$(git rev-parse HEAD)
+model_dir=${CLASSIFIER_MODEL_DIR:-onnx_artifacts/ettin17m_v2}
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -23,8 +24,11 @@ case "$command" in
     *) die "unknown command: $command. Use build, all or publish" ;;
 esac
 command -v trivy >/dev/null || die "Trivy is not installed: https://trivy.dev"
-[[ "$(jq .final models/small/card.json)" = true ]] || die "models/small is not the final model: train it with --final"
-model=$(shasum -a 256 models/small/model.onnx | cut -d' ' -f1)
+[[ -f "$model_dir/manifest.json" && -f "$model_dir/model-gather-i8.onnx" && -f "$model_dir/tokenizer.json" ]] \
+    || die "$model_dir is missing manifest.json, model-gather-i8.onnx, or tokenizer.json"
+[[ "$(jq -r .parity_passed "$model_dir/rust_verify_report.json")" = true ]] \
+    || die "$model_dir failed rust_verify_report.json parity_passed gate"
+model=$(shasum -a 256 "$model_dir/model-gather-i8.onnx" | cut -d' ' -f1)
 
 if [[ "$command" = publish ]]; then
     [[ -z "$(git status --porcelain)" ]] || die "there are changes without a commit"
@@ -65,6 +69,7 @@ try() {
     answer=$(curl -fsS -m 10 "http://127.0.0.1:${port##*:}/v1/classify" -H 'Content-Type: application/json' \
         -d '{"title": "New release: traefik v3.8.2"}')
     [[ "$(jq -r .nature <<<"$answer")" = update ]] || die "$image answered $answer"
+    jq -e '.kind != null and .temperature > 0' <<<"$answer" >/dev/null || die "$image missing manifest fields: $answer"
     docker stop -t 10 "$container" >/dev/null
     [[ "$(docker inspect -f '{{.State.ExitCode}}' "$container")" = 0 ]] || die "$image did not stop well"
     clean
