@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import MAIL, WANTED, clean, english, events, failures, falco, message, parameters, percona, rule_texts, same, says, value, yunohost
+from gather import MAIL, WANTED, clean, english, events, failures, falco, go_text, message, parameters, percona, rule_texts, same, says, value, yunohost
 from raw import SOURCES
 from rough import ALL, KINDS, kind
 
@@ -242,7 +242,8 @@ import (
 func other() { message := "Not this one here" }
 func mount(pod *Pod) {
 	r.Eventf(pod, v1.EventTypeWarning, events.FailedMount, "Unable to mount %q of %s, retry %d: %v", volume, pod.Name, tries, err)
-	message := fmt.Sprintf("Backup of %s completed", cluster.Name)
+	message := fmt.Sprintf("Backup of %s completed (%s)",
+		cluster.Name, getSize(disk))
 	r.Event(cluster, "Normal", "Completed", message)
 	r.Event(cluster, corev1.EventTypeWarning, other.FailedMount, "Look at https://example.com/mount for more")
 	r.Event(cluster, corev1.EventTypeWarning, "Unknown", err.Error())
@@ -257,16 +258,38 @@ func mount(pod *Pod) {
             (Path(folder) / "a_test.go").write_text(code)
             self.assertEqual(list(events(Path(folder))), [
                 ("FailedMountVolume", "Unable to mount {{ volume }} of {{ pod }}, retry {{ count }}: {{ err }}"),
-                ("Completed", "Backup of {{ cluster }} completed"),
+                ("Completed", "Backup of {{ cluster }} completed ({{ getSize }})"),
                 ("SomethingElse", "Look at https://example.com/mount for more")])
 
+    def test_texts_of_go(self):
+        for code, wanted in (('fmt.Sprintf("a %s", foo(bar', ""), ('fmt.Sprintf("failed: %s", err) + "!"', ""), ('errors.New("disk full")', ""), ('strings.TrimPrefix(msg, "err: ")', ""),
+                             ('"Disk " + disk.Name + " is full"', "Disk {{ disk }} is full"), ('fmt.Sprintf("Usage %d%%free of %s", used, disk)', "Usage {{ count }}%free of {{ disk }}"),
+                             ('fmt.Sprintf("%d%%")', "{{ count }}%"), ('fmt.Sprintf("v%s: %v", 2, err.Error())', "v{{ value }}: {{ err }}"), ('string(reason)', "")):
+            self.assertEqual(go_text(code, {}), wanted, code)
+        code = '''package x
+import names "example.com/shop/names"
+var all = []string{
+	"example.com/shop/other",
+}
+func mount() {
+	r.Event(pod, "Warning", other.Reason, "The disk is 80%full already")
+	r.Event(pod, "Warning", names.Reason, "The disk is 100%done")
+}
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a.go").write_text(code)
+            for package in ("names", "other"):
+                (Path(folder) / package).mkdir()
+                (Path(folder) / package / "a.go").write_text(f'package {package}\nconst (\n\tReason = "From{package}"\n)\n')
+            self.assertEqual(list(events(Path(folder))), [("The disk is 80%full already", ""), ("Fromnames", "The disk is 100%done")])
+
     def test_numbered_fields(self):
-        for code, wanted in (("'{1} of {0}'.format(host, disk)", "{{ disk }} of {{ host }}"), ("'{} of {}'.format(disk, host)", "{{ disk }} of {{ host }}"), ("'{disk:>4}'.format(disk=x)", "{{ disk }}")):
+        for code, wanted in (("'{1} of {0}'.format(host, disk)", "{{ disk }} of {{ host }}"), ("'{} of {}'.format(disk, host)", "{{ disk }} of {{ host }}"), ("'{disk:>4}'.format(disk=x)", "{{ disk }}"), ("'{{a}} {0} times'.format(3)", "{a} {{ value }} times")):
             self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):

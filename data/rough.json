@@ -1,12 +1,12 @@
 {
  "sources": "97b6691092fd",
- "texts": 49357,
- "taken": 19588,
+ "texts": 49351,
+ "taken": 19582,
  "formats": 242,
  "variations": 2809,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8762,
+ "unknown": 8761,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -20,17 +20,17 @@
    "variations": 213,
    "sources": 32
   },
+  "action-needed": {
+   "nature": "task",
+   "texts": 196,
+   "variations": 51,
+   "sources": 40
+  },
   "end-of-support": {
    "nature": "update",
    "texts": 196,
    "variations": 429,
    "sources": 24
-  },
-  "action-needed": {
-   "nature": "task",
-   "texts": 197,
-   "variations": 51,
-   "sources": 40
   },
   "deadline": {
    "nature": "task",
@@ -70,9 +70,9 @@
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 537,
+   "texts": 534,
    "variations": 221,
-   "sources": 49
+   "sources": 48
   },
   "attack": {
    "nature": "security",
@@ -100,7 +100,7 @@
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 2102,
+   "texts": 2100,
    "variations": 42,
    "sources": 61
   },
@@ -130,7 +130,7 @@
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5391,
+   "texts": 5392,
    "variations": 0,
    "sources": 54
   },

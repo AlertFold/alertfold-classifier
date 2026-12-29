@@ -29,9 +29,9 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 49,115 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 49,109 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,762 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,761 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 242 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -41,25 +41,25 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 |---|---|---|---|---|---|
 | `installed` | update | 105 | 162 | 21 | **Look for more** |
 | `available` | update | 130 | 213 | 32 | **Look for more** |
+| `action-needed` | task | 196 | 51 | 40 | **Look for more** |
 | `end-of-support` | update | 196 | 429 | 24 | Enough with variations |
-| `action-needed` | task | 197 | 51 | 40 | **Look for more** |
 | `deadline` | task | 330 | 93 | 33 | **Look for more** |
 | `redundancy` | degradation | 379 | 125 | 41 | Enough with variations |
 | `success` | none | 415 | 451 | 47 | Enough with variations |
 | `no-data` | outage | 447 | 15 | 38 | **Look for more** |
 | `job-failed` | task | 457 | 384 | 56 | Enough with variations |
 | `other` | none | 463 | 66 | 23 | Enough with variations |
-| `deploy-failed` | task | 537 | 221 | 49 | Enough |
+| `deploy-failed` | task | 534 | 221 | 48 | Enough |
 | `attack` | security | 719 | 95 | 17 | Enough |
 | `unreachable` | outage | 1,364 | 5 | 34 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
 | `hardware` | degradation | 1,782 | 0 | 27 | Enough |
-| `capacity` | degradation | 2,102 | 42 | 61 | Enough |
+| `capacity` | degradation | 2,100 | 42 | 61 | Enough |
 | `software-flaw` | vulnerability | 2,108 | 0 | 6 | Enough |
 | `down` | outage | 3,332 | 51 | 58 | Enough |
 | `misconfiguration` | vulnerability | 3,671 | 0 | 27 | Enough |
 | `intrusion` | security | 4,535 | 0 | 16 | Enough |
-| `slow` | degradation | 5,391 | 0 | 54 | Enough |
+| `slow` | degradation | 5,392 | 0 | 54 | Enough |
 | `errors` | degradation | 10,497 | 165 | 80 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.

@@ -282,10 +282,12 @@ def message(node: ast.expr) -> str:
         left = iter(given)
 
         def field(match):
+            if match[1] is None:
+                return match[0][0]     # {{ and }} are one of them
             name = re.split(r"[:!]", match[1])[0] or next(left, "value")
             return placeholder(given[int(name)] if name.isdigit() and int(name) < len(given) else name)
 
-        return re.sub(r"\{([^{}]*)\}", field, node.func.value.value)
+        return re.sub(r"\{\{|\}\}|\{([^{}]*)\}", field, node.func.value.value)
     if not isinstance(node, ast.JoinedStr):
         return "{{ value }}"
     text = ""
@@ -420,14 +422,26 @@ def arguments(text: str) -> list[str]:
     return parts
 
 
+def closes(text: str) -> int:
+    """Where the first parenthesis of a text of Go closes. 0 if it doesn't."""
+    depth = 0
+    for found in re.finditer(rf"{GO}|[()]", text):
+        depth += {"(": 1, ")": -1}.get(found[0], 0)
+        if depth == 0 and found[0] == ")":
+            return found.end()
+    return 0
+
+
 def go_text(node: str, names: dict[str, str]) -> str:
     """The text that an expression of Go gives, with a placeholder for each value. Empty if it isn't in the code."""
     node = node.strip()
     if call := re.match(r"(fmt\.Sprintf|string)\(", node):
-        first, *others = arguments(node[call.end() - 1:])
-        return written(go_text(first, names), others) if others else go_text(first, names)
+        # Empty if something comes after it.
+        given = arguments(node[call.end() - 1:]) if closes(node) == len(node) else []
+        return "" if not given else written(go_text(given[0], names), given[1:]) if call[1] != "string" else go_text(given[0], names)
     pieces = [piece for piece in re.split(rf"({GO})|\+", node) if piece and piece.strip()]
-    if any(piece[0] in '"`' for piece in pieces):
+    # A text that another function gets, like in errors.New("full"), isn't a part of ours.
+    if any(piece[0] in '"`' for piece in pieces) and all(piece[0] in '"`' or piece.count("(") == piece.count(")") for piece in pieces):
         return "".join(piece[1:-1].replace('\\"', '"') if piece[0] in '"`' else placeholder(piece) for piece in pieces)
     return names.get(node, "") if re.fullmatch(r"[\w.]+", node) else ""
 
@@ -435,13 +449,20 @@ def go_text(node: str, names: dict[str, str]) -> str:
 def placeholder(node: str) -> str:
     """pod.Name is a pod, and err.Error() an error."""
     words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta")]
-    return "{{ " + (words[-1] if words else "error") + " }}"
+    return "{{ " + (words[-1] if words else "error" if "Error" in node else "value") + " }}"
 
 
 def written(text: str, values: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
     left = iter(values)
-    return re.sub(r"%[-+#0-9.]*([a-zA-Z])", lambda sign: "{{ count }}" if [value := next(left, "value")] and sign[1] == "d" else placeholder(value), text)
+
+    def one(sign):
+        if not sign[1]:
+            return "%"
+        value = next(left, "value")
+        return "{{ count }}" if sign[1] == "d" else placeholder(value)
+
+    return re.sub(r"%%|%[-+#0-9.]*([a-zA-Z])", one, text)
 
 
 def events(folder):
@@ -455,7 +476,8 @@ def events(folder):
         packages.setdefault(file.parent.relative_to(folder).as_posix(), {}).update(re.findall(r'^\s*([A-Z]\w*)(?:\s+[\w.]+)?\s*=\s*"([^"\n]+)"', code, re.M))
     for file, code in found.items():
         shared = dict(packages[file.parent.relative_to(folder).as_posix()])
-        for alias, path in re.findall(r'^\s*(?:import\s+)?(?:(\w+)\s+)?"([\w./-]+)"\s*$', code, re.M):
+        imports = "\n".join(one or many for one, many in re.findall(r"^import\s+(?:([^(\n]+)|\(([^)]*)\))", code, re.M))
+        for alias, path in re.findall(r'^\s*(?:(\w+)\s+)?"([\w./-]+)"', imports, re.M):
             if package := max((name for name in packages if f"/{path}".endswith(f"/{name}")), key=len, default=None):
                 shared |= {f"{alias or path.rsplit('/', 1)[-1]}.{name}": text for name, text in packages[package].items()}
         for call in re.finditer(r"\.(?:Annotated)?(?:Event|Warn|Normal)f?\(", code):
@@ -466,16 +488,21 @@ def events(folder):
             # A message can be a variable: its last value before the call, in the same function.
             names = dict(shared)
             before = code[max(code.rfind("\nfunc ", 0, call.start()), 0):call.start()]
-            for name, value in re.findall(rf"^\s*([a-z]\w*)\s*:?=\s*((?:fmt\.Sprintf\(|(?={GO})).*)", before, re.M):
-                names[name] = go_text(value if value.count("(") == value.count(")") else value + ")", shared)
+            for given_name in re.finditer(rf"^\s*([a-z]\w*)\s*:?=\s*(fmt\.Sprintf\(|(?={GO}).*)", before, re.M):
+                value = given_name[2]
+                if value == "fmt.Sprintf(":     # its values can be in the next lines
+                    rest = before[given_name.start(2):]
+                    value = rest[:closes(rest)]
+                names[given_name[1]] = go_text(value, shared)
             option = re.search(r"EventReason:\s*([^,}]+)", given[kind])
             texts = [go_text(part, names) for part in given[kind + 1:]]
             message = next((n for n, text in enumerate(texts) if " " in text or "%" in text), None)
             if message is None:
                 continue
             reason = go_text(option[1], names) if option else next((text for text in texts[:message] if text), "")
-            text = re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", written(texts[message], given[kind + 2 + message:]))
-            if says(text):
+            text = re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", written(texts[message], given[kind + 2 + message:]) if call[0].endswith("f(") else texts[message])
+            # The values that we fill in don't fit what these say about them.
+            if says(text) and not re.search("mismatching|below required", text):
                 yield (reason, text) if re.search(r"[A-Za-z]{3}", reason) and "{" not in reason else (text, "")
 
 
@@ -651,7 +678,7 @@ def clean(text: str, key: str | None, template: bool = True) -> str:
     quotes = len(re.findall(r"(?<!\w)'|'(?!\w)", text))
     if quotes == 2 and text[0] == text[-1] == "'":
         text = text[1:-1]
-    elif quotes % 2 and text[-1] == "'" and (text[0] != "'" or text[-2:-1] in ".:!?"):
+    elif quotes % 2 and text[-1] == "'" and (text[0] != "'" or len(text) < 2 or text[-2] in ".:!?"):
         text = text[:-1]
     elif quotes % 2 and text[0] == "'":
         text = text[1:]
