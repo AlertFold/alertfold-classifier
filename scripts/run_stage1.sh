@@ -224,7 +224,7 @@ if [ -n "${PY:-}" ]; then
 elif [ -x "/Users/leon/code/alertfold-classifier/.venv/bin/python" ]; then
   PY_CMD=("/Users/leon/code/alertfold-classifier/.venv/bin/python")
 elif [ -x ".venv/bin/python" ]; then
-  PY_CMD=(".venv/bin/python")
+  PY_CMD=("$REPO_ROOT/.venv/bin/python")
 else
   PY_CMD=("uv" "run" "python")
 fi
@@ -447,8 +447,12 @@ exec_step() {
         --resume
       )
       if [ "$NO_SYSTEMD" -eq 0 ]; then
-        run_env_cmd "PYTHONPATH=training" -- \
-          systemd-run --user --wait --collect -p MemoryMax=100G -p MemorySwapMax=0 -p OOMScoreAdjust=500 \
+        run_cmd \
+          systemd-run --user --wait --collect --pipe \
+          --working-directory="$REPO_ROOT" \
+          --setenv="PYTHONPATH=$REPO_ROOT/training" \
+          --setenv="HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-0}" \
+          -p MemoryMax=100G -p MemorySwapMax=0 -p OOMScoreAdjust=500 \
           "${args[@]}"
       else
         run_env_cmd "PYTHONPATH=training" -- "${args[@]}"
