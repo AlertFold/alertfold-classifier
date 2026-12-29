@@ -487,10 +487,10 @@ def calls(names: str, code: str):
 def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     """The last text of each variable in a piece of Go. Empty if the code doesn't say it."""
     names = {}
-    for found in re.finditer(r"^[ \t]*([\w, ]+)([+:]?)=(?!=)[ \t]*(.*)", before, re.M):
-        value = found[3]
+    for found in re.finditer(r"^([\w, \t]+)([+:]?)=(?!=)(.*)", before, re.M):
+        value = re.match(rf"(?:{GO}|[^;\"`])*", found[3].strip())[0]     # without the condition of an if
         if value.startswith("fmt.Sprintf("):     # its values can be in the next lines
-            rest = before[found.start(3):]
+            rest = before[found.start(3):].lstrip()
             value = rest[:closes(rest)]
         left = [part.split()[-1] for part in found[1].split(",") if part.strip()]     # without var or if
         text = go_text(value, shared) if len(left) == 1 else ""
@@ -737,6 +737,16 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
                    r"| (detects?|identifies|monitors for|looks for|alerts (on|when)|generically detects)|^(Detects?|Identifies|Finds))( when)? ", re.I)
 
 
+def without_links(text: str) -> str:
+    """Without the links, and without a sentence that only says where the link is, like "Check https://…"."""
+    # What closes the sentence or the parenthesis isn't part of the link.
+    text = re.sub(r"<?https?://\S+", lambda link: "\0" + re.search(r"[).,]*$", link[0].replace(">", ""))[0].replace(",", ""), text)
+    text = re.sub(r" ?\([^()]*\0\)", "", text)
+    first, *others = re.split(r"(?<=[.!?\0]) ", text)
+    others = [part for part in others if not re.search(r"\b(check|see|at|in|the|here) \0\.?$", part, re.I)]
+    return " ".join([first, *others]).replace("\0", "")
+
+
 # What a file says when its rule is in another one now.
 MOVED = re.compile(r"\W*As part of content migration", re.I)
 
@@ -747,8 +757,7 @@ def clean(text: str, key: str | None, template: bool = True) -> str:
     if MOVED.match(text):
         return ""
     text = fill(text, key) if template else " ".join(text.split())
-    # Without the links, and without a sentence that only says where the link is: "Check https://…"
-    text = re.sub(r"(?:(?<=[.!?] )[^.!?]*\b(?:check|see|at|in|the|here) )?<?https?://\S+?>?(?=\.?(?:\s|$))", "", text, flags=re.I)
+    text = without_links(text)
     text = re.sub(r"(?<=[\w)]):? ([.,])(?=\s|$)", r"\1", re.sub(r"(?<=[.!?]) \.(?=\s|$)", "", " ".join(text.split()))).replace("`", "").replace("**", "").strip(" -:|")
     if about := ABOUT.match(text.lstrip("'")):
         text = text.lstrip("'")[about.end():]

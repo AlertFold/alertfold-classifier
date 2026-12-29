@@ -326,13 +326,14 @@ func mount() {
 		ready, wanted, cerr, detail)
 	var four = "Waiting for " + time.Since(start).Round(time.Second)
 	four += explain()
+	if six := "It is down"; six != "" {
 	if five := unknown + "certificate is not a CA"; five == "" {
 	r.Event(pod, "Warning", "Rollout", three)
 	r.Event(pod, "Warning", "Later", one)
 """
         names = assigned(code, {})
-        self.assertEqual({name: names[name] for name in ("one", "two", "three", "four", "five")},
-                         {"one": "", "two": "", "three": "Rollout is not healthy: {{ count }} of {{ count2 }} pods, {{ error }}", "four": "", "five": ""})
+        self.assertEqual({name: names[name] for name in ("one", "two", "three", "four", "five", "six")},
+                         {"one": "", "two": "", "three": "Rollout is not healthy: {{ count }} of {{ count2 }} pods, {{ error }}", "four": "", "five": "", "six": "It is down"})
         self.assertEqual(len(list(calls(r"\.Event", code))), 2)
 
     def test_values_that_fit(self):
@@ -362,7 +363,7 @@ func mount() {
 
     def test_links(self):
         for text, wanted in {"Scrapes fail. Check <https://example.com/a?b=1>.": "Scrapes fail.", "Scrapes fail. Messages are in https://example.com/a. Restart it.": "Scrapes fail. Restart it.",
-                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "'As part of content migration, this file is moved": ""}.items():
+                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "It failed (see https://example.com/a). Restart it.": "It failed. Restart it.", "Rules (https://example.com/a, https://example.com/b) apply": "Rules apply", "'As part of content migration, this file is moved": ""}.items():
             self.assertEqual(clean(text, None), wanted)
 
     def test_numbered_fields(self):
