@@ -660,7 +660,8 @@ def renamed(before: str, words: str, name: str, text: str) -> str:
     """With this name for the placeholders that have one of these whole words in theirs, and come after something: "path" has no "at"."""
     def one(value):
         parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", value[2])
-        return f"{value[1]}{{{{ {name} }}}}" if any(re.fullmatch(words, part, re.I) for part in parts) else value[0]
+        another = re.search(r"_again\d+$", value[2])     # of written(): not the same value as the one before
+        return f"{value[1]}{{{{ {name}{another[0] if another else ''} }}}}" if any(re.fullmatch(words, part, re.I) for part in parts) else value[0]
 
     return re.sub(rf"(?i)({before})\{{\{{ (\w+) \}}\}}", one, text)
 
@@ -696,6 +697,21 @@ JAVA = r"\b(?:LOG|LOGGER|log|logger|\w*[lL]og(?:ger)?)\.(?:warn|error|info|warni
 C = r"\b(?:serverLog|log_printf|LOGSYS_\w+|log_\w+|gf_log|gf_msg\w*|gf_smsg|proxy_\w+|errmsg\w*|elog|LogAndNotifyMessage)"
 
 
+def of_c(text: str, given: list[str]) -> tuple[str, list[str]]:
+    """A format of C as written() reads them, and its values without the lengths that each * takes."""
+    given, number = list(given), 0
+
+    def one(sign):
+        nonlocal number
+        if not sign[1]:     # %%
+            return sign[0]
+        del given[number:number + sign[0].count("*")]
+        number += 1
+        return "%d" if sign[1] in "diuxX" else "%v"
+
+    return re.sub(r"%%|%[-+#\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", one, text), given
+
+
 def cluster(folder):
     """What a program with several members says when they change, in Java or C."""
     for file in files(folder, ".java", ".c", ".cpp"):
@@ -707,10 +723,9 @@ def cluster(folder):
             if which is None or re.sub(r'"(?:[^"\\]|\\.)*"|[\s+]' if file.suffix == ".java" else r'"(?:[^"\\]|\\.)*"|\s', "", given[which]):
                 continue
             text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', given[which])).replace('\\"', '"').replace("\\n", " ")
-            # In Java a % is only a sign, and in C two of them are one.
-            text = (text.replace("%", "%%").replace("{}", "%v") if file.suffix == ".java" else
-                    re.sub(r"%%|%[-+#\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", lambda sign: sign[0] if not sign[1] else "%d" if sign[1] in "diuxX" else "%v", text))
-            text = " ".join(fitting(written(text, given[which + 1:])).split())
+            # In Java a % is only a sign.
+            text, values = (text.replace("%", "%%").replace("{}", "%v"), given[which + 1:]) if file.suffix == ".java" else of_c(text, given[which + 1:])
+            text = " ".join(fitting(written(text, values)).split())
             if says(text) and HAPPENED.search(text) and not INSIDE.search(text):
                 yield re.sub(r"""['"`\[](\{\{ \w+ \}\})['"`\]]""", r"\1", text), ""
 
@@ -764,9 +779,9 @@ def starlingx(folder):
 
 
 def without_name(text: str) -> str:
-    """What is before "name=" at the end of a text."""
+    """What is before "name=" at the end of a text. Without the sign it is a word of a sentence, and stays."""
     text = text.rstrip()
-    return (text[:-1].rstrip() if text.endswith(("=", ":")) else text).rstrip(ascii_letters + digits + "_.-")
+    return text[:-1].rstrip().rstrip(ascii_letters + digits + "_.-") if text.endswith(("=", ":")) else text
 
 
 def opennms(folder):
@@ -797,6 +812,9 @@ def proxmox_ha(folder):
                 yield " ".join(text.split()), ""
 
 
+TRANSLATED = ("_", "_LW", "_LE", "_LI")     # the functions of Python around a text that can be in other languages
+
+
 def python_text(node, given: list) -> str:
     """The text of an expression of Python, with a placeholder for each value. Empty if it isn't in the code."""
     def name(value) -> str:
@@ -810,9 +828,15 @@ def python_text(node, given: list) -> str:
     if isinstance(node, ast.Call):
         if isinstance(node.func, ast.Attribute) and node.func.attr == "format":
             values = iter(node.args)
-            named = {word.arg: word.value for word in node.keywords}
-            return re.sub(r"\{([^}]*)\}", lambda m: name(named[word]) if (word := re.match(r"\w*", m[1])[0]) in named else name(next(values, None)), python_text(node.func.value, []))
-        return python_text(node.args[0], given) if node.args and isinstance(node.func, ast.Name) and node.func.id in ("_", "_LW", "_LE", "_LI") else ""
+            named = {word.arg: word.value for word in node.keywords} | {str(n): value for n, value in enumerate(node.args)}
+            said = node.func.value
+            if isinstance(said, ast.Call) and said.args and isinstance(said.func, ast.Name) and said.func.id in TRANSLATED:
+                said = said.args[0]
+            # A % is only a sign here, and {{ is one brace.
+            if not isinstance(said, ast.Constant) or not isinstance(said.value, str):
+                return ""
+            return re.sub(r"\{\{|\}\}|\{([^}]*)\}", lambda m: m[0][0] if m[1] is None else name(named[word]) if (word := re.match(r"\w*", m[1])[0]) in named else name(next(values, None)), said.value)
+        return python_text(node.args[0], given) if node.args and isinstance(node.func, ast.Name) and node.func.id in TRANSLATED else ""
     if isinstance(node, ast.JoinedStr):
         return "".join(part.value if isinstance(part, ast.Constant) else name(part.value) for part in node.values)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
@@ -949,7 +973,7 @@ def zeek(folder):
         code = file.read_text()
         for call in re.finditer(r"\b(?:msg|message)\s*=\s*fmt\(", code):
             given = arguments(code[call.end() - 1:])
-            if re.fullmatch(r'"(?:[^"\\]|\\.)*"', given[0]):
+            if given and re.fullmatch(r'"(?:[^"\\]|\\.)*"', given[0]):
                 text = re.sub(r"%[\d.]*([a-zA-Z])", lambda sign: "%d" if sign[1] in "dfx" else "%v", given[0][1:-1].replace('\\"', '"'))
                 text = renamed("", r"src|orig|scanner|attacker\w*", "attacker", fitting(written(text, given[1:]))).replace("{{ attacker }}", "198.51.100.77")
                 if says(text):
@@ -1269,13 +1293,16 @@ def tested(held: list[dict]):
     """Whether an alert says the same as one of the test."""
     # Without the empty ones: nearly half of the alerts have no summary, and they aren't the same because of that.
     # As they are, and as they would be in the training texts: shorter, and without links.
+    def of_words(summary):     # "shop" or "Ticket 4187" can be the summary of any alert
+        return len(re.findall(r"[^\W\d_]{2,}", summary)) > 2
+
     held = held + [{"title": clean(row["title"], None, False), "summary": clean(row["summary"], None, False)} for row in held]
-    whole = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held if row["summary"]}
+    whole = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held if of_words(row["summary"])}
     titles = {same(row["title"], "") for row in held}
     whole.discard("")
 
     def check(title: str, summary: str) -> bool:
-        shapes = {same(title, summary), same(title, "")} | ({same(summary, "")} if summary else set())
+        shapes = {same(title, summary), same(title, "")} | ({same(summary, "")} if of_words(summary) else set())
         # An equal title is the same alert only if the summary says nothing more than a name.
         return bool(shapes & whole) or len(summary.split()) < 3 and same(title, "") in titles
     return check
@@ -1292,8 +1319,8 @@ def main():
     for source in SOURCES["repository"] + SOURCES["dataset"] + release_sources():
         if source["use"] != "alerts" or not (read := source.get("read") or OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
-        # Detections and incidents have no placeholders: what looks like one is part of the text.
-        template = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco
+        # Detections, incidents and notes of releases have no placeholders: what looks like one is part of the text.
+        template = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") and source["name"] != "release-notes" or read is falco
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
             key = f"{source['name']}/{title}/{summary}"
@@ -1317,9 +1344,12 @@ def main():
         # By the digest: the same ones each time, from anywhere in the source.
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
         counts[name] |= {"kept": len(mine), "taken": min(len(mine), LIMIT)}
-    made = formats()
+    made = [row for row in formats() if not in_test(row["title"], row["summary"])]
     # What we wrote also passes the same checks.
     ours = our_own(lambda title, summary: not in_test(title, summary) and english(f"{title} {summary}") and same(title, summary) not in seen and not seen.add(same(title, summary)))
+    # Whatever is added here later: nothing of the test trains.
+    if leaked := [row["title"] for row in rows + made + ours if in_test(row["title"], row["summary"])]:
+        raise SystemExit(f"In the test too: {'; '.join(leaked[:9])}")
     # A source without texts would be on the page for nothing.
     if empty := {s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "alerts"} - {r["source"] for r in rows + made}:
         raise SystemExit(f"No texts from {', '.join(sorted(empty))}. Write a reader, or take it out of data/sources.toml")

@@ -12,6 +12,7 @@ from release_notes import first_words
 from fill import APPS, WORDS, fill, one_branch, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
 from gather import MAIL, WANTED, assigned, calls, clean, english, events, failures, falco, go_text, logs, message, parameters, percona, rule_texts, same, says, strimzi, value, yunohost
+from common import ROOT
 from raw import SOURCES
 from rough import ALL, KINDS, kind
 
@@ -562,6 +563,17 @@ func run() {
         self.assertGreater(len(found), 50)
         self.assertFalse([texts for date, texts in found if date >= TODAY.isoformat()])
 
+    def test_each_format_has_its_own_number(self):
+        numbers = [(name, index) for name, _, index, _ in tools()]
+        self.assertEqual(len(numbers), len(set(numbers)))
+
+    def test_nothing_that_we_fill_is_in_the_test(self):
+        held = [json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()]
+        check = gather.tested(held)
+        self.assertTrue(all(check(row["title"], row["summary"]) for row in held))
+        self.assertFalse([texts for *_, format in tools() for texts in variations(format) if check(*texts)])
+        self.assertFalse([row["title"] for row in gather.our_own() if check(row["title"], row["summary"])])
+
     def test_a_format_is_one_kind(self):
         # rough.py counts all the variations of a format as the kind of the first.
         for name, file, index, format in tools():
@@ -709,6 +721,11 @@ for host in hosts:
         self.assertTrue(check("Some queries fail with errors", ""))
         self.assertFalse(check("Disk is full", ""))
         self.assertFalse(check("Google BigQuery", "All the tables were lost yesterday"))
+        # The name of an app can be the summary of any alert.
+        check = gather.tested([{"title": "Could not update container", "summary": "billing"}, {"title": "Ticket reminder", "summary": "Ticket 4187"}])
+        self.assertFalse(check("Too many restarts", "billing"))
+        self.assertFalse(check("Not solved", "Ticket 12"))
+        self.assertTrue(check("Could not update container", "billing"))
         # A long one is cut in the training texts, and has no links.
         long = "The [server](https://example.com/a) reads files that it should not. " + "Somebody can send a request without any password. " * 9
         self.assertTrue(gather.tested([{"title": "A flaw", "summary": long}])(gather.clean("A flaw", None, False), gather.clean(long, None, False)))
@@ -718,6 +735,16 @@ for host in hosts:
         self.assertEqual(gather.fitting("Expired at {{ expiresAt }}, seen at {{ last_seen_time }}"), "Expired at {{ timestamp }}, seen at {{ timestamp }}")
         self.assertEqual(gather.fitting("Failed in {{ storage }}, finished in {{ elapsedTime }}"), "Failed in {{ storage }}, finished in {{ duration }}")
         self.assertEqual(gather.fitting("{{ account }} has {{ podCount }} pods, {{ hcount }} hosts and {{ report }}"), "{{ account }} has {{ count }} pods, {{ count }} hosts and {{ report }}")
+
+        self.assertEqual(gather.fitting("Replicas {{ replicaCount }} of {{ replicaCount_again2 }} ready"), "Replicas {{ count }} of {{ count_again2 }} ready")
+
+    def test_formats_of_python_and_c(self):
+        def of(code):
+            return gather.python_text(ast.parse(code, mode="eval").body, [])
+
+        self.assertEqual(of('"Backup {} at 90% of %s failed".format(name)'), "Backup {{ name }} at 90% of %s failed")
+        self.assertEqual(of('_("Copy {0} to {1}, and {0} is {{old}}").format(first, second)'), "Copy {{ first }} to {{ second }}, and {{ first }} is {old}")
+        self.assertEqual(gather.of_c("Node %.*s left at %d%% of %s", ["len", "name", "load", "host"]), ("Node %v left at %d%% of %v", ["name", "load", "host"]))
 
     def test_values_of_a_server(self):
         entry = 'MessageEntry{ "%s", { "About it", "%s", "Critical", 1, { %s }, "None.", }},'
@@ -770,6 +797,8 @@ for host in hosts:
 <logmsg dest="logndisplay">&lt;p>Cisco Event: redundancySwitchover trap received peer=%parm[#1]%.&lt;/p></logmsg></event>
 <event><logmsg dest="logndisplay">Link up on %parm[#1]%</logmsg></event></events>""")
             self.assertEqual(list(gather.opennms(Path(name))), [("Cisco Event: redundancySwitchover trap received", "")])
+        self.assertEqual(gather.without_name("Standby node "), "Standby node")
+        self.assertEqual(gather.without_name("Standby lost peer = "), "Standby lost ")
 
     def test_log_of_a_cluster(self):
         with tempfile.TemporaryDirectory() as name:
@@ -806,6 +835,8 @@ print("Backup finished well")
             self.assertEqual([title for title, _ in gather.python(Path(name))], ["Backup {{ name }} finished in {{ duration }}", "Failed to restore {{ name }}: {{ error }}", "Pruned {{ count }} old backups", "Restored {{ count }} files"])
 
     def test_first_words_of_a_release(self):
+        self.assertEqual(first_words("The Linux &amp; macOS installer works again now."), "The Linux & macOS installer works again now.")
+        self.assertEqual(first_words("!!! IMPORTANT !!! - - - - -"), "")
         self.assertEqual(first_words("## News\n\n![a](b.png)\n\n* a list of changes here now\n\nThis version fixes the login of **old** accounts. It is safe. More."), "This version fixes the login of old accounts. It is safe.")
         self.assertEqual(first_words("Thanks to all of the people who helped with this"), "")
 

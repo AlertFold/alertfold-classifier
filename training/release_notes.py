@@ -5,6 +5,7 @@ data/raw/more-releases.jsonl, and those of GitHub's topics below with the most s
 gh, with a session.
 """
 
+import html
 import json
 import re
 import subprocess
@@ -27,12 +28,13 @@ def first_words(notes: str) -> str:
         part = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]+>|^>\s*(\[!\w+\])?", " ", part.strip(), flags=re.M)
         if re.match(r"\s*([#*|-]|\d+\.)", part):
             continue
-        part = " ".join(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", part).replace("**", "").replace("`", "").split())
+        part = " ".join(html.unescape(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", part)).replace("**", "").replace("`", "").split())
         if len(part.split()) < 6 or re.search(r"https?://|@\w|full changelog|thank|sponsor|discord|donat|docker pull|sha256|checksum|container images?:|ghcr\.io|maintainer: me", part, re.I):
             continue
         # Up to two sentences.
         said = " ".join(re.split(r"(?<=[.!?])\s+(?=[A-Z])", part)[:2])
-        return said if len(said) <= 400 else ""
+        # "!!! IMPORTANT !!!" says nothing.
+        return said if len(said) <= 400 and len(re.findall(r"[^\W\d_]{2,}", said)) > 3 else ""
     return ""
 
 

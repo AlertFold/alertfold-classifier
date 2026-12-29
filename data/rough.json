@@ -1,9 +1,9 @@
 {
- "sources": "2d62ca921a9f",
- "texts": 61892,
- "taken": 30800,
- "formats": 428,
- "variations": 3863,
+ "sources": "a4f3637efc55",
+ "texts": 61893,
+ "taken": 30803,
+ "formats": 429,
+ "variations": 3862,
  "unknown variations": 267,
  "written": {
   "deadline": 300,
@@ -81,19 +81,19 @@
   },
   "end-of-support": {
    "nature": "update",
-   "texts": 1663,
-   "variations": 439,
-   "sources": 52
+   "texts": 1664,
+   "variations": 440,
+   "sources": 53
   },
   "available": {
    "nature": "update",
-   "texts": 1695,
-   "variations": 325,
+   "texts": 1693,
+   "variations": 323,
    "sources": 53
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1903,
+   "texts": 1905,
    "variations": 8,
    "sources": 38
   },

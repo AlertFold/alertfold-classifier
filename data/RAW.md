@@ -30,13 +30,13 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 61,464 alerts, without what repeats. With them and the 428 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 61,464 alerts, without what repeats. With them and the 429 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
 alerts labeled by hand, and 10,385 texts fit no words. We want about 800 different ones of each kind, from several sources.
 
-[formats.toml](formats.toml) has 428 messages. Tools really send them, and their text is copied from the code of each one, except
+[formats.toml](formats.toml) has 429 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
-3,863 variations apart, because they say almost the same. 267 of them fit no words. They must never be used to test a model.
+3,862 variations apart, because they say almost the same. 267 of them fit no words. They must never be used to test a model.
 
 Real texts of 3 kinds are hard to find. For those, [written.toml](written.toml) has things and sentences that we wrote, and `training/written.py` joins them
 into 775 alerts. They teach less than real ones: many share a sentence or a thing. They are marked with `written` and must never be used to test a model either.
@@ -54,9 +54,9 @@ into 775 alerts. They teach less than real ones: many share a sentence or a thin
 | `unreachable` | outage | 1,244 |  | 5 | 48 | Enough |
 | `action-needed` | task | 1,271 |  | 101 | 83 | Enough |
 | `sensitive-change` | security | 1,438 |  | 33 | 12 | Enough |
-| `end-of-support` | update | 1,663 |  | 439 | 52 | Enough |
-| `available` | update | 1,695 |  | 325 | 53 | Enough |
-| `hardware` | degradation | 1,903 |  | 8 | 38 | Enough |
+| `end-of-support` | update | 1,664 |  | 440 | 53 | Enough |
+| `available` | update | 1,693 |  | 323 | 53 | Enough |
+| `hardware` | degradation | 1,905 |  | 8 | 38 | Enough |
 | `software-flaw` | vulnerability | 2,112 |  | 0 | 9 | Enough |
 | `capacity` | degradation | 2,467 |  | 65 | 96 | Enough |
 | `installed` | update | 2,722 |  | 302 | 62 | Enough |
