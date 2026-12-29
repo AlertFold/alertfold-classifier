@@ -179,7 +179,17 @@ def _load_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
 
 
+def _encoder_defaults() -> dict[str, Any]:
+    try:
+        from config import SHARED
+
+        return dict(SHARED.get("encoder", {}))
+    except Exception:
+        return {}
+
+
 def main() -> None:
+    cfg = _encoder_defaults()
     p = argparse.ArgumentParser()
     p.add_argument("--templates", default="data/templates.jsonl")
     p.add_argument("--dedup-pairs", default=None)
@@ -189,7 +199,7 @@ def main() -> None:
     p.add_argument("--test-ratio", type=float, default=0.10)
     p.add_argument("--holdout-services", default="")
     p.add_argument("--holdout-sources", default="")
-    p.add_argument("--max-pairs-per-template", type=int, default=8)
+    p.add_argument("--max-pairs-per-template", type=int, default=int(cfg.get("max_pairs_per_template", 8)))
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--check-only", action="store_true")
     p.add_argument("--self-test", action="store_true")

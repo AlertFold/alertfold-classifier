@@ -349,14 +349,24 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
     tokenizer.save_pretrained(out)
 
 
+def _encoder_defaults() -> dict:
+    try:
+        from config import SHARED
+
+        return dict(SHARED.get("encoder", {}))
+    except Exception:
+        return {}
+
+
 def main() -> None:
+    cfg = _encoder_defaults()
     p = argparse.ArgumentParser()
     p.add_argument("--smoke-export", action="store_true")
     p.add_argument("--checkpoint-dir", default="checkpoints/alertfold_multitask")
     p.add_argument("--val-templates", default="data/val_templates.jsonl")
     p.add_argument("--val-issue-pairs", default="data/val_issue_pairs.jsonl")
     p.add_argument("--onnx-dir", default="onnx_artifacts/alertfold_v1")
-    p.add_argument("--opset", type=int, default=17)
+    p.add_argument("--opset", type=int, default=int(cfg.get("opset", 17)))
     args = p.parse_args()
     if args.smoke_export:
         _smoke_export()

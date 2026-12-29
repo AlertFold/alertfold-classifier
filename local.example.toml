@@ -13,3 +13,8 @@ port = 8000
 [endpoints.qwen4-35b]
 url = "https://api.example.com"
 key = { env = "QWEN_API_KEY" }
+
+# Optional HTTP Frontier arbiter (CLI arbiters `claude-cli` / `codex-cli` need no endpoint entry).
+[endpoints.frontier-arbiter]
+url = "https://api.example.com"
+key = { env = "FRONTIER_API_KEY" }

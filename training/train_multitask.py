@@ -453,7 +453,11 @@ def train(args: argparse.Namespace) -> None:
     pooling = resolve_pooling(args.model_name, args.pooling)
     m_22_to_7 = torch.tensor(KIND_TO_NATURE_MATRIX, dtype=torch.float32, device=device)
 
-    preprocessor = LogPreprocessor(max_length=256, head_tokens=180, tail_tokens=74)
+    preprocessor = LogPreprocessor(
+        max_length=args.max_length,
+        head_tokens=args.head_tokens,
+        tail_tokens=args.tail_tokens,
+    )
     tokenizer = AutoTokenizer.from_pretrained(args.model_name, revision=args.revision)
     cls_collate = ClsCollate(preprocessor, tokenizer)
     pair_collate = PairCollate(preprocessor, tokenizer)
@@ -562,9 +566,9 @@ def train(args: argparse.Namespace) -> None:
                     "pooling": pooling,
                     "proj_dim": args.proj_dim,
                     "seed": args.seed,
-                    "max_length": 256,
-                    "head_tokens": 180,
-                    "tail_tokens": 74,
+                    "max_length": args.max_length,
+                    "head_tokens": args.head_tokens,
+                    "tail_tokens": args.tail_tokens,
                     "nature_labels": NATURE_LABELS,
                     "kind_labels": KIND_LABELS,
                     "kind_to_nature": KIND_TO_NATURE,
@@ -580,14 +584,27 @@ def train(args: argparse.Namespace) -> None:
             print(f"  -> saved best_model.pt (composite={best_score:.4f})", flush=True)
 
 
+def _encoder_defaults() -> dict[str, Any]:
+    try:
+        from config import SHARED
+
+        return dict(SHARED.get("encoder", {}))
+    except Exception:
+        return {}
+
+
 def main() -> None:
+    cfg = _encoder_defaults()
     p = argparse.ArgumentParser()
     p.add_argument("--smoke-overfit", action="store_true")
-    p.add_argument("--model-name", default="ibm-granite/granite-embedding-30m-english")
-    p.add_argument("--revision", default=None)
-    p.add_argument("--pooling", choices=["cls", "mean"], default=None)
-    p.add_argument("--attn-impl", choices=["sdpa", "eager"], default="sdpa")
-    p.add_argument("--proj-dim", type=int, default=128)
+    p.add_argument("--model-name", default=cfg.get("model", "jhu-clsp/ettin-encoder-17m"))
+    p.add_argument("--revision", default=cfg.get("revision"))
+    p.add_argument("--pooling", choices=["cls", "mean"], default=cfg.get("pooling"))
+    p.add_argument("--attn-impl", choices=["sdpa", "eager"], default=cfg.get("attn_impl", "sdpa"))
+    p.add_argument("--proj-dim", type=int, default=int(cfg.get("proj_dim", 128)))
+    p.add_argument("--max-length", type=int, default=int(cfg.get("max_length", 256)))
+    p.add_argument("--head-tokens", type=int, default=int(cfg.get("head_tokens", 180)))
+    p.add_argument("--tail-tokens", type=int, default=int(cfg.get("tail_tokens", 74)))
     p.add_argument("--train-templates", default="data/train_templates.jsonl")
     p.add_argument("--train-dedup-pairs", default="data/train_dedup_pairs.jsonl")
     p.add_argument("--train-issue-pairs", default="data/train_issue_pairs.jsonl")
@@ -595,11 +612,11 @@ def main() -> None:
     p.add_argument("--val-dedup-pairs", default="data/val_dedup_pairs.jsonl")
     p.add_argument("--val-issue-pairs", default="data/val_issue_pairs.jsonl")
     p.add_argument("--output-dir", default="checkpoints/alertfold_multitask")
-    p.add_argument("--epochs", type=int, default=4)
-    p.add_argument("--batch-size", type=int, default=128)
+    p.add_argument("--epochs", type=int, default=int(cfg.get("epochs", 4)))
+    p.add_argument("--batch-size", type=int, default=int(cfg.get("batch_size", 128)))
     p.add_argument("--num-workers", type=int, default=2)
-    p.add_argument("--backbone-lr", type=float, default=3e-5)
-    p.add_argument("--head-lr", type=float, default=1e-4)
+    p.add_argument("--backbone-lr", type=float, default=float(cfg.get("backbone_lr", 3e-5)))
+    p.add_argument("--head-lr", type=float, default=float(cfg.get("head_lr", 1e-4)))
     p.add_argument("--scale-cosent-by-batch", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()

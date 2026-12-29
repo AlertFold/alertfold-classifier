@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import http.server
 import json
 import math
+import os
 import random
 import re
+import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -45,6 +49,18 @@ FORMAT_VALUES = Literal[
 ROOT = Path(__file__).resolve().parent.parent
 KINDS_GUIDE_PATH = ROOT / "data/KINDS.md"
 PROMPTS_DIR = ROOT / "training/prompts"
+
+PROMPT_TAG = str(SHARED.get("encoder", {}).get("prompt_tag", "kinds-v2"))
+PROMPT_TIGHTENINGS = (
+    "Use other ONLY as a last resort when the text is clearly not an operational problem, update, "
+    "vulnerability, security event, or actionable task. If any specific kind fits, always choose "
+    "the specific kind over other.\n"
+    "The word 'deployment' alone does not make an alert deploy-failed: 0/N replicas ready is down, "
+    "fewer than wanted (e.g. 2/3) is redundancy, and deploy-failed is only for a failed build, "
+    "rollout, upgrade, or config load.\n"
+    "Scrape/collector failures and stopped data feeds are no-data, not down or other; failed "
+    "backup/snapshot/cron executions are job-failed, not errors."
+)
 
 _PREMASKED_RE = re.compile(r"<(?:IP|UUID|TS|PORT|PATH|HEX|NUM|URL)>")
 _IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -202,8 +218,80 @@ def parse_kinds_guide() -> tuple[str, dict[str, str], str]:
 
 
 def prompt_sha256(system_prompt: str, schema: dict[str, Any], model_id: str) -> str:
-    payload = json.dumps([system_prompt, schema, model_id], sort_keys=True)
+    payload = json.dumps([PROMPT_TAG, system_prompt, schema, model_id], sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def strip_markdown_fences(text: str) -> str:
+    """Strip optional ```json ... ``` fences and extract the outer JSON object."""
+    cleaned = text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return cleaned[start : end + 1]
+    return cleaned.strip()
+
+
+def call_cli_label(
+    cli: str,
+    system_prompt: str,
+    user_prompt: str,
+    schema: dict[str, Any],
+    validator_cls: type[BaseModel],
+    timeout: int = 120,
+    unset_env: list[str] | None = None,
+) -> tuple[BaseModel, dict[str, Any]]:
+    """Single-shot non-interactive CLI arbiter adapter (no tools, fence-stripped, Pydantic-checked)."""
+    prompt = (
+        f"{system_prompt}\n\n"
+        f"Respond with ONLY a single JSON object matching this schema (no markdown, no prose):\n"
+        f"{json.dumps(schema)}\n\n"
+        f"{user_prompt}"
+    )
+    env = dict(os.environ)
+    for var in unset_env or []:
+        env.pop(var, None)
+
+    def _once() -> tuple[BaseModel, dict[str, Any]]:
+        if cli == "claude":
+            cmd = ["claude", "-p", "--tools", "", "--output-format", "text"]
+            proc = subprocess.run(
+                cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, check=False
+            )
+            raw_text = proc.stdout
+        elif cli == "codex":
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as sf:
+                json.dump(schema, sf)
+                schema_file = Path(sf.name)
+            with tempfile.NamedTemporaryFile("r", suffix=".txt", delete=False, encoding="utf-8") as of:
+                out_file = Path(of.name)
+            try:
+                cmd = [
+                    "codex", "exec", "--skip-git-repo-check", "--ephemeral",
+                    "--sandbox", "read-only", "--output-schema", str(schema_file),
+                    "-o", str(out_file), "-",
+                ]
+                proc = subprocess.run(
+                    cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, check=False
+                )
+                raw_text = out_file.read_text(encoding="utf-8") if out_file.exists() else proc.stdout
+            finally:
+                schema_file.unlink(missing_ok=True)
+                out_file.unlink(missing_ok=True)
+        else:
+            raise ValueError(f"Unsupported CLI arbiter: {cli!r} (expected 'claude' or 'codex')")
+
+        if proc.returncode != 0:
+            raise ValueError(f"{cli} exited {proc.returncode}: {(proc.stderr or raw_text)[:300]}")
+        json_text = strip_markdown_fences(raw_text)
+        parsed = validator_cls.model_validate(json.loads(json_text))
+        if isinstance(parsed, (DecisionLabel, ArbiterResolution)):
+            _normalize_also(parsed)
+        return parsed, {"cli": cli, "stdout": raw_text}
+
+    return call_with_retries(_once, max_retries=3, base_delay=1.0)
 
 
 def load_cache(path: Path) -> dict[tuple[str, str, str], dict[str, Any]]:
@@ -249,6 +337,7 @@ def call_with_retries(fn, max_retries: int = 3, base_delay: float = 0.5) -> Any:
             urllib.error.URLError,
             TimeoutError,
             OSError,
+            subprocess.TimeoutExpired,
             ValidationError,
             ValueError,
             json.JSONDecodeError,
@@ -357,7 +446,10 @@ def call_systemone_label(
             "kind": {
                 "type": "choice",
                 "criteria": {k: criteria[k] for k in KIND_LABELS},
-                "instructions": f"Choose the single best kind from what the text says happened. {doubts}",
+                "instructions": (
+                    f"Choose the single best kind from what the text says happened. "
+                    f"{PROMPT_TIGHTENINGS} {doubts}"
+                ),
             }
         },
     }
@@ -395,6 +487,8 @@ def build_system_prompt(guide: str) -> str:
         "You are a senior SRE labeling normalized alerts and logs for AlertFold.\n"
         "Label strictly from what the text says happened; source, severity, and query are not used.\n\n"
         f"{guide.strip()}\n\n"
+        "### Extra Tie-Breaking Rules (v2)\n"
+        f"{PROMPT_TIGHTENINGS}\n\n"
         "Output ONLY valid JSON matching the provided schema. Keep rationale concise."
     )
 
@@ -482,11 +576,19 @@ def run_consensus_pipeline(
                 f"Model B Output:\n{second.model_dump_json()}"
             )
             stats["api_calls"] += 1
-            res, raw_arb, _ = call_chat_label(
-                arbiter["url"], arbiter["model"], sys_prompt, user_arb,
-                arbiter_schema, "arbiter_resolution_v1", ArbiterResolution,
-                arbiter.get("headers", {}), arbiter.get("body"), request_logprobs=False,
-            )
+            if arbiter["api"] == "cli":
+                res, raw_arb = call_cli_label(
+                    arbiter["cli"], sys_prompt, user_arb,
+                    arbiter_schema, ArbiterResolution,
+                    timeout=int(arbiter.get("timeout", 120)),
+                    unset_env=list(arbiter.get("unset_env", [])),
+                )
+            else:
+                res, raw_arb, _ = call_chat_label(
+                    arbiter["url"], arbiter["model"], sys_prompt, user_arb,
+                    arbiter_schema, "arbiter_resolution_v1", ArbiterResolution,
+                    arbiter.get("headers", {}), arbiter.get("body"), request_logprobs=False,
+                )
             real_winner = (
                 "neither" if res.winning_model == "neither"
                 else (model_b["model"] if (res.winning_model == "model_a") == swapped else model_a["model"])
@@ -648,37 +750,99 @@ def _dry_run_check() -> None:
         server.shutdown()
 
 
-def run_live(templates_path: Path, cache_path: Path, arbiter_name: str, limit: int | None) -> None:
+def _open_labeler(name: str) -> contextlib.AbstractContextManager[tuple[str, dict[str, str]]]:
+    cfg = SHARED["labelers"][name]
+    if cfg.get("api") == "cli":
+        return contextlib.nullcontext(("", {}))
+    return endpoint(name)
+
+
+def run_live(
+    templates_path: Path,
+    cache_path: Path,
+    arbiter_name: str,
+    limit: int | None,
+    export_consensus: Path | None = None,
+    export_disagreements: Path | None = None,
+) -> None:
     labeler_names = SHARED["data"]["labelers"]
     if len(labeler_names) != 2:
         raise SystemExit(f"Expected 2 labelers in pipeline.toml [data].labelers, got {labeler_names}")
     rows = [json.loads(line) for line in templates_path.open(encoding="utf-8") if line.strip()][:limit]
-    with endpoint(labeler_names[0]) as (url_a, hdr_a), endpoint(labeler_names[1]) as (url_b, hdr_b), endpoint(arbiter_name) as (url_arb, hdr_arb):
+    with (
+        _open_labeler(labeler_names[0]) as (url_a, hdr_a),
+        _open_labeler(labeler_names[1]) as (url_b, hdr_b),
+        _open_labeler(arbiter_name) as (url_arb, hdr_arb),
+    ):
         cfg_a = dict(SHARED["labelers"][labeler_names[0]], url=url_a, headers=hdr_a)
         cfg_b = dict(SHARED["labelers"][labeler_names[1]], url=url_b, headers=hdr_b)
         cfg_arb = dict(SHARED["labelers"][arbiter_name], url=url_arb, headers=hdr_arb)
         stats = run_consensus_pipeline(rows, cfg_a, cfg_b, cfg_arb, cache_path)
-    print(f"Live labeling done: {stats}")
+    print(f"Live labeling done (arbiter={arbiter_name}, prompt_tag={PROMPT_TAG}): {stats}")
+    if export_consensus or export_disagreements:
+        cache = load_cache(cache_path)
+        guide, _, _ = parse_kinds_guide()
+        sys_prompt = build_system_prompt(guide)
+        decision_schema = json.loads((PROMPTS_DIR / "decision_label_v1.json").read_text(encoding="utf-8"))
+        arb_schema = json.loads((PROMPTS_DIR / "arbiter_resolution_v1.json").read_text(encoding="utf-8"))
+        pv_a = prompt_sha256(sys_prompt, decision_schema, SHARED["labelers"][labeler_names[0]]["model"])
+        pv_b = prompt_sha256(sys_prompt, decision_schema, SHARED["labelers"][labeler_names[1]]["model"])
+        pv_arb = prompt_sha256(sys_prompt, arb_schema, SHARED["labelers"][arbiter_name]["model"])
+        cons_rows, dis_rows = [], []
+        pp = LogPreprocessor()
+        for item in rows:
+            raw_msg = str(item.get("raw_message") or item["masked_template"])
+            masked = str(item.get("masked_template") or pp.mask_message(raw_msg))
+            th = str(item.get("template_hash") or template_hash(masked))
+            ra = cache.get((th, pv_a, SHARED["labelers"][labeler_names[0]]["model"]))
+            rb = cache.get((th, pv_b, SHARED["labelers"][labeler_names[1]]["model"]))
+            if not ra or not rb:
+                continue
+            la, lb = ra["parsed"], rb["parsed"]
+            agree = la["kind"] == lb["kind"] and not (la["confidence"] == "low" and lb["confidence"] == "low")
+            if agree:
+                cons_rows.append({"template_hash": th, "raw_message": raw_msg, "kind": la["kind"], "also": la.get("also"), "source": "consensus"})
+            else:
+                rarb = cache.get((th, pv_arb, SHARED["labelers"][arbiter_name]["model"]))
+                if rarb and not rarb["parsed"].get("drop_sample"):
+                    cons_rows.append({"template_hash": th, "raw_message": raw_msg, "kind": rarb["parsed"]["kind"], "also": rarb["parsed"].get("also"), "source": f"arbiter:{arbiter_name}"})
+                dis_rows.append({"template_hash": th, "raw_message": raw_msg, "masked_template": masked, "model_a": la, "model_b": lb, "arbiter": rarb["parsed"] if rarb else None})
+        if export_consensus:
+            export_consensus.parent.mkdir(parents=True, exist_ok=True)
+            export_consensus.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in cons_rows), encoding="utf-8")
+            print(f"Exported {len(cons_rows)} labeled rows -> {export_consensus}")
+        if export_disagreements:
+            export_disagreements.parent.mkdir(parents=True, exist_ok=True)
+            export_disagreements.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in dis_rows), encoding="utf-8")
+            print(f"Exported {len(dis_rows)} disagreement rows -> {export_disagreements}")
 
 
 def main() -> None:
+    enc_cfg = SHARED.get("encoder", {})
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run-check", action="store_true")
-    p.add_argument("--live", action="store_true", help="Connect to endpoints configured in pipeline.toml / local.toml.")
-    p.add_argument("--arbiter", default=None, help="Labeler name from pipeline.toml acting as tie-breaking arbiter.")
+    p.add_argument("--live", action="store_true", help="Run using pipeline.toml / local.toml configuration.")
+    p.add_argument("--arbiter", default=enc_cfg.get("arbiter", "claude-cli"), choices=sorted(SHARED["labelers"]))
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--templates", default="data/templates_unlabeled.jsonl")
     p.add_argument("--cache", default="data/labels/kind_encoder_cache.jsonl")
+    p.add_argument("--export-consensus", default=None)
+    p.add_argument("--export-disagreements", default=None)
     args = p.parse_args()
     if args.dry_run_check:
         _dry_run_check()
         return
     if args.live:
-        if not args.arbiter:
-            raise SystemExit("--live requires --arbiter <labeler-name-in-pipeline.toml>")
-        run_live(Path(args.templates), Path(args.cache), args.arbiter, args.limit)
+        run_live(
+            Path(args.templates),
+            Path(args.cache),
+            args.arbiter,
+            args.limit,
+            Path(args.export_consensus) if args.export_consensus else None,
+            Path(args.export_disagreements) if args.export_disagreements else None,
+        )
         return
-    raise SystemExit("Pass --dry-run-check or --live --arbiter <name>.")
+    raise SystemExit("Pass --dry-run-check or --live [--arbiter <name>].")
 
 
 if __name__ == "__main__":
