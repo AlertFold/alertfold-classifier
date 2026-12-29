@@ -50,6 +50,10 @@ def _stable_rank(key: str, seed: int) -> str:
 _SYNTH_TOKENS = ("backfill", "synth", "generated", "gen_")
 
 
+def is_train_pinned_row(row: dict[str, Any]) -> bool:
+    return str(row.get("split_pin") or "").strip().lower() == "train"
+
+
 def is_synthetic_row(row: dict[str, Any]) -> bool:
     """Detect synthetic backfill rows across canonical schema markers."""
     if row.get("is_synthetic") is True or row.get("synthetic") is True:
@@ -341,6 +345,10 @@ def apply_frozen_splits(
                 t2s[th] = locked
 
         if locked in ("val", "test"):
+            if is_train_pinned_row(rc):
+                raise ValueError(
+                    f"Train-pinned template (split_pin='train') collides with frozen {locked} template_hash={th!r}"
+                )
             if pin_synthetic_to_train and is_synthetic_row(rc):
                 raise ValueError(
                     f"Pinned synthetic template collides with frozen {locked} template_hash={th!r}"
@@ -370,30 +378,39 @@ def apply_frozen_splits(
         else:
             new_tpl_rows.append(rc)
 
-    # Route brand-new templates according to --new-items-split (default: train)
+    # Route brand-new templates according to --new-items-split (default: train);
+    # always pin rows carrying split_pin='train' exclusively to train.
     if new_tpl_rows:
-        if new_items_split == "train":
-            for rc in new_tpl_rows:
-                th = rc["template_hash"]
-                t2s[th] = "train"
-                out_tpl["train"][th] = rc
-                new_templates_routed["train"] += 1
-        else:
-            auto_sp = split_templates(
-                new_tpl_rows,
-                val_ratio,
-                test_ratio,
-                holdout_services,
-                holdout_sources,
-                seed,
-                pin_synthetic_to_train=pin_synthetic_to_train,
-            )
-            for sname, srows in auto_sp.items():
-                for rc in srows:
+        pinned_new = [rc for rc in new_tpl_rows if is_train_pinned_row(rc)]
+        unpinned_new = [rc for rc in new_tpl_rows if not is_train_pinned_row(rc)]
+        for rc in pinned_new:
+            th = rc["template_hash"]
+            t2s[th] = "train"
+            out_tpl["train"][th] = rc
+            new_templates_routed["train"] += 1
+        if unpinned_new:
+            if new_items_split == "train":
+                for rc in unpinned_new:
                     th = rc["template_hash"]
-                    t2s[th] = sname
-                    out_tpl[sname][th] = rc
-                    new_templates_routed[sname] += 1
+                    t2s[th] = "train"
+                    out_tpl["train"][th] = rc
+                    new_templates_routed["train"] += 1
+            else:
+                auto_sp = split_templates(
+                    unpinned_new,
+                    val_ratio,
+                    test_ratio,
+                    holdout_services,
+                    holdout_sources,
+                    seed,
+                    pin_synthetic_to_train=pin_synthetic_to_train,
+                )
+                for sname, srows in auto_sp.items():
+                    for rc in srows:
+                        th = rc["template_hash"]
+                        t2s[th] = sname
+                        out_tpl[sname][th] = rc
+                        new_templates_routed[sname] += 1
 
     # Sync canonical nature on every emitted template row (including frozen retained rows)
     final_splits: dict[str, list[dict[str, Any]]] = {}

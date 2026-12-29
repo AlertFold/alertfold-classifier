@@ -486,6 +486,101 @@ class TestSplitFreezeAndNatureSync(unittest.TestCase):
             self.assertEqual(fp["dedup_pairs"]["test"], [dp_te])
             self.assertEqual(summary["pairs_dropped_or_capped"]["dedup_pairs"], 1)
 
+    def test_extra_train_templates_pinned_and_collision_guard(self) -> None:
+        pp = LogPreprocessor()
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            v1_dir = d / "v1"
+            v1_dir.mkdir()
+
+            def _mk(msg: str, kind: str) -> dict:
+                m = pp.mask_message(msg)
+                return {
+                    "template_hash": template_hash(m),
+                    "raw_message": msg,
+                    "masked_template": m,
+                    "kind": kind,
+                    "nature": canonical_nature(kind),
+                    "label_source": "matched",
+                }
+
+            tr1 = _mk("existing train alert alpha", "errors")
+            va1 = _mk("existing val alert beta", "down")
+            te1 = _mk("existing test alert gamma", "intrusion")
+            (v1_dir / "train_templates.jsonl").write_text(json.dumps(tr1) + "\n")
+            (v1_dir / "val_templates.jsonl").write_text(json.dumps(va1) + "\n")
+            (v1_dir / "test_templates.jsonl").write_text(json.dumps(te1) + "\n")
+
+            extra_path = d / "extra_train.jsonl"
+            tags = [
+                "casdoor", "flowise", "kirby", "spring", "grafana",
+                "traefik", "envoy", "vault", "keycloak", "consul",
+            ]
+            extras = [
+                {
+                    "raw_message": f"{tag} advisory flaw: injection via untrusted parameter",
+                    "kind": "software-flaw",
+                    "nature": "vulnerability",
+                    "source_system": "github-advisories",
+                    "label_source": "v0_qwen4_agreed",
+                    "soft_probs": {"software-flaw": 0.95, "attack": 0.05},
+                }
+                for tag in tags
+            ]
+            extra_path.write_text("".join(json.dumps(r) + "\n" for r in extras))
+
+            existing_path = v1_dir / "train_templates.jsonl"
+            merged, _ = bt.merge_templates(
+                existing_paths=[existing_path],
+                extra_train_paths=[extra_path],
+            )
+            extra_merged = [r for r in merged if r["label_source"] == "v0_qwen4_agreed"]
+            self.assertEqual(len(extra_merged), 10)
+            self.assertTrue(all(r.get("split_pin") == "train" for r in extra_merged))
+
+            # Even with new_items_split="auto", all 10 split_pin='train' rows MUST land in train!
+            sp, _, _ = sd.apply_frozen_splits(
+                merged,
+                {},
+                v1_dir,
+                new_items_split="auto",
+                allow_eval_updates=False,
+            )
+            self.assertEqual(len(sp["train"]), 11)
+            self.assertEqual(len(sp["val"]), 1)
+            self.assertEqual(len(sp["test"]), 1)
+            self.assertEqual(sp["val"][0]["template_hash"], va1["template_hash"])
+            self.assertEqual(sp["test"][0]["template_hash"], te1["template_hash"])
+
+            # Collision with frozen val/test MUST fail fast with ValueError!
+            collide_val = {**va1, "split_pin": "train", "label_source": "v0_qwen4_agreed"}
+            with self.assertRaises(ValueError):
+                sd.apply_frozen_splits([tr1, collide_val], {}, v1_dir, new_items_split="train")
+            collide_test = {**te1, "split_pin": "train", "label_source": "v0_qwen4_agreed"}
+            with self.assertRaises(ValueError):
+                sd.apply_frozen_splits([tr1, collide_test], {}, v1_dir, new_items_split="train")
+
+            # Panel override (higher priority) MUST win over extra_train on overlap.
+            panel_path = d / "panel.jsonl"
+            panel_path.write_text(
+                json.dumps(
+                    {
+                        "text": extras[0]["raw_message"],
+                        "label": "misconfiguration",
+                        "source": "unanimous",
+                    }
+                )
+                + "\n"
+            )
+            merged_ov, _ = bt.merge_templates(
+                existing_paths=[existing_path],
+                extra_train_paths=[extra_path],
+                panel_override_paths=[panel_path],
+            )
+            hit = next(r for r in merged_ov if r["raw_message"] == extras[0]["raw_message"])
+            self.assertEqual(hit["kind"], "misconfiguration")
+            self.assertEqual(hit["label_source"], "unanimous")
+
 
 if __name__ == "__main__":
     unittest.main()

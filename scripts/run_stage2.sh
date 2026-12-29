@@ -12,6 +12,7 @@ SPARK_HOST="${SPARK_HOST:-spark}"
 SPARK_REPO="${SPARK_REPO:-~/code/alertfold-classifier-log-encoder}"
 PANEL_CONFIG="${PANEL_CONFIG:-configs/panel_alertfold_v3.toml}"
 QWEN_SOFT_CACHE="${QWEN_SOFT_CACHE:-/Users/leon/.gemini/antigravity-cli/brain/d9461a64-1abb-4810-91d3-f31071ca22a0/scratch/unmatched_v3/cache.jsonl}"
+EXTRA_TRAIN_TEMPLATES="${EXTRA_TRAIN_TEMPLATES:-data/labels/v0_train_qwen4_labeled.jsonl}"
 
 # ---------------------------------------------------------------------------
 # CLI defaults
@@ -482,6 +483,11 @@ exec_step() {
         args+=(--qwen-soft-cache "$QWEN_SOFT_CACHE")
       elif [ "$DRY_RUN" -eq 1 ]; then
         printf '  # note: --qwen-soft-cache %s added when cache exists\n' "$QWEN_SOFT_CACHE"
+      fi
+      if [ -n "$EXTRA_TRAIN_TEMPLATES" ] && [ -s "$EXTRA_TRAIN_TEMPLATES" ]; then
+        args+=(--extra-train-templates "$EXTRA_TRAIN_TEMPLATES")
+      elif [ "$DRY_RUN" -eq 1 ] && [ -n "$EXTRA_TRAIN_TEMPLATES" ]; then
+        printf '  # note: --extra-train-templates %s added when file exists and is non-empty\n' "$EXTRA_TRAIN_TEMPLATES"
       fi
       args+=(--out data/labels/v2_templates.jsonl)
       run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" "${args[@]}"

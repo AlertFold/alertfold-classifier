@@ -23,6 +23,7 @@ SOURCE_PRIORITY: dict[str, int] = {
     "arbiter": 5,
     "panel_consensus": 4,
     "consensus": 3,
+    "extra_train": 2,
     "auto_resolved": 2,
     "matched": 1,
     "backfill": 0,
@@ -39,6 +40,8 @@ def _priority(label_source: str) -> int:
         return SOURCE_PRIORITY["panel_consensus"]
     if "consensus" in ls:
         return SOURCE_PRIORITY["consensus"]
+    if "v0_qwen4" in ls or "extra_train" in ls:
+        return SOURCE_PRIORITY["extra_train"]
     if "auto" in ls:
         return SOURCE_PRIORITY["auto_resolved"]
     if "backfill" in ls:
@@ -125,6 +128,8 @@ def _normalize_row(
         out["soft_probs"] = row["soft_kind_probs"]
     if row.get("incident_id"):
         out["incident_id"] = str(row["incident_id"])
+    if row.get("split_pin") or default_source == "extra_train":
+        out["split_pin"] = str(row.get("split_pin") or "train")
     return out, resynced
 
 
@@ -162,6 +167,7 @@ def merge_templates(
     auto_resolved_paths: list[Path] | None = None,
     arbitrated_paths: list[Path] | None = None,
     panel_override_paths: list[Path] | None = None,
+    extra_train_paths: list[Path] | None = None,
     backfill_paths: list[Path] | None = None,
     qwen_soft_cache_path: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -210,6 +216,7 @@ def merge_templates(
     groups = (
         (backfill_paths or [], "backfill"),
         (existing_paths or [], "matched"),
+        (extra_train_paths or [], "extra_train"),
         (auto_resolved_paths or [], "auto_resolved"),
         (consensus_paths or [], "consensus"),
         (arbitrated_paths or [], "arbiter"),
@@ -269,6 +276,7 @@ def main() -> None:
     p.add_argument("--auto-resolved", action="append", default=[])
     p.add_argument("--arbitrated", action="append", default=[])
     p.add_argument("--panel-overrides", action="append", default=[], help="Repeatable panel-labeler consensus/HITL JSONL.")
+    p.add_argument("--extra-train-templates", action="append", default=[], help="Repeatable train-pinned template JSONLs (split_pin='train').")
     p.add_argument("--qwen-soft-cache", default=None, help="Optional Stage 1 cache.jsonl to backfill qwen4 soft_probs (skips human/arbiter overrides).")
     p.add_argument("--backfill", action="append", default=[])
     p.add_argument("--out", default="data/labels/v1_templates.jsonl")
@@ -281,6 +289,7 @@ def main() -> None:
         auto_resolved_paths=[Path(x) for x in args.auto_resolved],
         arbitrated_paths=[Path(x) for x in args.arbitrated],
         panel_override_paths=[Path(x) for x in args.panel_overrides],
+        extra_train_paths=[Path(x) for x in args.extra_train_templates],
         backfill_paths=[Path(x) for x in args.backfill],
         qwen_soft_cache_path=Path(args.qwen_soft_cache) if args.qwen_soft_cache else None,
     )
