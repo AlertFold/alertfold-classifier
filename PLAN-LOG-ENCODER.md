@@ -9,11 +9,17 @@ Two specialized 128-dim projection heads eliminate the conflict between exact de
 
 ## 1. Candidate Backbones (Verified on 4 CPUs: ORT `1.32.0`, 1 Thread, `taskset`)
 
-| Candidate Backbone | Params / Shape | Pooling | Size (`fp32` / `gather-i8` / `dyn-i8`) | License |
+**Locked Deployment Decisions:**
+- **Primary target:** `jhu-clsp/ettin-encoder-17m` (`gather-i8` universal default, **29.1 MB**, bit-exact across x86_64 & ARM64).
+- **Accuracy fallback only:** `ibm-granite/granite-embedding-30m-english` (`gather-i8`, 62.7 MB).
+- **Dropped from deployment:** `ibm-granite/granite-embedding-small-english-r2` (too slow on single-core VPS / Pi 5: 115–587 ms).
+- **Later quantization experiment:** once trained weights exist, optionally test `reduce_range=True` for x86_64 `dynamic-i8` (to avoid non-VNNI AVX2 `U8S8` saturation overflow); otherwise ship `gather-i8` universally (and `dynamic-i8` on ARM64 only if trained-weight drift stays `>= 0.99`).
+
+| Candidate Backbone | Params / Shape | Pooling | Size (`fp32` / `gather-i8` / `dyn-i8`) | Status / License |
 |---|---|---|---|---|
-| `jhu-clsp/ettin-encoder-17m` | ~17M / 7L × 256d (ModernBERT) | `mean` | 67.7 / 29.1 / 17.2 MB | MIT |
-| `ibm-granite/granite-embedding-30m-english` | 30.3M / 6L × 384d (RoBERTa) | `cls` | 121.1 / 62.7 / 30.6 MB | Apache-2.0 |
-| `ibm-granite/granite-embedding-small-english-r2` | 47.7M / 12L × 384d (ModernBERT) | `cls` | 191.4 / 133.5 / 48.3 MB | Apache-2.0 |
+| `jhu-clsp/ettin-encoder-17m` | ~17M / 7L × 256d (ModernBERT) | `mean` | 67.7 / 29.1 / 17.2 MB | **Primary** / MIT |
+| `ibm-granite/granite-embedding-30m-english` | 30.3M / 6L × 384d (RoBERTa) | `cls` | 121.1 / 62.7 / 30.6 MB | Fallback / Apache-2.0 |
+| `ibm-granite/granite-embedding-small-english-r2` | 47.7M / 12L × 384d (ModernBERT) | `cls` | 191.4 / 133.5 / 48.3 MB | Dropped (latency) / Apache-2.0 |
 
 ### Single-Core Latency (`gather-i8`, `p50 / p95` ms at 64 / 128 / 256 tok)
 
