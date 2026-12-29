@@ -330,6 +330,7 @@ formats = [
   ["mdmonitor.c", "{raid_degraded} event on {raid}:{host}", "{raid_degraded} event detected on md device {raid}"],
   ["mdmonitor.c", "{raid_spares} event on {raid}:{host}", "{raid_spares} event detected on md device {raid}"],
   ["mdmonitor.c", "{raid_fail} event on {raid}:{host}", "{raid_fail} event detected on md device {raid}, component device {part}"],
+  ["mdmonitor.c", "{raid_fail_spare} event on {raid}:{host}", "{raid_fail_spare} event detected on md device {raid}, component device {part}"],
   ["mdmonitor.c", "{raid_gone} event on {raid}:{host}", "{raid_gone} event detected on md device {raid}"],
   ["mdmonitor.c", "{raid_rebuild} event on {raid}:{host}", "{raid_rebuild} event detected on md device {raid}"],
   ["mdmonitor.c", "{raid_done} event on {raid}:{host}", "{raid_done} event detected on md device {raid}"],
@@ -574,7 +575,8 @@ raid = ["/dev/md0", "/dev/md1", "/dev/md127"]
 part = ["/dev/sda1", "/dev/sdb1", "/dev/sdc2", "/dev/nvme1n1p2"]
 raid_degraded = ["DegradedArray"]
 raid_spares = ["SparesMissing"]
-raid_fail = ["Fail", "FailSpare"]
+raid_fail = ["Fail"]
+raid_fail_spare = ["FailSpare"]
 raid_gone = ["DeviceDisappeared"]
 raid_rebuild = ["RebuildStarted"]
 raid_done = ["RebuildFinished"]

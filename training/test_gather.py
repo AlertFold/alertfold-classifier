@@ -283,10 +283,15 @@ func (fs *store) rateLimitWarn(format string, args ...any) {
 '''
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "a.go").write_text(code)
-            self.assertEqual(list(logs(Path(folder))), [("Stream '{{ acc }} > {{ stream }}' has {{ count }} messages", ""), ("failed to send the snapshot: {{ error }}", ""), ("disk 100%done", ""), ("Drift of {{ bytes }} vs {{ bytes_again2 }}", ""),
-                ("Server exited after {{ err }}", ""), ("Partial cache: index {{ lesser }} is less than {{ greater }}", ""), ("Vote of {{ peer }} took {{ duration }}", "")])
+            # The warn() of another package is another one.
+            (Path(folder) / "other").mkdir()
+            (Path(folder) / "other/b.go").write_text('package other\nfunc run() {\n\tlg.warn("disk is 50%done", "host", host)\n}\n')
+            self.assertEqual(sorted(logs(Path(folder))), sorted([("Stream '{{ acc }} > {{ stream }}' has {{ count }} messages", ""), ("failed to send the snapshot: {{ error }}", ""), ("disk 100%done", ""), ("Drift of {{ bytes }} vs {{ bytes_again2 }}", ""),
+                ("Server exited after {{ err }}", ""), ("Partial cache: index {{ lesser }} is less than {{ greater }}", ""), ("Vote of {{ peer }} took {{ duration }}", ""), ("disk is 50%done", "")]))
         for text, wanted in {"took %.3fs": "took {{ count }}s", "failed after %v attempts": "failed after {{ count }} attempts", "retry after %v": "retry after {{ duration }}"}.items():
             self.assertEqual(gather.written(text, ["some"]), wanted)
+        for given, wanted in {"errCount": "{{ errCount }}", "retryCount": "{{ retryCount }}", "err": "{{ err }}", "dialErr": "{{ dialErr }}", "elapsed": "{{ duration }}"}.items():
+            self.assertIn(gather.written("stopped after %v", [given]), (f"stopped after {wanted}", "stopped after {{ count }}" if "Count" in given else ""))
         self.assertEqual(len(set(re.findall("[\\d.]+ [MG]iB", fill("Drift of {{ bytes }} vs {{ bytes_again2 }}", "x")))), 2)
 
     def test_warnings_of_strimzi(self):
@@ -297,6 +302,7 @@ func (fs *store) rateLimitWarn(format string, args ...any) {
         /* LOGGER.errorCr(reconciliation, "Nor this one here"); */
         String help = "Use LOGGER.warnCr(reconciliation, 'like this one')";
         LOGGER.warnCr(reconciliation, "At 100% on {} and {}", items.get(0), items.get(1));
+        LOGGER.warnCr(reconciliation, "Copy of {} is 100%done with 50%s errors", podName);
         LOGGER.debugCr(reconciliation, "Nobody has to know this {}", podName);
         conditions.add(StatusUtils.buildWarningCondition("KafkaStorage", "A cluster with a single node " +
             "will lose data after a restart."));
@@ -305,7 +311,8 @@ func (fs *store) rateLimitWarn(format string, args ...any) {
 '''
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "X.java").write_text(code)
-            self.assertEqual(list(strimzi(Path(folder))), [("Pod {{ podName }} will be rolled, due to error: {{ error }}", ""), ("At 100% on {{ get }} and {{ get_again2 }}", ""), ("KafkaStorage", "A cluster with a single node will lose data after a restart.")])
+            self.assertEqual(list(strimzi(Path(folder))), [("Pod {{ podName }} will be rolled, due to error: {{ error }}", ""), ("At 100% on {{ get }} and {{ get_again2 }}", ""), ("Copy of {{ podName }} is 100%done with 50%%s errors", ""), ("KafkaStorage", "A cluster with a single node will lose data after a restart.")])
+        self.assertEqual(fill("is 100%done with 50%%s errors", "x"), "is 100%done with 50%s errors")
 
     def test_texts_of_go(self):
         for code, wanted in (('fmt.Sprintf("a %s", foo(bar', ""), ('fmt.Sprintf("failed: %s", err) + "!"', ""), ('errors.New("disk full")', ""), ('strings.TrimPrefix(msg, "err: ")', ""),
@@ -429,6 +436,13 @@ func run() {
             for turn in range(9):
                 one, two = (int(number) for number in re.findall(r"\b\d+\b", fill(template, str(turn))))
                 self.assertTrue(one < two if first == "<" else one > two, fill(template, str(turn)))
+        for text, given, order in (("Expanded from %d to %d; %d is greater than %d", "abcb", lambda a, b, c, d: a < b == d < c), ("%d is greater than %d; %d is greater than %d", "abcd", lambda a, b, c, d: a > b != d < c)):
+            for turn in range(9):
+                filled = fill(gather.written(text, [f"some{letter}" for letter in given]), str(turn))
+                self.assertTrue(order(*map(int, re.findall(r"\d+", filled))), filled)
+        contradiction = "{{ a_count }} is greater than {{ b_count }}, {{ b_count }} is greater than {{ a_count }}"
+        self.assertEqual(gather.in_order(contradiction), contradiction)
+        self.assertEqual(fill(gather.written("Wanted version (%s) is newer than the used version (%s). It stays at (%s)", ["wantedVersion", "version", "currentVersion"]), "x"), "Wanted version (13.4.1) is newer than the used version (2.8.0). It stays at (2.8.0)")
         self.assertRegex(fill(gather.written("resize of pod %s from %d to %s", ["pod", "old", "cpu"]), "x"), r"from \d+ to \d+$")
         self.assertRegex(fill(gather.written("failing over from %s to %s", ["size", "pod"]), "x"), r"from (shop|billing)-\S+ to (shop|billing)-\S+$")
         self.assertRegex(fill(gather.written("moved from %s to %s", ["old", "new"]), "x"), "from [a-z]+ to [a-z]+$")
@@ -449,7 +463,7 @@ func run() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):
@@ -573,7 +587,7 @@ for host in hosts:
 
     def test_one_branch(self):
         channel = "Channel: {{ with $labels.channel }}{{ . }}{{ else }}{{ with $labels.job }}{{ . }}{{ else }}(default){{ end }}{{ end }}"
-        for text, wanted in {channel: "Channel: {{ $labels.channel }}", "{{ if a }}x{{ else if b }}y{{ else }}z{{ end }} now": "x now", "{{- if a -}}{{- else -}}y{{- end }}": "y", "{{ if a }}x{{ end }}": "{{ if a }}x{{ end }}"}.items():
+        for text, wanted in {channel: "Channel: {{ $labels.channel }}", "{{ if a }}x{{ else if b }}y{{ else }}z{{ end }} now": "x now", "{{- if a -}}{{- else -}}y{{- end }}": "y", "{{ if a }}{{ else if b }}y{{ else }}z{{ end }}": "y", "{{ if a }}{{ else if b }} {{ else }}z{{ end }}": "z", "{{ if a }}x{{ end }}": "{{ if a }}x{{ end }}"}.items():
             self.assertEqual(one_branch(text), wanted)
         self.assertEqual(fill('{{ with "a" | query }}{{ if . }}OK{{ else }}{{ "fallback" }}{{ end }}{{ end }}', "x"), "OK")
         self.assertRegex(fill("parent {{ process }} running {{ cmdline }}", "x"), "^parent (nginx|postgres|bash|python3) running (curl|cat|ls) ")
@@ -604,6 +618,8 @@ templates:
             self.assertEqual(list(percona(Path(folder))), [("MySQL down", down), ("MySQL down ({{ $labels.service_name }})", down)])
             (Path(folder) / "mysql_down.yml").write_text(template.replace("value: 80", "value: 600").replace("is down, more than [[ .threshold ]]%.", "is above the defined threshold of [[ .threshold ]]secs. Current value is {{ $value }}secs."))
             lag = next(percona(Path(folder)))[1]
+            (Path(folder) / "mysql_down.yml").write_text(template.replace("[[ .threshold ]]%.", "[[.threshold]]%. VALUE = {{ $value }}").replace("    params:", "    expr: mysql_up == bool 0\n    params:"))
+            self.assertEqual(next(percona(Path(folder)))[1], "MySQL {{ $labels.service_name }} is down, more than 80%. VALUE = 1")
             self.assertGreater(int(re.search(r"is (\d+)secs", fill(lag, lag))[1]), 600)
 
 

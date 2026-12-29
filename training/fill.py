@@ -28,6 +28,9 @@ VALUES = {
     "cmdline": ["curl -s example.com", "cat /etc/shadow", "ls -la /root"],
     "lesser": ["3", "4"],
     "greater": ["7", "12"],
+    "greatest": ["93", "120"],
+    "older": ["2.8.0"],
+    "newer": ["13.4.1"],
     "cluster": ["prod", "acme"],
     "volume persistentvolumeclaim pvc pool datastore bucket": ["data", "backups"],
     "type method action mode": ["default"],
@@ -150,13 +153,15 @@ def positional(text: str) -> str:
 def one_branch(text: str) -> str:
     """What a template says when its first condition holds: {{ if a }}x{{ else }}y{{ end }} never says both."""
     tag = r"\{\{-?\s*(?:end|else|if|with|range)\b"
-    block = re.compile(rf"\{{\{{-?\s*(if|with|range)\s+((?:(?!\}}\}}).)*?)\s*-?\}}\}}((?:(?!{tag}).)*)\{{\{{-?\s*else\b(?:(?!\}}\}}).)*\}}\}}"
-                       r"((?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*)\{\{-?\s*end\s*-?\}\}", re.S)
+    block = re.compile(rf"\{{\{{-?\s*(if|with|range)\s+((?:(?!\}}\}}).)*?)\s*-?\}}\}}((?:(?!{tag}).)*)(\{{\{{-?\s*else\b"
+                       r"(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*)\{\{-?\s*end\s*-?\}\}", re.S)
 
     def one(found):
         # Inside of "with", the dot is its value.
         first = re.sub(r"\{\{-?\s*\.\s*-?\}\}", lambda _: f"{{{{ {found[2]} }}}}", found[3]) if found[1] == "with" else found[3]
-        return first if first.strip() else found[4]
+        # Some say nothing in the first one: the next that says something.
+        others = re.split(r"\{\{-?\s*else\b(?:(?!\}\}).)*\}\}", found[4])
+        return next((branch for branch in (first, *others) if branch.strip()), "")
 
     while (less := block.sub(one, text)) != text:     # from the inside to the outside
         text = less

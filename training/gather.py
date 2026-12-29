@@ -470,13 +470,30 @@ LARGER = re.compile(rf"\b(?:shrink|decreas|lowered|reduc|scaled down|deactivate)
                     rf"|{ONE}[^{{}}]{{0,25}}\b(?:larger than|greater than|higher than|exceeds|past|ahead of)\b[^{{}}]{{0,45}}{ONE}|\bexpected {ONE}[^{{}}]{{0,15}}\bonly\b[^{{}}]{{0,15}}{ONE}", re.I)
 
 
+NEWER = re.compile(rf"{ONE}[^{{}}]{{0,25}}\bnewer than\b[^{{}}]{{0,45}}{ONE}", re.I)
+
+
 def in_order(text: str) -> str:
-    """Names that keep two values in the order that the text says: "expanded from {{ lesser }} to {{ greater }}"."""
-    for order, names in ((SMALLER, ("lesser", "greater")), (LARGER, ("greater", "lesser"))):
-        found = [name for name in order.search(text).groups() if name][-2:] if order.search(text) else []
-        if all(values(name)[0].isdigit() for name in found):
-            for old, new in zip(found, names):
-                text = text.replace(f"{{{{ {old} }}}}", f"{{{{ {new} }}}}")
+    """Names that keep the values in the order that the text says: "expanded from {{ lesser }} to {{ greater }}"."""
+    # All the pairs first, so that a value of two of them keeps its place in both.
+    pairs = set()
+    for order in (SMALLER, LARGER):
+        for found in order.finditer(text):
+            one, two = [name for name in found.groups() if name][-2:]
+            if one != two and values(one)[0].isdigit() and values(two)[0].isdigit():
+                pairs.add((one, two) if order is SMALLER else (two, one))
+    ranks = {name: 0 for pair in sorted(pairs) for name in pair}
+    for _ in ranks:
+        for less, more in sorted(pairs):
+            ranks[more] = max(ranks[more], ranks[less] + 1)
+    levels = [[name for name in ranks if ranks[name] == level] for level in range(3)]
+    # Each level has two values. What needs more, or contradicts itself, stays as it is.
+    if max(ranks.values(), default=0) < 3 and all(len(level) < 3 for level in levels):
+        new = {name: level + "_again2" * number for level, names in zip(("lesser", "greater", "greatest"), levels) for number, name in enumerate(names)}
+        text = re.sub(ONE, lambda name: f"{{{{ {new.get(name[1], name[1])} }}}}", text)
+    # Only one version is the new one.
+    if (found := NEWER.search(text)) and all(values(name) is WORDS["version"] for name in found.groups()):
+        text = re.sub(ONE, lambda name: "{{ newer }}" if name[1] == found[1] else "{{ older }}" if values(name[1]) is WORDS["version"] else name[0], text)
     # From a number to a number, and from a pod to a pod.
     if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
         numbers = [name for name in found.groups() if values(name)[0].isdigit()]
@@ -502,8 +519,8 @@ def written(text: str, given: list[str]) -> str:
         value = next(left, "value")
         name = "{{ count }}" if sign[1] == "d" else placeholder(value)
         # "took %.3fs" has its unit, and "after %s" can be an error or a number of attempts.
-        if sign[1] != "d" and re.search(r"\b(took|after) $", text[:sign.start()]) and not re.search(r"\b(err\w*|reason|msg|message|ctx|cause)\b", name + value, re.I):
-            name = "{{ count }}" if re.match(r"s\b| (attempt|retr|tri|block|failure)", text[sign.end():]) else "{{ duration }}"
+        if sign[1] != "d" and re.search(r"\b(took|after) $", text[:sign.start()]) and not re.search(r"\b(err(or)?s?|\w+Err(or)?|reason|msg|message|ctx|cause)\b", name + value, re.I):
+            name = "{{ count }}" if re.match(r"s\b| (attempt|retr|tri|block|failure|error)", text[sign.end():]) or re.search(r"count|attempts|retries|tries\b", name, re.I) else "{{ duration }}"
         # "from 3 to 12", and not the same value for two different ones.
         same = known.setdefault(name, {})
         number = same.setdefault(value, len(same) + 1)
@@ -570,16 +587,18 @@ def pigsty(folder):
 
 def logs(folder):
     """What a server warns about in its log: a format with its values, or a text and the error."""
-    codes = go_files(folder).values()
-    # Some have a warn() of their own that takes a format, without the f in its name.
-    own = {name for code in codes for name in re.findall(r"^func (?:\([^)\n]*\) )?(\w+)\(format string, \w+ \.\.\.", code, re.M)}
-    for code in codes:
+    codes = go_files(folder)
+    # Some packages, which are the files of one folder, have a warn() of their own that takes a format, without the f in its name.
+    own = defaultdict(set)
+    for file, code in codes.items():
+        own[file.parent].update(re.findall(r"^func (?:\([^)\n]*\) )?(\w+)\(format string, \w+ \.\.\.", code, re.M))
+    for file, code in codes.items():
         for call in calls(r"(?<!\bfmt)(?<!\berrors)\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)", code):
             given = arguments(code[call.end() - 1:])
             if not given or not re.match(GO, given[0]):
                 continue
             text = go_text(given[0], {})
-            text = written(text, given[1:]) if call[0].endswith("f(") or call[0][1:-1] in own else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
+            text = written(text, given[1:]) if call[0].endswith("f(") or call[0][1:-1] in own[file.parent] else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
             if says(text):
                 yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
 
@@ -596,7 +615,9 @@ def strimzi(folder):
             message = next((n for n, text in enumerate(texts) if text and (n or not state)), None)
             if message is None or not says(texts[message]):
                 continue
-            text = written(re.sub(r"%(?![sd])", "%%", texts[message]).replace("{}", "%s"), given[message + 1:])
+            # The log has only {}, so there a %s is text: it stays one after written() and fill().
+            text = re.sub(r"%(?![sd])", "%%", texts[message]) if state else re.sub(r"%([sdv]\b)?", lambda sign: "%%%%" + sign[1] if sign[1] else "%%", texts[message])
+            text = written(text.replace("{}", "%s"), given[message + 1:])
             yield (texts[0], text) if state and texts[0] else (text, "")
 
 
@@ -657,9 +678,12 @@ def percona(folder):
     for file in files(folder, ".yml"):
         for template in yaml.load(file.read_text(), LOADER)["templates"]:
             notes = template["annotations"]
-            usual = {f"[[ .{given['name'].strip()} ]]": str(given["value"]) for given in template.get("params") or []}
-            summary, description = (re.sub(r"\[\[ \.\w+ \]\]", lambda name: usual.get(name[0], name[0]), notes.get(name, "")) for name in ("summary", "description"))
+            usual = {given["name"].strip(): str(given["value"]) for given in template.get("params") or []}
+            summary, description = (re.sub(r"\[\[-?\s*\.(\w+)\s*-?\]\]", lambda name: usual.get(name[1], name[0]), notes.get(name, "")) for name in ("summary", "description"))
             description = description.split("\n\n")[0]
+            # Whether something is so: the alert always comes with a 1.
+            if re.search(r"==\s*bool\b", str(template.get("expr"))):
+                summary, description = (re.sub(r"\{\{-?\s*\$value\s*-?\}\}", "1", text) for text in (summary, description))
             yield template["summary"], description
             yield summary, description
 
