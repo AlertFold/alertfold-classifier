@@ -65,16 +65,7 @@ min_consensus_ratio = 0.60
 arbitrate_splits = true
 arbitrate_3_2 = false
 blend_mode = "weighted"
-priority_choices = [
-    "success",
-    "other",
-    "available",
-    "installed",
-    "action-needed",
-    "redundancy",
-    "no-data",
-    "deadline",
-]
+priority_choices = []
 
 [annotators."perplexity-decider-v1.3"]
 adapter = "decider"
