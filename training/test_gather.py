@@ -249,6 +249,7 @@ func mount(pod *Pod) {
 	r.Event(cluster, corev1.EventTypeWarning, other.FailedMount, "Look at https://example.com/mount for more")
 	r.Event(cluster, corev1.EventTypeWarning, "Unknown", err.Error())
 	r.Eventf(pod, "Warning", "Failed Mount", "The real message for %s", pod.Name)
+	r.Event(pod, "Warning", "Two words", "Evicted")
 	r.Event(pod, "Warning", "BadValue", "Mismatching checksum for a pod")
 	log.Warnf("Not an event %s", pod)
 }
@@ -263,7 +264,7 @@ func mount(pod *Pod) {
                 ("FailedMountVolume", "Unable to mount {{ volume }} of {{ pod }}, retry {{ count }}: {{ err }}"),
                 ("Completed", "Backup of {{ cluster }} completed ({{ getSize }})"),
                 ("SomethingElse", "Look at https://example.com/mount for more"),
-                ("Failed Mount", "The real message for {{ pod }}")])
+                ("Failed Mount", "The real message for {{ pod }}"), ("Two words", "Evicted")])
 
     def test_logs_of_a_server(self):
         code = '''package x
@@ -385,7 +386,7 @@ func run() {
         for code, wanted in (('var message string = "Typed one"', "Typed one"), ('message := "first part " +\n\t"second part"', "first part second part"), ('message := "first part " +\n\tdisk.Name + " is full"\nother := 1', "first part {{ disk }} is full")):
             self.assertEqual(assigned(f"{code}\n", {})["message"], wanted, code)
         # The braces of a value are no block.
-        for code, wanted in (('if bad{ message := "Inner one" }', "Outer one"), ('x := 1; if bad{ message := "Inner one" }', "Outer one"), ('if bad{\n} else{ message := "Inner one" }', "Outer one"), ('for _, x := range []string{"a"} {\n\tmessage := "Inner one"\n}', "Outer one"), ('if same(T{A: 1}){ message := "Inner one" }', "Outer one"),
+        for code, wanted in (('if bad{ message := "Inner one" }', "Outer one"), ('x := 1; if bad{ message := "Inner one" }', "Outer one"), ('if x := (T{}); bad{ message := "Inner one" }', "Outer one"), ('if x := []string{"a"}; bad{ message := "Inner one" }', "Outer one"), ('if bad{\n} else{ message := "Inner one" }', "Outer one"), ('for _, x := range []string{"a"} {\n\tmessage := "Inner one"\n}', "Outer one"), ('if same(T{A: 1}){ message := "Inner one" }', "Outer one"),
                              ('if message := fmt.Sprintf("Pod %s failed", Pod{}.Name); bad {', "Pod {{ Pod }} failed"), ('if message := "Inner one"; x == (T{a: U{}}) {', "Inner one"), ('if message := "Inner one"; same([]string{"a"}, struct{}{}) {', "Inner one"),
                              ('x := []T{\n\t{A: 1},\n\t{B: 2},\n}', "Outer one"), ('if bad {\n\tmessage := "Inner one"\n\tx := T{a: U{}}', "Inner one"), ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"', "Inner one"),
                              ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"\n}, Other: 1}', "Outer one"), ('message = "Second one"; if y == 2 {', "Second one")):
@@ -526,7 +527,7 @@ func run() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "No failures, completed successfully": "success", "0 failed, 3 updated": "?", "Batch 'import-orders' completed (0 failed)": "success", "Node edge-1 v2.8.0 failed": "errors", "VaultNoFailureTolerance": "errors", "Build completed without any failure": "success", "Service started without errors": "success", "Certificate renewed, not expired": "success", "Completed successfully without any failures": "success", "3 failures, others completed successfully": "errors", "Failed to load auto-renewed certificate": "errors", "Auto-renewed certificate expired": "deadline", "DNS is correctly set, but server is down": "unreachable", "Failed: database already created": "errors", "Unable to verify pod created": "errors", "Service hasn't started": "?", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "No failures, completed successfully": "success", "0 failed, 3 updated": "installed", "3 updated, 0 failed": "installed", "0 updated, 0 failed": "?", "3 updated, 2 failed": "deploy-failed", "Batch 'import-orders' completed (0 failed)": "success", "Node edge-1 v2.8.0 failed": "errors", "VaultNoFailureTolerance": "errors", "Build completed without any failure": "success", "Service started without errors": "success", "Certificate renewed, not expired": "success", "Completed successfully without any failures": "success", "3 failures, others completed successfully": "errors", "Failed to load auto-renewed certificate": "errors", "Auto-renewed certificate expired": "deadline", "DNS is correctly set, but server is down": "unreachable", "Failed: database already created": "errors", "Unable to verify pod created": "errors", "Service hasn't started": "?", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):

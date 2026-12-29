@@ -561,7 +561,10 @@ def of_a_value(code: str, start: int, inside: bool) -> bool:
     """Whether this brace opens a value like Pod{Name: "a"}, and not a block. Inside of one, {{A: 1}, {B: 2}} are values too."""
     if re.match(r"[\w\]}]", code[start - 1:start]):
         # In "if bad{" it is a block: there, Go wants a value in parentheses, except for one like []string{"a"}.
-        header = re.sub(LETTER, "", code[max(code.rfind(sign, 0, start) for sign in "\n{}") + 1:start])
+        line = re.sub(LETTER, "", code[code.rfind("\n", 0, start) + 1:start])
+        # Such a value that is already closed is not where the block before this one ends.
+        line = re.sub(r"(\([^(){}]{0,200}|\][\w.*]{0,200})\{[^{}]{0,200}\}", r"\1", line)
+        header = line[max(line.rfind(sign) for sign in "{}") + 1:]
         return not re.search(r"(?:^|;)\s*(if|for|switch|select|else|func)\b", header) or header.count("(") > header.count(")") or bool(re.search(r"\][\w.*]*$|\b(struct|interface)$", header))
     before = start - 1
     while before > 0 and code[before].isspace():
@@ -686,13 +689,15 @@ def events(folder):
             texts = [go_text(part, names) for part in given[kind + 1:]]
             # The first is the reason, which can have several words too.
             some = [n for n, text in enumerate(texts) if " " in text or "%" in text]
-            message = next((n for n in some if n or option), some[0] if some else None)
+            message = next((n for n in some if n or option), None)
+            if message is None and some:     # the message can be one word, or a value that we don't know: then the reason says it
+                message = 1 if texts[1:2] and texts[1] else 0
             if message is None:
                 continue
             reason = go_text(option[1], names) if option else next((text for text in texts[:message] if text), "")
             text = re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", written(texts[message], given[kind + 2 + message:]) if call[0].endswith("f(") else texts[message])
             # The values that we fill in don't fit what these say about them.
-            if says(text) and not re.search("mismatching|below required", text, re.I):
+            if (says(text) or "{" not in text and says(f"{reason} {text}")) and not re.search("mismatching|below required", text, re.I):
                 yield (reason, text) if re.search(r"[A-Za-z]{3}", reason) and "{" not in reason else (text, "")
 
 
