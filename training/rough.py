@@ -18,7 +18,7 @@ SETTINGS = {"prowler-cloud/prowler", "Checkmarx/kics", "aquasecurity/trivy-check
 # The first that fits. Each: kind, nature, words.
 KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     ("success", "none", r"certificate (now )?(renewed|installed)(?!.{0,90}expir)|\bcert is (renewed|skipped)|auto-renewed certificate|is up to date|^(?!.*\b(verify|check|ensure|make sure|confirm)\b.*correct).*(?<!not )\b(is|are) (set )?correct(ly)?\b"),
-    ("other", "none", r"\bmaintenance\b(?!.{0,12}(overdue|fail|error))|test ?message event|live media mode|currently booting|bootup complete|(site|project|domain|service) .{0,40}has been enabled|\btest (message|notification|alert)\b|\bwatchdog\b|dead ?man|(scheduled|planned|upcoming|emergency) .{0,25}maintenance|^maintenance\b"),
+    ("other", "none", r"\bmaintenance\b(?!.{0,12}(overdue|fail|error))|test ?message event|live media mode|currently booting|bootup complete|(site|project|domain|service) .{0,40}has been enabled|\btest (message|notification|alert)\b|\bwatchdog\b|dead ?man"),
     ("software-flaw", "vulnerability", r"^CVE-|vulnerabilit(y|ies)\b.{0,60}(allow|found|in )|\bCVEs?\b(?!.*(exploit|attempt|attack))|^GHSA-"),
     ("end-of-support", "update", r"stopped receiving .{0,40}updates|end.of.(life|support)|\beol\b|no longer (be )?(supported|maintained)|deprecat|unsupported version|(is|will be|being|been) removed"),
     ("deadline", "task", r"scheduled (to be deleted|for deletion)|refresh overdue|(certificate|\bcerts?\b|\btls\b|\bssl\b).{0,40}(expir|valid|revoked|renew|days)|(licen[sc]e|domain|token|password|secret|key|subscription).{0,30}(expir|valid|renew)|expir(es|ing|ed|y|ation)\b"),
