@@ -119,6 +119,165 @@ BACKFILL_SCHEMA: dict[str, Any] = {
 }
 
 
+ISSUE_LAYERS = ("hardware", "storage", "network", "database", "runtime", "application", "edge", "security")
+ISSUE_ARCHETYPES: tuple[str, ...] = (
+    "disk_or_wal_exhaustion",
+    "connection_pool_saturation",
+    "tls_or_mtls_expiry",
+    "dns_or_service_discovery_failure",
+    "bad_deploy_crashloop",
+    "queue_or_broker_backpressure",
+    "network_partition_or_bgp_flap",
+    "credential_or_secret_rotation_mismatch",
+    "hardware_storage_degradation",
+    "rate_limit_or_ddos_saturation",
+    "clock_skew_or_ntp_drift",
+    "external_dependency_brownout",
+)
+HARD_NEG_ANGLES: tuple[str, ...] = (
+    "security/auth_noise",
+    "cert_or_eol_deadline",
+    "backup_or_cron_unrelated",
+    "package_or_update_available",
+    "unrelated_resource_or_mount",
+    "telemetry_no_data_or_scrape_config",
+)
+STACK_HINTS: tuple[str, ...] = (
+    "payments / kubernetes",
+    "media-pipeline / bare-metal",
+    "auth-gateway / docker-swarm",
+    "home-lab / proxmox",
+    "analytics / postgres-redis",
+)
+
+ISSUE_CLUSTER_SYSTEM_PROMPT = (
+    "You are a senior SRE generating realistic multi-tool observability incidents to train an incident-correlation encoder.\n"
+    "Given a failure archetype, an optional seed alert, and 4 monitoring tool formats from formats.toml, return strictly valid JSON matching the schema.\n\n"
+    "Rules for incident_alerts (target correlation score = 0.75):\n"
+    "1. Generate 3-4 alerts from ONE real cascading incident matching the requested failure archetype.\n"
+    "2. Spread alerts across DIFFERENT layers and DIFFERENT formats from the 4 provided formats (e.g., storage/DB root cause -> application errors -> ingress/uptime probe).\n"
+    "3. Use realistic causal propagation: alerts should describe connected symptoms of the same outage, NOT duplicate copies of the same metric.\n"
+    "4. NEVER use kind=\"success\" or kind=\"other\" inside incident_alerts (every incident alert must be an active fault, degradation, threshold breach, or outage).\n\n"
+    "Rules for same_service_hard_negatives (target correlation score = 0.15):\n"
+    "1. Generate 2-3 alerts that share the EXACT same primary_service, host/node, cluster/namespace, and monitoring tool formats as incident_alerts, so lexical overlap is high.\n"
+    "2. Each hard negative MUST stem from a completely unrelated root cause (e.g., TLS cert expiring in 14 days, SSH/auth brute-force attempts, scheduled backup failure, package/image update available, deprecated API/EOL notice, unrelated cron job failure, or an unrelated mount/queue).\n"
+    "3. Never reference the main incident's root cause or symptoms inside a hard negative.\n\n"
+    "Formatting & Data Hygiene Rules:\n"
+    "- Write authentic, RAW, UNMASKED alert payloads faithful to each format's brackets, key=value syntax, severity prefixes, and punctuation.\n"
+    "- DO NOT emit pre-masked placeholders like <IP>, <HOST>, <ID>, <NUM>, or <UUID>.\n"
+    "- Use ONLY synthetic safe addresses: RFC1918 (10.x.x.x, 172.16-31.x.x, 192.168.x.x) or RFC5737 (192.0.2.x, 198.51.100.x, 203.0.113.x), fictional domains (*.internal, *.example.com), and realistic synthetic service/host names.\n"
+    "- Keep each alert concise (1-3 lines) and vary phrasing, metrics, and naming across alerts. Output JSON only."
+)
+
+
+class SharedAnchors(BaseModel):
+    environment: str = Field(min_length=1, max_length=80)
+    primary_service: str = Field(min_length=1, max_length=80)
+    host_or_node: str = Field(min_length=1, max_length=80)
+
+
+class IssueClusterAlert(BaseModel):
+    format_name: str = Field(min_length=1, max_length=120)
+    layer: str = Field(min_length=1, max_length=40)
+    service: str = Field(min_length=1, max_length=80)
+    kind: str = Field(min_length=1, max_length=40)
+    text: str = Field(min_length=10, max_length=500)
+
+
+class IssueClusterHardNegative(BaseModel):
+    format_name: str = Field(min_length=1, max_length=120)
+    layer: str = Field(min_length=1, max_length=40)
+    service: str = Field(min_length=1, max_length=80)
+    kind: str = Field(min_length=1, max_length=40)
+    unrelated_cause: str = Field(min_length=5, max_length=200)
+    text: str = Field(min_length=10, max_length=500)
+
+
+class IssueClusterBundle(BaseModel):
+    root_cause_chain: str = Field(min_length=10, max_length=400)
+    shared_anchors: SharedAnchors
+    incident_alerts: list[IssueClusterAlert]
+    same_service_hard_negatives: list[IssueClusterHardNegative]
+
+
+# Portable strict JSON Schema (no minItems/maxItems; cardinality enforced in validate_issue_cluster).
+ISSUE_CLUSTER_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "root_cause_chain",
+        "shared_anchors",
+        "incident_alerts",
+        "same_service_hard_negatives",
+    ],
+    "properties": {
+        "root_cause_chain": {"type": "string"},
+        "shared_anchors": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["environment", "primary_service", "host_or_node"],
+            "properties": {
+                "environment": {"type": "string"},
+                "primary_service": {"type": "string"},
+                "host_or_node": {"type": "string"},
+            },
+        },
+        "incident_alerts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["format_name", "layer", "service", "kind", "text"],
+                "properties": {
+                    "format_name": {"type": "string"},
+                    "layer": {"type": "string", "enum": list(ISSUE_LAYERS)},
+                    "service": {"type": "string"},
+                    "kind": {"type": "string", "enum": [k for k in KIND_LABELS if k not in ("success", "other")]},
+                    "text": {"type": "string"},
+                },
+            },
+        },
+        "same_service_hard_negatives": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["format_name", "layer", "service", "kind", "unrelated_cause", "text"],
+                "properties": {
+                    "format_name": {"type": "string"},
+                    "layer": {"type": "string", "enum": list(ISSUE_LAYERS)},
+                    "service": {"type": "string"},
+                    "kind": {"type": "string", "enum": list(KIND_LABELS)},
+                    "unrelated_cause": {"type": "string"},
+                    "text": {"type": "string"},
+                },
+            },
+        },
+    },
+}
+
+
+def validate_issue_cluster(bundle: IssueClusterBundle) -> None:
+    if not (3 <= len(bundle.incident_alerts) <= 4):
+        raise ValueError(f"incident_alerts must have 3..4 items, got {len(bundle.incident_alerts)}")
+    if not (2 <= len(bundle.same_service_hard_negatives) <= 3):
+        raise ValueError(
+            f"same_service_hard_negatives must have 2..3 items, got {len(bundle.same_service_hard_negatives)}"
+        )
+    for a in bundle.incident_alerts:
+        if a.kind in ("success", "other") or a.kind not in KIND_TO_NATURE:
+            raise ValueError(f"incident_alerts kind must be active fault (not success/other), got {a.kind!r}")
+        if a.layer not in ISSUE_LAYERS:
+            raise ValueError(f"Unknown layer: {a.layer!r}")
+        _check_safe_raw_log(a.text)
+    for n in bundle.same_service_hard_negatives:
+        if n.kind not in KIND_TO_NATURE:
+            raise ValueError(f"Unknown hard_negative kind: {n.kind!r}")
+        if n.layer not in ISSUE_LAYERS:
+            raise ValueError(f"Unknown hard_negative layer: {n.layer!r}")
+        _check_safe_raw_log(n.text)
+
+
 def validate_dedup_v2(item: DedupSynthesisV2) -> None:
     fields = (
         item.firing_text,
@@ -608,6 +767,143 @@ def _build_dedup_seeds(catalog: list[dict[str, str]], count: int, seed: int) -> 
     return seeds
 
 
+def assemble_issue_cluster_records(
+    cached_records: list[dict[str, Any]],
+    pp: LogPreprocessor,
+    *,
+    seed: int = 42,
+    max_pairs_per_template: int = 8,
+    near_dup_threshold: float = 0.80,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Unpack IssueClusterBundle records into 0.75 / 0.15 / 0.0 pairs with Jaccard <= 0.80 & anchor checks."""
+    rng = random.Random(seed)
+    pairs: list[dict[str, Any]] = []
+    seen_pair_keys: set[tuple[str, str, float]] = set()
+    degree: Counter[str] = Counter()
+    format_cov: Counter[str] = Counter()
+    all_inc_events: list[tuple[str, str, str]] = []  # (incident_id, safe_text, src_sys)
+    dropped_dup = 0
+    dropped_cap = 0
+    dropped_guard = 0
+
+    def _jaccard(a: str, b: str) -> float:
+        ta, tb = _token_set(a), _token_set(b)
+        if not ta or not tb:
+            return 1.0
+        return len(ta & tb) / len(ta | tb)
+
+    def _try_add(
+        raw_a: str,
+        raw_b: str,
+        score: float,
+        ptype: str,
+        inc_id: str,
+        src_sys: str,
+        seed_fmts: list[str],
+    ) -> bool:
+        nonlocal dropped_dup, dropped_cap
+        safe_a = pp.scrub_secrets(raw_a)
+        safe_b = pp.scrub_secrets(raw_b)
+        ma = pp.mask_message(safe_a)
+        mb = pp.mask_message(safe_b)
+        ha = template_hash(ma)
+        hb = template_hash(mb)
+        if ha == hb or _jaccard(ma, mb) > near_dup_threshold:
+            dropped_dup += 1
+            return False
+        pkey = (min(ha, hb), max(ha, hb), float(score))
+        if pkey in seen_pair_keys:
+            dropped_dup += 1
+            return False
+        if degree[ha] >= max_pairs_per_template or degree[hb] >= max_pairs_per_template:
+            dropped_cap += 1
+            return False
+        seen_pair_keys.add(pkey)
+        degree[ha] += 1
+        degree[hb] += 1
+        pairs.append(
+            {
+                "a": safe_a,
+                "b": safe_b,
+                "score": float(score),
+                "pair_type": ptype,
+                "incident_id": inc_id,
+                "template_hash_a": ha,
+                "template_hash_b": hb,
+                "source_system": src_sys,
+                "seed_formats": seed_fmts,
+            }
+        )
+        return True
+
+    for rec in cached_records:
+        bundle = IssueClusterBundle.model_validate(rec["parsed"])
+        inc_id = str(rec["seed_id"])
+        src_sys = str(rec.get("source_system", "synth:issue"))
+        seed_fmts = list(rec.get("seed_formats") or [])
+        for fid in seed_fmts:
+            format_cov[fid] += 1
+
+        pos = [a for a in bundle.incident_alerts if a.kind not in ("success", "other")]
+        distinct_fmts = len({a.format_name for a in pos})
+
+        # 0.75: all unordered positive pairs within incident_alerts
+        for i in range(len(pos)):
+            for j in range(i + 1, len(pos)):
+                if distinct_fmts >= 3 and pos[i].format_name == pos[j].format_name:
+                    dropped_guard += 1
+                    continue
+                _try_add(pos[i].text, pos[j].text, 0.75, "same_incident", inc_id, src_sys, seed_fmts)
+
+        # 0.15: require shared primary_service or host_or_node token overlap
+        anchor_toks = _token_set(f"{bundle.shared_anchors.primary_service} {bundle.shared_anchors.host_or_node}")
+        neg_candidates = []
+        for a in pos:
+            for n in bundle.same_service_hard_negatives:
+                if anchor_toks and not (_token_set(n.text) & anchor_toks) and not (
+                    _token_set(f"{n.service} {a.service}") & anchor_toks
+                ):
+                    dropped_guard += 1
+                    continue
+                neg_candidates.append((a, n))
+        rng.shuffle(neg_candidates)
+        added_neg = 0
+        for a, n in neg_candidates:
+            if added_neg >= 6:
+                break
+            if _try_add(a.text, n.text, 0.15, "hard_negative_same_service", inc_id, src_sys, seed_fmts):
+                added_neg += 1
+
+        for a in pos:
+            all_inc_events.append((inc_id, pp.scrub_secrets(a.text), src_sys))
+
+    # 0.0: deterministic cross-incident negatives (~3-4 per scenario, capped by total)
+    unique_incs = {x[0] for x in all_inc_events}
+    target_zero = max(len(cached_records) * 3, 1)
+    if len(unique_incs) >= 2:
+        added_z = 0
+        attempts = 0
+        while added_z < target_zero and attempts < target_zero * 15:
+            attempts += 1
+            ia, ta, sa = rng.choice(all_inc_events)
+            ib, tb, sb = rng.choice(all_inc_events)
+            if ia != ib and _try_add(ta, tb, 0.0, "cross_incident_negative", f"xneg_{ia}__{ib}", f"{sa}|{sb}", []):
+                added_z += 1
+
+    by_score = Counter(str(p["score"]) for p in pairs)
+    by_type = Counter(p["pair_type"] for p in pairs)
+    return pairs, {
+        "scenarios": len(cached_records),
+        "pairs_total": len(pairs),
+        "by_score": dict(sorted(by_score.items())),
+        "by_type": dict(sorted(by_type.items())),
+        "unique_formats_covered": len(format_cov),
+        "dropped_dup": dropped_dup,
+        "dropped_cap": dropped_cap,
+        "dropped_guard": dropped_guard,
+    }
+
+
 def _build_issue_seeds(
     catalog: list[dict[str, str]],
     count: int,
@@ -619,24 +915,30 @@ def _build_issue_seeds(
     rng.shuffle(pool)
     seeds: list[dict[str, Any]] = []
     for idx in range(count):
+        archetype = ISSUE_ARCHETYPES[idx % len(ISSUE_ARCHETYPES)]
+        hard_neg_angle = HARD_NEG_ANGLES[idx % len(HARD_NEG_ANGLES)]
+        stack_hint = STACK_HINTS[(idx // len(ISSUE_ARCHETYPES) + idx) % len(STACK_HINTS)]
         slice_fmts = [pool[(idx * 4 + j) % len(pool)] for j in range(4)]
-        extra_seed = f"\nReal stack alert seed: {real_templates[idx % len(real_templates)]}" if real_templates else ""
+        seed_txt = real_templates[idx % len(real_templates)] if real_templates else "None"
         fmt_lines = "\n".join(
-            f"- {f['tool']}: title={f['title']!r} summary={f['summary']!r}" for f in slice_fmts
+            f"{j + 1}. [{f['format_id']}] {f['title']} — {f['summary']}".strip()
+            for j, f in enumerate(slice_fmts)
         )
-        sid = _stable_id("issue", idx, "|".join(f["format_id"] for f in slice_fmts))
+        sid = _stable_id("inc", idx, f"{archetype}|{'|'.join(f['format_id'] for f in slice_fmts)}")
         seeds.append(
             {
                 "seed_id": sid,
-                "source_system": "synth:issue",
+                "source_system": f"synth:issue:{archetype}",
                 "seed_formats": [f["format_id"] for f in slice_fmts],
                 "prompt": (
-                    f"Generate 1 realistic cross-service cascading incident scenario inspired by these rotating tool formats:\n"
-                    f"{fmt_lines}{extra_seed}\n\n"
-                    f"Rules:\n"
-                    f"- 4 to 6 positive_events across at least 4 distinct layers sharing ONE root cause (no pre-masked <IP>/<NUM>, use RFC1918/RFC5737 IPs only).\n"
-                    f"- Exactly 6 hard_negatives sharing (layer, format) with positive_events but caused by UNRELATED faults (e.g. disk full vs auth brute-force).\n"
-                    f"- Keep root_kind and event kinds strictly in: {', '.join(KIND_LABELS)}."
+                    f"Scenario seed:\n"
+                    f"- archetype: {archetype}\n"
+                    f"- stack_hint: {stack_hint}\n"
+                    f"- optional_seed_alert (anchor style/service if provided, do not copy verbatim):\n"
+                    f'"""\n{seed_txt}\n"""\n\n'
+                    f"4-format slice from data/formats.toml (use distinct formats across incident_alerts):\n"
+                    f"{fmt_lines}\n\n"
+                    f"Hard-negative angle to include: {hard_neg_angle}"
                 ),
             }
         )
@@ -870,8 +1172,7 @@ def main() -> None:
         ]
         real_tpls = [t for t in real_tpls if t]
     seeds = _build_issue_seeds(catalog, args.count, args.seed, real_tpls)
-    inc_schema = json.loads((PROMPTS_DIR / "incident_synthesis_v1.json").read_text(encoding="utf-8"))
-    sys_p = "You are a Principal Distributed Systems Engineer generating cross-service cascading incident logs. Return ONLY valid JSON."
+    issue_max_tok = args.max_tokens or (1536 if args.thinking == "low" else 1024)
     with endpoint(args.labeler) as (url, headers):
         recs, st = _run_pool(
             seeds,
@@ -879,19 +1180,19 @@ def main() -> None:
             model_cfg=model_cfg,
             url=url,
             headers=headers,
-            system_prompt=sys_p,
-            schema=inc_schema,
-            schema_name="incident_synthesis_v1",
-            validator_cls=IncidentSynthesis,
-            post_validator=validate_synthesis,
+            system_prompt=ISSUE_CLUSTER_SYSTEM_PROMPT,
+            schema=ISSUE_CLUSTER_JSON_SCHEMA,
+            schema_name="issue_cluster_bundle",
+            validator_cls=IssueClusterBundle,
+            post_validator=validate_issue_cluster,
             cache_path=cache_path,
             parallel=args.parallel,
             temperature=args.temperature,
-            max_tokens=args.max_tokens or 1024,
+            max_tokens=issue_max_tok,
             thinking=args.thinking,
             retries=args.retries,
         )
-    pairs, pstats = assemble_issue_records(recs, pp, seed=args.seed, max_pairs_per_template=args.max_pairs_per_template)
+    pairs, pstats = assemble_issue_cluster_records(recs, pp, seed=args.seed, max_pairs_per_template=args.max_pairs_per_template)
     _write_jsonl_atomic(out_path, pairs)
     print(json.dumps({"run": st, "assembled": pstats, "out": str(out_path)}, indent=2))
 

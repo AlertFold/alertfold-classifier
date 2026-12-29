@@ -320,6 +320,52 @@ class TestSynthesizePairs(unittest.TestCase):
             self.assertFalse(ok_cap)
             self.assertTrue(any("exceed max 8" in msg for msg in rep_cap["failures"]))
 
+    def test_issue_cluster_bundle_validation_and_archetype_rotation(self) -> None:
+        pp = LogPreprocessor()
+        seeds = sp._build_issue_seeds(sp.load_format_catalog(), count=24, seed=9)
+        archetypes = {ln.split(": ", 1)[1] for s in seeds for ln in s["prompt"].splitlines() if ln.startswith("- archetype:")}
+        angles = {ln.split(": ", 1)[1] for s in seeds for ln in s["prompt"].splitlines() if ln.startswith("Hard-negative angle to include:")}
+        self.assertEqual(len(archetypes), 12)
+        self.assertEqual(len(angles), 6)
+
+        # Ensure schema omits minItems/maxItems and excludes success/other from incident_alerts.kind
+        inc_enum = sp.ISSUE_CLUSTER_JSON_SCHEMA["properties"]["incident_alerts"]["items"]["properties"]["kind"]["enum"]
+        self.assertNotIn("success", inc_enum)
+        self.assertNotIn("other", inc_enum)
+        self.assertNotIn("minItems", sp.ISSUE_CLUSTER_JSON_SCHEMA["properties"]["incident_alerts"])
+
+        # Valid 2-bundle unpack -> 0.75 / 0.15 / 0.0 with Jaccard <= 0.80 & anchor overlap
+        def _bundle(svc: str, host: str, fmts: list[str]) -> dict[str, Any]:
+            return {
+                "root_cause_chain": f"Disk full on {host} stalled writes for {svc} and triggered ingress timeouts.",
+                "shared_anchors": {"environment": "prod", "primary_service": svc, "host_or_node": host},
+                "incident_alerts": [
+                    {"format_name": fmts[0], "layer": "storage", "service": svc, "kind": "capacity", "text": f"{host} /var/lib/postgresql disk usage reached 99% free space exhausted"},
+                    {"format_name": fmts[1], "layer": "database", "service": svc, "kind": "errors", "text": f"postgresql on {host} stalled WAL flush awaiting write sync"},
+                    {"format_name": fmts[2], "layer": "edge", "service": svc, "kind": "down", "text": f"nginx {svc} upstream 504 gateway timeout connecting to 10.1.0.5:8080"},
+                ],
+                "same_service_hard_negatives": [
+                    {"format_name": fmts[0], "layer": "security", "service": svc, "kind": "attack", "unrelated_cause": "SSH brute force", "text": f"{host} {svc} repeated SSH login brute force blocked from 198.51.100.9"},
+                    {"format_name": fmts[2], "layer": "application", "service": svc, "kind": "deadline", "unrelated_cause": "TLS cert expiry", "text": f"TLS certificate for {svc}.example.com on {host} expires in 14 days"},
+                ],
+            }
+
+        recs = [
+            {"seed_id": seeds[0]["seed_id"], "prompt_tag": sp.ISSUE_PROMPT_TAG, "model_id": "m", "source_system": "s0", "seed_formats": seeds[0]["seed_formats"], "parsed": _bundle("checkout", "pg-prod-1", seeds[0]["seed_formats"])},
+            {"seed_id": seeds[1]["seed_id"], "prompt_tag": sp.ISSUE_PROMPT_TAG, "model_id": "m", "source_system": "s1", "seed_formats": seeds[1]["seed_formats"], "parsed": _bundle("billing", "pg-prod-2", seeds[1]["seed_formats"])},
+        ]
+        for r in recs:
+            sp.validate_issue_cluster(sp.IssueClusterBundle.model_validate(r["parsed"]))
+        pairs, pstats = sp.assemble_issue_cluster_records(recs, pp, seed=42, max_pairs_per_template=8)
+        self.assertEqual(set(pstats["by_score"]), {"0.0", "0.15", "0.75"})
+        self.assertTrue(all(p["template_hash_a"] and p["template_hash_b"] for p in pairs))
+
+        # Reject success inside incident_alerts
+        bad = _bundle("orders", "pg-prod-3", seeds[2]["seed_formats"])
+        bad["incident_alerts"][0]["kind"] = "success"
+        with self.assertRaises(ValueError):
+            sp.validate_issue_cluster(sp.IssueClusterBundle.model_validate(bad))
+
 
 if __name__ == "__main__":
     unittest.main()
