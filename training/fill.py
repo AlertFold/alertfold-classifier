@@ -105,8 +105,11 @@ MORE = r"above|over|exceed\w*|(?:more|greater|higher|larger|longer|older) than|>
 LESS = r"below|under|(?:less|fewer|lower|smaller|shorter) than|<=?"
 
 
-def beyond(number: str, key: str, rests: list[str]) -> str:
-    """The number, or another one when it contradicts a limit that the alert says in the same unit: 180% is above 150%."""
+def beyond(number: str, key: str, rests: list[str], turn: int = 0) -> str:
+    """The number, or another one when it contradicts a limit that the alert says in the same unit: 180% is above 150%.
+
+    A second value of the same name, with another turn, is another number.
+    """
     unit = next((found[1] for rest in rests if (found := re.match(r"\s?(%|[A-Za-z]+\b)", rest)) and found[1].lower() not in ("of", "in", "for", "on", "is", "and", "or", "at", "to", "from")), None)
     if not unit:
         return number
@@ -118,14 +121,21 @@ def beyond(number: str, key: str, rests: list[str]) -> str:
         return [float(limit) for limit in found]
 
     more, less = limits(MORE), limits(LESS)
+    # "Only 3% free; CPU usage is above 90%": that limit is of something else.
+    said = next(filter(None, (SAID.match(rest) for rest in rests)), None)
+    if said and (more if said[1] else less):
+        return number
     if more and not less and float(number) <= max(more):
         limit = max(more)
         # A part of something isn't more than all of it, and there are no 2.4 nodes.
         part = unit.lower() in ("%", "percent") and limit < 100
-        return f"{(limit + 100) / 2 if part else max(limit + 1, round(limit * 1.2)) if limit.is_integer() else limit * 1.2:.6g}"
+        return f"{limit + (100 - limit) * (turn + 1) / (turn + 2) if part else max(limit + 1, round(limit * 1.2)) + turn if limit.is_integer() else limit * (1.2 + turn / 10):.4g}" if limit < 1000 else f"{round(limit * 1.2) + turn}"
     if less and not more and float(number) >= min(less) > 0:
         limit = min(less)
-        return f"{min(limit - 1, round(limit * 0.8)) if limit.is_integer() and limit > 1 else limit * 0.8:.6g}"
+        # Fewer than one node is none, but less than 1% or 1 GB can be 0.8.
+        if limit == 1 and not re.fullmatch(r"%|percent|[a-z]{1,2}|[kmgt]i?b\w*|\w*bytes?|\w*sec\w*|min\w*|hours?|days?|weeks?|cores?", unit, re.I):
+            return "0"
+        return f"{max(min(limit - 1, round(limit * 0.8)) - turn, 0) if limit.is_integer() and limit > 1 else limit * 0.8 / (turn + 1):.6g}"
     return number
 
 
@@ -188,7 +198,7 @@ def fill(text: str, key: str | None = "") -> str:
         again = re.fullmatch(r"([a-z]\w*?)_again(\d+)", which)
         number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
         value = start + of[number % len(of)]
-        return beyond(value, key, rests) if of[0].isdigit() and not limit(match[0], name) and "threshold" not in which else value
+        return beyond(value, key, rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and not limit(match[0], name) and "threshold" not in which else value
 
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)
