@@ -5,7 +5,7 @@ mod correlator;
 mod preprocess;
 mod server;
 
-pub use classifier::{Answer, Classifier, Error};
+pub use classifier::{Answer, Classifier, Error, FullInference, Manifest, PreprocessConfig};
 pub use correlator::{
     AlertInference, CorrelateDecision, CorrelatorConfig, EMB_BYTES, EMB_DIM, bytes_to_emb,
     dot_product, emb_to_bytes, ingest_alert, update_centroid,

@@ -18,12 +18,30 @@ pub struct AlertInference {
 }
 
 /// Loaded from `manifest.json` + AlertFold runtime config.
+#[derive(Debug, Clone, PartialEq)]
 pub struct CorrelatorConfig {
-    pub dedup_threshold: f32,   // e.g. 0.88 (calibrated on val_dedup_pairs)
-    pub issue_threshold: f32,   // e.g. 0.68 (calibrated on val_issue_pairs)
+    pub dedup_threshold: f32,   // e.g. 0.6185 (calibrated on val_dedup_pairs)
+    pub issue_threshold: f32,   // e.g. 0.3319 (calibrated on val_issue_pairs)
     pub dedup_window_secs: i64, // e.g. 3600 (1 hour)
     pub issue_window_secs: i64, // e.g. 900  (15 minutes)
     pub decay_per_min: f32,     // e.g. 0.005 (0.075 max penalty at 15 min)
+}
+
+impl CorrelatorConfig {
+    pub fn from_manifest(
+        manifest: &crate::Manifest,
+        dedup_window_secs: i64,
+        issue_window_secs: i64,
+        decay_per_min: f32,
+    ) -> Self {
+        Self {
+            dedup_threshold: manifest.dedup_threshold,
+            issue_threshold: manifest.issue_threshold,
+            dedup_window_secs,
+            issue_window_secs,
+            decay_per_min,
+        }
+    }
 }
 
 #[derive(Debug)]

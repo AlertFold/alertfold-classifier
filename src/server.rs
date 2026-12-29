@@ -39,6 +39,12 @@ struct Response {
     nature: String,
     probability: f32,
     model: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind_probability: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temperature: Option<f32>,
 }
 
 /// `model` is the name that answers give.
@@ -74,6 +80,9 @@ async fn classify(
             nature: answer.nature,
             probability: answer.probability,
             model: service.model.to_string(),
+            kind: answer.kind,
+            kind_probability: answer.kind_probability,
+            temperature: answer.temperature,
         })),
         Ok(Err(error)) => {
             tracing::error!(%error, "the model failed");
