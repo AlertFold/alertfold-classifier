@@ -120,6 +120,10 @@ class GeminiNativeAdapter(BaseAdapter):
             usage["completion_tokens"] = int(um["candidatesTokenCount"])
         if isinstance(um.get("totalTokenCount"), (int, float)):
             usage["total_tokens"] = int(um["totalTokenCount"])
+        if isinstance(um.get("thoughtsTokenCount"), (int, float)):
+            usage["reasoning_tokens"] = int(um["thoughtsTokenCount"])
+        if isinstance(um.get("cachedContentTokenCount"), (int, float)):
+            usage["cached_tokens"] = int(um["cachedContentTokenCount"])
 
         return parse_label_json(
             text,

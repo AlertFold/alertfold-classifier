@@ -57,7 +57,7 @@ annotators = [
     "gemini-flash",
     "claude-haiku",
 ]
-arbiter = "claude-cli"
+arbiter = "gemini-helium"
 min_consensus_ratio = 0.8
 arbitrate_splits = true
 arbitrate_3_2 = false
@@ -97,16 +97,12 @@ extra_body = { chat_template_kwargs = { enable_thinking = false } }
 
 [annotators.deepseek-flash]
 adapter = "openai_compat"
-model = "deepseek-flash"
-base_url = "https://api.deepseek.com/v1"
-api_key_env = "DEEPSEEK_API_KEY"
-pricing_id = "deepseek/deepseek-flash"
-# OpenRouter alternative (10x cheaper in models.dev):
-# model = "deepseek/deepseek-v4.1-flash-1214"
-# base_url = "https://openrouter.ai/api/v1"
-# api_key_env = "OPENROUTER_API_KEY"
-# pricing_id = "openrouter/deepseek/deepseek-v4.1-flash-1214"
-extra_body = { thinking = { type = "disabled" } }
+model = "deepseek/deepseek-v4.1-flash-1214"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+extra_body = { reasoning = { enabled = false } }
 weight = 1.0
 parallel = 8
 

@@ -15,6 +15,11 @@ uv run --directory tools/panel_labeler panel-labeler run \
   --out-splits splits.jsonl
 uv run --directory tools/panel_labeler panel-labeler stats --cache labels_cache.jsonl
 
+# Reusable sample runner (custom size, seed, subset, real token/reasoning/cost table)
+uv run --directory tools/panel_labeler panel-labeler sample \
+  --config ../../configs/panel_alertfold_v3.toml \
+  --input items.jsonl --size 20 --seed 42 --stratify-field source --out-dir /tmp/smoke20
+
 # Human-in-the-loop (HITL) review for splits, priority choices, low-confidence, and audit samples
 uv run --directory tools/panel_labeler panel-labeler export-review --config ../../configs/panel_alertfold_v3.toml --input items.jsonl --cache labels_cache.jsonl --out review.csv --filter all --audit-pct 5
 uv run --directory tools/panel_labeler panel-labeler import-review --config ../../configs/panel_alertfold_v3.toml --csv review.csv --cache labels_cache.jsonl --reviewer alice

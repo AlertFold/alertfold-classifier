@@ -21,6 +21,7 @@ from panel_labeler.review import (
     import_review_csv,
     run_interactive_review,
 )
+from panel_labeler.sample import sample_jsonl, summarize_actual_usage_and_cost
 
 
 def _load_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
@@ -197,6 +198,101 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sample(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    if args.annotators:
+        picked = [a.strip() for a in args.annotators.split(",") if a.strip()]
+        bad = [a for a in picked if a not in cfg.annotators]
+        if bad:
+            raise SystemExit(f"Unknown annotator(s) in --annotators: {bad}")
+        cfg.panel.annotators = picked
+    if args.arbiter is not None:
+        if args.arbiter.lower() in ("none", "off", ""):
+            cfg.panel.arbiter = None
+        elif args.arbiter not in cfg.annotators:
+            raise SystemExit(f"Unknown arbiter: {args.arbiter!r}")
+        else:
+            cfg.panel.arbiter = args.arbiter
+
+    out_dir = Path(args.out_dir or f"/tmp/panel_sample_{args.size}")
+    sample_path = out_dir / "sample.jsonl"
+    cache_path = out_dir / "cache.jsonl"
+    cons_path = out_dir / "consensus.jsonl"
+    splits_path = out_dir / "splits.jsonl"
+
+    if args.refresh_cache and cache_path.exists():
+        cache_path.unlink()
+
+    items = sample_jsonl(
+        Path(args.input),
+        sample_path,
+        size=args.size,
+        seed=args.seed,
+        stratify_field=args.stratify_field,
+    )
+    print(f"Sampled {len(items):,} rows (seed={args.seed}, stratify={args.stratify_field or 'none'}) -> {sample_path}")
+
+    catalog = load_models_dev(Path(args.models_cache), refresh=args.refresh)
+    est_rows, est_grand, sys_tok, avg_user_tok = estimate_panel_cost(
+        cfg,
+        [str(it["text"]) for it in items],
+        catalog,
+        disagree_pct=args.disagree_pct,
+        cache_hit_pct=args.cache_hit_pct,
+        out_tokens=args.out_tokens,
+    )
+    print(f"Projected cost for {len(items):,} items (sys={sys_tok:,} tok, avg_user={avg_user_tok:.1f} tok, disagree={args.disagree_pct:.1f}%): ${est_grand:.4f}")
+    if args.dry_estimate:
+        for r in est_rows:
+            cs = f"${r.total_usd:.4f}" if r.total_usd is not None else "(unpriced)"
+            print(f"  {r.role:<26} {r.pricing_id:<42} calls={r.calls:>4} est={cs}")
+        return 0
+
+    # Filter out annotators that fail local pre-flight if --skip-unready is set; otherwise report clearly.
+    ready_names: list[str] = []
+    for name in cfg.panel.annotators:
+        ok, detail = build_adapter(name, cfg.annotators[name], cfg.task).check_ready()
+        if ok:
+            ready_names.append(name)
+            print(f"  [READY] {name:<26} {detail}")
+        else:
+            print(f"  [SKIP/NOT READY] {name:<17} {detail}")
+    if cfg.panel.arbiter:
+        ok_a, det_a = build_adapter(cfg.panel.arbiter, cfg.annotators[cfg.panel.arbiter], cfg.task).check_ready()
+        print(f"  [{'READY' if ok_a else 'SKIP/NOT READY'}] {cfg.panel.arbiter:<26} (arbiter) {det_a}")
+        if not ok_a:
+            cfg.panel.arbiter = None
+    if not ready_names:
+        print("No ready annotators found (set API keys or run with --dry-estimate).")
+        return 1
+    cfg.panel.annotators = ready_names
+
+    cache = JsonlCache(cache_path)
+    engine = PanelEngine(cfg, cache)
+    run_stats = asyncio.run(
+        engine.run(items, out_consensus=cons_path, out_splits=splits_path, progress_every=max(1, len(items) // 4))
+    )
+    print("\n=== Run Summary ===")
+    print(json.dumps(run_stats, indent=2))
+
+    # Print real measured token, reasoning-token, latency, and USD cost table.
+    usage_rows, actual_grand = summarize_actual_usage_and_cost(cfg, cache, catalog)
+    print("\n=== Measured Tokens, Reasoning & Cost ===")
+    print(f"{'Annotator':<26} {'N':>4} {'Avg In':>8} {'Avg Cache':>9} {'Avg Out':>8} {'Avg Reas':>9} {'Avg ms':>8} {'Actual $':>10}")
+    print("-" * 92)
+    for r in usage_rows:
+        usd_s = f"${r['usd']:.5f}" if r["usd"] is not None else "(unpriced)"
+        flag = " !THINK" if r["thinking_leak"] else ""
+        print(
+            f"{r['annotator']:<26} {r['n']:>4} {r['avg_in']:>8.1f} {r['avg_cached']:>9.1f} "
+            f"{r['avg_out']:>8.1f} {r['avg_reas']:>9.1f} {r['avg_ms']:>8.0f} {usd_s:>10}{flag}"
+        )
+    print("-" * 92)
+    print(f"{'MEASURED TOTAL':<26} {'':>4} {'':>8} {'':>9} {'':>8} {'':>9} {'':>8} ${actual_grand:>9.5f}")
+    print(f"Artifacts: {out_dir}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="panel-labeler", description="Multi-model consensus labeling CLI.")
     sub = p.add_subparsers(dest="command", required=True)
@@ -259,6 +355,24 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--reviewer", default="human")
     pv.add_argument("--limit", type=int, default=None)
     pv.set_defaults(func=cmd_review)
+
+    psm = sub.add_parser("sample", help="Sample N rows, run panel subset, and report real token/reasoning/cost stats.")
+    psm.add_argument("--config", required=True)
+    psm.add_argument("--input", required=True)
+    psm.add_argument("--size", type=int, default=20)
+    psm.add_argument("--seed", type=int, default=42)
+    psm.add_argument("--stratify-field", default=None)
+    psm.add_argument("--annotators", default=None, help="Comma-separated subset of annotators from config.")
+    psm.add_argument("--arbiter", default=None, help="Override arbiter name (or 'none').")
+    psm.add_argument("--out-dir", default=None)
+    psm.add_argument("--refresh-cache", action="store_true")
+    psm.add_argument("--dry-estimate", action="store_true")
+    psm.add_argument("--disagree-pct", type=float, default=15.0)
+    psm.add_argument("--cache-hit-pct", type=float, default=90.0)
+    psm.add_argument("--out-tokens", type=int, default=120)
+    psm.add_argument("--models-cache", default=str(DEFAULT_MODELS_CACHE))
+    psm.add_argument("--refresh", action="store_true")
+    psm.set_defaults(func=cmd_sample)
 
     return p
 

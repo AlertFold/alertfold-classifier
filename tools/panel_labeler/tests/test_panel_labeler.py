@@ -391,7 +391,7 @@ def test_alertfold_profile_loads_and_stats_cli(tmp_path: Path, capsys: pytest.Ca
     est_rows, grand, _, _ = estimate_panel_cost(
         cfg,
         ["api-1 down"],
-        {"deepseek": {"models": {"deepseek-flash": {"cost": {"input": 0.15, "output": 0.60, "cache_read": 0.003}}}}},
+        {"openrouter": {"models": {"deepseek/deepseek-v4.1-flash-1214": {"cost": {"input": 0.015, "output": 0.06, "cache_read": 0.0003}}}}},
     )
     assert grand > 0.0 and any(r.total_usd == 0.0 for r in est_rows)
 
@@ -567,3 +567,65 @@ base_url = "http://127.0.0.1:1"
     # 4. Append-only tombstone undo works cleanly across reloads
     reloaded.delete("tie_split", "human:bob", "t1")
     assert JsonlCache(cache_path).get_human("tie_split", "t1") is None
+
+
+def test_sample_runner_and_reasoning_leak_detection(tmp_path: Path) -> None:
+    from panel_labeler.sample import sample_jsonl, summarize_actual_usage_and_cost
+
+    src = tmp_path / "texts.jsonl"
+    src.write_text(
+        "\n".join(
+            json.dumps({"id": i, "source": f"s{i % 3}", "title": f"Alert {i}", "summary": "details"})
+            for i in range(12)
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "sample.jsonl"
+    picked = sample_jsonl(src, out, size=6, seed=42, stratify_field="source")
+    assert len(picked) == 6
+    assert {r["source"] for r in picked} == {"s0", "s1", "s2"}
+    assert all(r["text"].startswith("Alert ") for r in picked)
+
+    cfg = LabelerConfig(
+        task=_task(),
+        annotators={
+            "ds": AnnotatorConfig(adapter="openai_compat", model="ds", pricing_id="openrouter/deepseek/deepseek-v4.1-flash-1214"),
+        },
+        panel=PanelConfig(annotators=["ds"]),
+    )
+    cache = JsonlCache(tmp_path / "c.jsonl")
+    cache.put(
+        "h1",
+        "ds",
+        "t1",
+        AnnotatorResult(
+            label="outage",
+            latency_ms=420.0,
+            usage={"prompt_tokens": 2000, "cached_tokens": 1500, "completion_tokens": 100, "reasoning_tokens": 0},
+        ),
+    )
+    cache.put(
+        "h2",
+        "ds",
+        "t1",
+        AnnotatorResult(
+            label="outage",
+            latency_ms=900.0,
+            usage={"prompt_tokens": 2000, "cached_tokens": 0, "completion_tokens": 800, "reasoning_tokens": 600},
+        ),
+    )
+    catalog = {
+        "openrouter": {
+            "models": {
+                "deepseek/deepseek-v4.1-flash-1214": {
+                    "cost": {"input": 0.015, "output": 0.06, "cache_read": 0.0003}
+                }
+            }
+        }
+    }
+    rows, grand = summarize_actual_usage_and_cost(cfg, cache, catalog)
+    assert len(rows) == 1
+    assert rows[0]["avg_reas"] == 300.0
+    assert rows[0]["thinking_leak"] is True
+    assert grand > 0.0

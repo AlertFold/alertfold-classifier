@@ -108,6 +108,12 @@ class OpenAICompatAdapter(BaseAdapter):
             for k in ("prompt_tokens", "completion_tokens", "total_tokens")
             if isinstance(raw_usage.get(k), (int, float))
         }
+        comp_details = raw_usage.get("completion_tokens_details")
+        if isinstance(comp_details, dict) and isinstance(comp_details.get("reasoning_tokens"), (int, float)):
+            usage["reasoning_tokens"] = int(comp_details["reasoning_tokens"])
+        prompt_details = raw_usage.get("prompt_tokens_details")
+        if isinstance(prompt_details, dict) and isinstance(prompt_details.get("cached_tokens"), (int, float)):
+            usage["cached_tokens"] = int(prompt_details["cached_tokens"])
         return parse_label_json(
             content,
             self.task.choices,
