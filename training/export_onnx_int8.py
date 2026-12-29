@@ -1,4 +1,4 @@
-"""Multi-output ONNX export (dedup_emb, issue_emb, nature_logits, kind_logits) + quantization ladder."""
+"""Multi-output ONNX export (dedup_emb, issue_emb, kind_logits) + quantization ladder."""
 
 from __future__ import annotations
 
@@ -24,13 +24,17 @@ from transformers import AutoTokenizer
 
 from log_preprocessor import LogPreprocessor, preprocessor_sha256
 from train_multitask import (
+    KIND_LABELS,
+    KIND_TO_ID,
+    KIND_TO_NATURE,
+    KIND_TO_NATURE_MATRIX,
     NATURE_TO_ID,
     AlertFoldMultiTaskEncoder,
     _TinyDummyBackbone,
     _text_of,
 )
 
-OUTPUT_NAMES = ["dedup_emb", "issue_emb", "nature_logits", "kind_logits"]
+OUTPUT_NAMES = ["dedup_emb", "issue_emb", "kind_logits"]
 
 
 class LogCalibrationReader(CalibrationDataReader):
@@ -60,15 +64,14 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 def run_dataset(
     sess: ort.InferenceSession,
     encoded: list[dict[str, np.ndarray]],
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    dedups, issues, natures, kinds = [], [], [], []
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    dedups, issues, kinds = [], [], []
     for item in encoded:
-        d, i, n, k = sess.run(OUTPUT_NAMES, item)
+        d, i, k = sess.run(OUTPUT_NAMES, item)
         dedups.append(d[0])
         issues.append(i[0])
-        natures.append(n[0])
         kinds.append(k[0])
-    return np.stack(dedups), np.stack(issues), np.stack(natures), np.stack(kinds)
+    return np.stack(dedups), np.stack(issues), np.stack(kinds)
 
 
 def _cosine_stats(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
@@ -154,7 +157,6 @@ def export_fp32_graph(
             "attention_mask": {0: "batch", 1: "seq"},
             "dedup_emb": {0: "batch"},
             "issue_emb": {0: "batch"},
-            "nature_logits": {0: "batch"},
             "kind_logits": {0: "batch"},
         },
     )
@@ -162,7 +164,7 @@ def export_fp32_graph(
 
 def _smoke_export() -> None:
     model = AlertFoldMultiTaskEncoder(
-        "tiny-dummy", num_kinds=22, pooling="mean", proj_dim=128, dropout=0.0, backbone=_TinyDummyBackbone()
+        "tiny-dummy", pooling="mean", num_kinds=len(KIND_LABELS), proj_dim=128, dropout=0.0, backbone=_TinyDummyBackbone()
     ).eval()
     dummy_ids = torch.tensor([[1, 2, 3, 4, 0, 0], [1, 5, 6, 7, 8, 9]], dtype=torch.long)
     dummy_mask = torch.tensor([[1, 1, 1, 1, 0, 0], [1, 1, 1, 1, 1, 1]], dtype=torch.long)
@@ -172,26 +174,24 @@ def _smoke_export() -> None:
         export_fp32_graph(model, fp32, dummy_ids, dummy_mask, opset=17)
         quantize_dynamic(fp32, dyn, weight_type=QuantType.QInt8)
         sess = make_ort_session(dyn)
-        d, i, n, k = sess.run(
+        d, i, k = sess.run(
             OUTPUT_NAMES,
             {"input_ids": np.array([[1, 2, 3, 4]], dtype=np.int64), "attention_mask": np.ones((1, 4), dtype=np.int64)},
         )
-        assert d.shape == (1, 128) and i.shape == (1, 128)
-        assert n.shape == (1, 7) and k.shape == (1, 22)
+        assert d.shape == (1, 128) and i.shape == (1, 128) and k.shape == (1, 22)
         assert abs(float(np.linalg.norm(d[0])) - 1.0) < 1e-4
         assert abs(float(np.linalg.norm(i[0])) - 1.0) < 1e-4
-    print("smoke_export OK: dual 128d + nature(7) + kind(22) FP32 -> dynamic INT8 -> ORT verified")
+    print("smoke_export OK: dual 128d + kind(22) FP32 -> dynamic INT8 -> ORT verified")
 
 
 def export_and_evaluate(args: argparse.Namespace) -> None:
     ckpt_dir = Path(args.checkpoint_dir)
     ckpt = torch.load(ckpt_dir / "best_model.pt", map_location="cpu", weights_only=True)
 
-    # Always reload with eager attention for clean ONNX opset-17 export.
     model = AlertFoldMultiTaskEncoder(
         model_name=ckpt["model_name"],
-        num_kinds=len(ckpt["kind_labels"]),
         pooling=ckpt["pooling"],
+        num_kinds=len(ckpt["kind_labels"]),
         proj_dim=ckpt["proj_dim"],
         revision=ckpt.get("revision"),
         dropout=0.0,
@@ -254,28 +254,34 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
     if prep_path.exists():
         prep_path.unlink()
 
-    kind_to_id = {k: i for i, k in enumerate(ckpt["kind_labels"])}
-    nat_truth = np.array([NATURE_TO_ID[r["nature"]] for r in val_rows])
-    kind_truth = np.array([kind_to_id[r["kind"]] for r in val_rows])
+    m_22_to_7 = KIND_TO_NATURE_MATRIX
+    nat_truth = np.array([
+        NATURE_TO_ID[r.get("nature") or KIND_TO_NATURE[r["kind"]]] for r in val_rows
+    ])
+    kind_idx = [KIND_TO_ID[r["kind"]] if r.get("kind") in KIND_TO_ID else -1 for r in val_rows]
+    has_kind = np.array([idx >= 0 for idx in kind_idx])
+    kind_truth = np.array([idx for idx in kind_idx if idx >= 0])
     issue_pairs = (
         [json.loads(line) for line in Path(args.val_issue_pairs).open(encoding="utf-8") if line.strip()]
         if args.val_issue_pairs and Path(args.val_issue_pairs).exists()
         else []
     )
 
-    fp32_dedup, fp32_issue, fp32_nat, fp32_kind = run_dataset(make_ort_session(fp32_path), encoded_val)
-    fp32_nat_p = softmax(fp32_nat)
+    fp32_dedup, fp32_issue, fp32_kind = run_dataset(make_ort_session(fp32_path), encoded_val)
     fp32_kind_p = softmax(fp32_kind)
+    fp32_nat_p = fp32_kind_p @ m_22_to_7
 
     candidates = [fp32_path, gather_path, dyn_path] + ([static_path] if static_ok else [])
     report: dict[str, dict] = {}
     for path in candidates:
         sess = make_ort_session(path)
-        dedup, issue, nat, kind = run_dataset(sess, encoded_val)
+        dedup, issue, kind = run_dataset(sess, encoded_val)
         d_mean, d_p01, d_norm_err = _cosine_stats(dedup, fp32_dedup)
         i_mean, i_p01, i_norm_err = _cosine_stats(issue, fp32_issue)
-        nat_drift = float(np.percentile(np.max(np.abs(softmax(nat) - fp32_nat_p), axis=-1), 99))
-        kind_drift = float(np.percentile(np.max(np.abs(softmax(kind) - fp32_kind_p), axis=-1), 99))
+        kind_p = softmax(kind)
+        nat_p = kind_p @ m_22_to_7
+        nat_drift = float(np.percentile(np.max(np.abs(nat_p - fp32_nat_p), axis=-1), 99))
+        kind_drift = float(np.percentile(np.max(np.abs(kind_p - fp32_kind_p), axis=-1), 99))
         entry: dict = {
             "size_mb": round(path.stat().st_size / 1e6, 2),
             "dedup_cos_mean": round(d_mean, 5),
@@ -286,8 +292,8 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
             "issue_norm_err": round(i_norm_err, 6),
             "nature_prob_drift_p99": round(nat_drift, 5),
             "kind_prob_drift_p99": round(kind_drift, 5),
-            "nature_macro_f1": round(float(f1_score(nat_truth, nat.argmax(axis=-1), average="macro", zero_division=0)), 4),
-            "kind_macro_f1": round(float(f1_score(kind_truth, kind.argmax(axis=-1), average="macro", zero_division=0)), 4),
+            "nature_macro_f1": round(float(f1_score(nat_truth, nat_p.argmax(axis=-1), average="macro", zero_division=0)), 4),
+            "kind_macro_f1": round(float(f1_score(kind_truth, kind.argmax(axis=-1)[has_kind], average="macro", zero_division=0)), 4) if has_kind.any() else 0.0,
             "latency": benchmark_buckets(sess, token_id=bench_tok),
         }
         if issue_pairs:
@@ -295,23 +301,24 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
         report[path.name] = entry
         print(path.name, json.dumps(entry), flush=True)
 
-    # Emit expected.json for Python <-> Rust ort parity tests (up to 40 samples).
     stride = max(len(val_rows) // 40, 1)
     parity_sess = make_ort_session(gather_path)
     expected = []
     for r in val_rows[::stride][:40]:
         masked = preprocessor.mask_message(r["raw_message"])
         tok = preprocessor.smart_tokenize(masked, tokenizer)
-        d, i, n, k = parity_sess.run(
+        d, i, k = parity_sess.run(
             OUTPUT_NAMES,
             {"input_ids": np.array([tok["input_ids"]], dtype=np.int64), "attention_mask": np.array([tok["attention_mask"]], dtype=np.int64)},
         )
+        kp = softmax(k[0])
+        np_ = kp @ m_22_to_7
         expected.append({
             "text": masked,
             "dedup_emb": np.round(d[0].astype(float), 5).tolist(),
             "issue_emb": np.round(i[0].astype(float), 5).tolist(),
-            "nature_probs": np.round(softmax(n[0]).astype(float), 5).tolist(),
-            "kind_probs": np.round(softmax(k[0]).astype(float), 5).tolist(),
+            "kind_probs": np.round(kp.astype(float), 5).tolist(),
+            "nature_probs": np.round(np_.astype(float), 5).tolist(),
         })
     (out / "expected.json").write_text(json.dumps(expected, ensure_ascii=False), encoding="utf-8")
 
@@ -323,6 +330,7 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
         "output_names": OUTPUT_NAMES,
         "nature_labels": ckpt["nature_labels"],
         "kind_labels": ckpt["kind_labels"],
+        "kind_to_nature": ckpt["kind_to_nature"],
         "dedup_threshold": None,
         "issue_threshold": None,
         "preprocessor_sha256": preprocessor_sha256(),

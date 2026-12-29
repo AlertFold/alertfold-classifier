@@ -1,4 +1,4 @@
-"""AlertFold multi-task encoder trainer: dual 128d heads (dedup/issue) + soft nature/also + kind."""
+"""AlertFold multi-task encoder trainer: dual 128d heads (dedup/issue) + 22-kind head with 22->7 rollup."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from transformers import AutoModel, AutoTokenizer, get_cosine_schedule_with_warm
 
 from log_preprocessor import LogPreprocessor
 
-# Matches data/KINDS.md: 6 natures + `none` (sum of `success` + `other`); never scaled up to hide `none`.
+# Matches data/KINDS.md verbatim: 20 kinds roll up to 6 natures; `success` + `other` roll up to `none`.
 NATURE_LABELS = [
     "outage",
     "degradation",
@@ -31,7 +31,44 @@ NATURE_LABELS = [
     "task",
     "none",
 ]
+KIND_TO_NATURE: dict[str, str] = {
+    "down": "outage",
+    "unreachable": "outage",
+    "no-data": "outage",
+    "capacity": "degradation",
+    "slow": "degradation",
+    "errors": "degradation",
+    "redundancy": "degradation",
+    "hardware": "degradation",
+    "attack": "security",
+    "intrusion": "security",
+    "sensitive-change": "security",
+    "software-flaw": "vulnerability",
+    "misconfiguration": "vulnerability",
+    "available": "update",
+    "installed": "update",
+    "end-of-support": "update",
+    "job-failed": "task",
+    "deploy-failed": "task",
+    "deadline": "task",
+    "action-needed": "task",
+    "success": "none",
+    "other": "none",
+}
+KIND_LABELS = list(KIND_TO_NATURE.keys())
 NATURE_TO_ID = {k: i for i, k in enumerate(NATURE_LABELS)}
+KIND_TO_ID = {k: i for i, k in enumerate(KIND_LABELS)}
+
+
+def build_kind_to_nature_matrix(kind_labels: list[str] | None = None) -> np.ndarray:
+    labels = kind_labels or KIND_LABELS
+    mat = np.zeros((len(labels), len(NATURE_LABELS)), dtype=np.float32)
+    for ki, kind in enumerate(labels):
+        mat[ki, NATURE_TO_ID[KIND_TO_NATURE[kind]]] = 1.0
+    return mat
+
+
+KIND_TO_NATURE_MATRIX = build_kind_to_nature_matrix(KIND_LABELS)
 
 # Verified per-backbone pooling modes (CLS for IBM Granite, mean for Ettin Stage 1).
 DEFAULT_POOLING: dict[str, Literal["cls", "mean"]] = {
@@ -55,11 +92,7 @@ def _text_of(item: str | dict[str, Any]) -> str:
 
 
 class CoSENTLoss(nn.Module):
-    """Numerically stable CoSENT loss computed in float32.
-
-    When scale_by_log_pairs=True, divides by max(log(num_pairs), 1.0) so gradient
-    scale stays balanced when jumping from batch_size=64 to batch_size=512 on GB10.
-    """
+    """Numerically stable CoSENT loss computed strictly in float32."""
 
     def __init__(self, scale: float = 20.0, scale_by_log_pairs: bool = False) -> None:
         super().__init__()
@@ -83,9 +116,16 @@ class CoSENTLoss(nn.Module):
         return loss
 
 
-def soft_cross_entropy(logits: torch.Tensor, target_probs: torch.Tensor) -> torch.Tensor:
-    log_probs = F.log_softmax(logits.float(), dim=-1)
-    return -(target_probs.float() * log_probs).sum(dim=-1).mean()
+def rolled_up_nature_loss(
+    kind_logits: torch.Tensor,
+    target_probs_7: torch.Tensor,
+    m_22_to_7: torch.Tensor,
+) -> torch.Tensor:
+    """Compute hierarchical 22->7 soft-target CE strictly in float32 with clamped log."""
+    probs_22 = F.softmax(kind_logits.float(), dim=-1)
+    probs_7 = probs_22 @ m_22_to_7.float()
+    log_probs_7 = probs_7.clamp(min=1e-7).log()
+    return -(target_probs_7.float() * log_probs_7).sum(dim=-1).mean()
 
 
 class _TinyDummyBackbone(nn.Module):
@@ -103,13 +143,17 @@ class _TinyDummyBackbone(nn.Module):
 
 
 class AlertFoldMultiTaskEncoder(nn.Module):
-    """Shared backbone with dual 128d L2-normalized heads + pre-norm nature/kind heads."""
+    """Shared backbone -> dual 128d L2-normalized heads + single 22-kind head.
+
+    Nature probabilities (6 natures + none) are computed deterministically by summing
+    softmax(kind_logits) via KIND_TO_NATURE_MATRIX so outputs can never contradict.
+    """
 
     def __init__(
         self,
         model_name: str,
-        num_kinds: int,
         pooling: Literal["cls", "mean"],
+        num_kinds: int = len(KIND_LABELS),
         proj_dim: int = 128,
         revision: str | None = None,
         dropout: float = 0.1,
@@ -131,7 +175,6 @@ class AlertFoldMultiTaskEncoder(nn.Module):
         self.issue_proj = nn.Linear(hidden, proj_dim)
         self.cls_norm = nn.LayerNorm(hidden)
         self.drop = nn.Dropout(dropout)
-        self.nature_head = nn.Linear(hidden, len(NATURE_LABELS))
         self.kind_head = nn.Linear(hidden, num_kinds)
 
     def pool(self, last_hidden: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
@@ -142,25 +185,19 @@ class AlertFoldMultiTaskEncoder(nn.Module):
 
     def forward(
         self, input_ids: torch.Tensor, attention_mask: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         out = self.backbone(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
         h = self.pool(out, attention_mask)
         dedup_emb = F.normalize(self.dedup_proj(h).float(), p=2, dim=-1)
         issue_emb = F.normalize(self.issue_proj(h).float(), p=2, dim=-1)
         cls_h = self.drop(self.cls_norm(h))
-        return dedup_emb, issue_emb, self.nature_head(cls_h), self.kind_head(cls_h)
+        return dedup_emb, issue_emb, self.kind_head(cls_h)
 
 
 class ClassificationDataset(Dataset):
-    def __init__(
-        self,
-        jsonl_path: str | Path,
-        preprocessor: LogPreprocessor,
-        kind_to_id: dict[str, int],
-    ) -> None:
+    def __init__(self, jsonl_path: str | Path, preprocessor: LogPreprocessor) -> None:
         self.rows = [json.loads(line) for line in Path(jsonl_path).open(encoding="utf-8") if line.strip()]
         self.preprocessor = preprocessor
-        self.kind_to_id = kind_to_id
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -168,10 +205,13 @@ class ClassificationDataset(Dataset):
     def __getitem__(self, idx: int) -> dict[str, Any]:
         r = self.rows[idx]
         text = self.preprocessor.mask_message(r["raw_message"])
-        nature_probs = [0.0] * len(NATURE_LABELS)
-        primary_id = NATURE_TO_ID[r["nature"]]
+        kind_str = r.get("kind")
+        kind_id = KIND_TO_ID[kind_str] if (kind_str and kind_str in KIND_TO_ID) else -1
+        nature_str = r.get("nature") or (KIND_TO_NATURE[kind_str] if kind_id >= 0 else "none")
+        primary_id = NATURE_TO_ID[nature_str]
         also = r.get("also")
-        if also and also in NATURE_TO_ID and also != r["nature"]:
+        nature_probs = [0.0] * len(NATURE_LABELS)
+        if also and also in NATURE_TO_ID and also != nature_str:
             nature_probs[primary_id] = 0.7
             nature_probs[NATURE_TO_ID[also]] = 0.3
         else:
@@ -181,7 +221,7 @@ class ClassificationDataset(Dataset):
             "nature_probs": nature_probs,
             "nature_id": primary_id,
             "also_id": NATURE_TO_ID[also] if (also and also in NATURE_TO_ID) else -1,
-            "kind": self.kind_to_id[r["kind"]],
+            "kind_id": kind_id,
         }
 
 
@@ -212,7 +252,6 @@ def pad_tokenized(encoded_list: list[dict[str, list[int]]], pad_id: int) -> tupl
     return torch.tensor(ids, dtype=torch.long), torch.tensor(masks, dtype=torch.long)
 
 
-# Picklable top-level collate callables (safe under macOS/Windows spawn).
 class ClsCollate:
     def __init__(self, preprocessor: LogPreprocessor, tokenizer: Any) -> None:
         self.preprocessor = preprocessor
@@ -228,7 +267,7 @@ class ClsCollate:
             "nature_probs": torch.tensor([b["nature_probs"] for b in batch], dtype=torch.float32),
             "nature_id": torch.tensor([b["nature_id"] for b in batch], dtype=torch.long),
             "also_id": torch.tensor([b["also_id"] for b in batch], dtype=torch.long),
-            "kind": torch.tensor([b["kind"] for b in batch], dtype=torch.long),
+            "kind_id": torch.tensor([b["kind_id"] for b in batch], dtype=torch.long),
         }
 
 
@@ -253,8 +292,11 @@ class PairCollate:
 
 
 def class_weights(values: list[int], num_classes: int, device: torch.device, max_weight: float = 3.0) -> torch.Tensor:
-    counts = np.maximum(np.bincount(np.array(values), minlength=num_classes), 1)
-    w = np.minimum(np.sqrt(len(values) / (num_classes * counts)), max_weight)
+    valid = [v for v in values if v >= 0]
+    if not valid:
+        return torch.ones(num_classes, dtype=torch.float32, device=device)
+    counts = np.maximum(np.bincount(np.array(valid), minlength=num_classes), 1)
+    w = np.minimum(np.sqrt(len(valid) / (num_classes * counts)), max_weight)
     return torch.tensor(w, dtype=torch.float32, device=device)
 
 
@@ -284,25 +326,31 @@ def evaluate(
     cls_loader: DataLoader,
     dedup_loader: DataLoader | None,
     issue_loader: DataLoader | None,
+    m_22_to_7: torch.Tensor,
     device: torch.device,
 ) -> dict[str, float]:
     model.eval()
     nat_t, nat_p, nat_also, kind_t, kind_p = [], [], [], [], []
     nat_conf, nat_ok = [], []
     for batch in cls_loader:
-        _, _, nl, kl = model(batch["input_ids"].to(device), batch["attention_mask"].to(device))
-        np_ = F.softmax(nl.float(), dim=-1).cpu().numpy()
-        kp = F.softmax(kl.float(), dim=-1).cpu().numpy()
+        _, _, kl = model(batch["input_ids"].to(device), batch["attention_mask"].to(device))
+        probs_22 = F.softmax(kl.float(), dim=-1)
+        probs_7 = (probs_22 @ m_22_to_7).cpu().numpy()
+        kp = probs_22.cpu().numpy()
         nt = batch["nature_id"].numpy()
         na = batch["also_id"].numpy()
-        ng = np_.argmax(axis=-1)
+        ng = probs_7.argmax(axis=-1)
         nat_t.extend(nt.tolist())
         nat_p.extend(ng.tolist())
         nat_also.extend(na.tolist())
-        nat_conf.extend(np_.max(axis=-1).tolist())
+        nat_conf.extend(probs_7.max(axis=-1).tolist())
         nat_ok.extend(((ng == nt) | (ng == na)).tolist())
-        kind_t.extend(batch["kind"].numpy().tolist())
-        kind_p.extend(kp.argmax(axis=-1).tolist())
+        kt = batch["kind_id"].numpy()
+        kg = kp.argmax(axis=-1)
+        for true_k, pred_k in zip(kt, kg):
+            if true_k >= 0:
+                kind_t.append(int(true_k))
+                kind_p.append(int(pred_k))
 
     nat_t_arr, nat_p_arr, nat_also_arr = np.array(nat_t), np.array(nat_p), np.array(nat_also)
     lenient_truth = np.where(nat_p_arr == nat_also_arr, nat_also_arr, nat_t_arr)
@@ -311,14 +359,14 @@ def evaluate(
 
     strict_f1 = float(f1_score(nat_t_arr, nat_p_arr, average="macro", zero_division=0))
     lenient_f1 = float(f1_score(lenient_truth, nat_p_arr, average="macro", zero_division=0))
-    kind_f1 = float(f1_score(kind_t, kind_p, average="macro", zero_division=0))
+    kind_f1 = float(f1_score(kind_t, kind_p, average="macro", zero_division=0)) if kind_t else 0.0
 
     dedup_auc = 0.0
     if dedup_loader is not None:
         ds, dy = [], []
         for batch in dedup_loader:
-            da, _, _, _ = model(batch["input_ids_a"].to(device), batch["attention_mask_a"].to(device))
-            db, _, _, _ = model(batch["input_ids_b"].to(device), batch["attention_mask_b"].to(device))
+            da, _, _ = model(batch["input_ids_a"].to(device), batch["attention_mask_a"].to(device))
+            db, _, _ = model(batch["input_ids_b"].to(device), batch["attention_mask_b"].to(device))
             ds.extend((da * db).sum(dim=-1).cpu().numpy().tolist())
             dy.extend(batch["score"].numpy().tolist())
         dedup_auc = _pair_auc(np.array(ds), np.array(dy))
@@ -327,8 +375,8 @@ def evaluate(
     if issue_loader is not None:
         is_, iy = [], []
         for batch in issue_loader:
-            _, ia, _, _ = model(batch["input_ids_a"].to(device), batch["attention_mask_a"].to(device))
-            _, ib, _, _ = model(batch["input_ids_b"].to(device), batch["attention_mask_b"].to(device))
+            _, ia, _ = model(batch["input_ids_a"].to(device), batch["attention_mask_a"].to(device))
+            _, ib, _ = model(batch["input_ids_b"].to(device), batch["attention_mask_b"].to(device))
             is_.extend((ia * ib).sum(dim=-1).cpu().numpy().tolist())
             iy.extend(batch["score"].numpy().tolist())
         is_arr, iy_arr = np.array(is_), np.array(iy)
@@ -353,23 +401,24 @@ def evaluate(
 def _smoke_overfit() -> None:
     torch.manual_seed(0)
     model = AlertFoldMultiTaskEncoder(
-        "tiny-dummy", num_kinds=22, pooling="mean", proj_dim=128, dropout=0.0, backbone=_TinyDummyBackbone()
+        "tiny-dummy", pooling="mean", num_kinds=len(KIND_LABELS), proj_dim=128, dropout=0.0, backbone=_TinyDummyBackbone()
     )
     opt = torch.optim.AdamW(model.parameters(), lr=3e-2)
     cosent_fn = CoSENTLoss(scale=20.0, scale_by_log_pairs=True)
     ce_fn = nn.CrossEntropyLoss()
+    m_22_to_7 = torch.tensor(KIND_TO_NATURE_MATRIX, dtype=torch.float32)
 
     ids = torch.randint(1, 255, (64, 16))
     mask = torch.ones((64, 16), dtype=torch.long)
+    kinds = torch.arange(64) % len(KIND_LABELS)
     nat_probs = torch.zeros((64, len(NATURE_LABELS)))
     for i in range(64):
-        p = i % 6
+        p = NATURE_TO_ID[KIND_TO_NATURE[KIND_LABELS[int(kinds[i])]]]
         if i % 5 == 0:
             nat_probs[i, p] = 0.7
-            nat_probs[i, (p + 1) % 6] = 0.3
+            nat_probs[i, (p + 1) % len(NATURE_LABELS)] = 0.3
         else:
             nat_probs[i, p] = 1.0
-    kinds = torch.arange(64) % 22
     ids_a = torch.randint(1, 255, (64, 16))
     ids_b = torch.where(torch.arange(64)[:, None] % 2 == 0, ids_a, torch.randint(1, 255, (64, 16)))
     scores = torch.where(torch.arange(64) % 2 == 0, torch.ones(64), torch.zeros(64))
@@ -377,23 +426,19 @@ def _smoke_overfit() -> None:
     last_loss = float("inf")
     for _ in range(40):
         opt.zero_grad(set_to_none=True)
-        _, _, nl, kl = model(ids, mask)
-        da, _, _, _ = model(ids_a, mask)
-        db, _, _, _ = model(ids_b, mask)
-        _, ia, _, _ = model(ids_a, mask)
-        _, ib, _, _ = model(ids_b, mask)
-        loss = (
-            cosent_fn(ia, ib, scores)
-            + 0.8 * cosent_fn(da, db, scores)
-            + 0.6 * soft_cross_entropy(nl, nat_probs)
-            + 0.4 * ce_fn(kl, kinds)
-        )
+        _, _, kl = model(ids, mask)
+        da, _, _ = model(ids_a, mask)
+        db, _, _ = model(ids_b, mask)
+        _, ia, _ = model(ids_a, mask)
+        _, ib, _ = model(ids_b, mask)
+        l_nature = rolled_up_nature_loss(kl, nat_probs, m_22_to_7)
+        loss = cosent_fn(ia, ib, scores) + 0.8 * cosent_fn(da, db, scores) + 0.6 * l_nature + 0.4 * ce_fn(kl, kinds)
         loss.backward()
         opt.step()
         last_loss = float(loss.item())
 
-    assert last_loss < 0.35, f"Expected smoke loss < 0.35 (with soft 0.7/0.3 targets), got {last_loss:.4f}"
-    print(f"smoke_overfit OK: final_loss={last_loss:.4f} (dual 128d + soft nature/also + 22 kinds)")
+    assert last_loss < 0.35, f"Expected smoke loss < 0.35, got {last_loss:.4f}"
+    print(f"smoke_overfit OK: final_loss={last_loss:.4f} (dual 128d + 22->7 rollup + soft also)")
 
 
 def train(args: argparse.Namespace) -> None:
@@ -407,48 +452,47 @@ def train(args: argparse.Namespace) -> None:
         else "cpu"
     )
     pooling = resolve_pooling(args.model_name, args.pooling)
-    raw_rows = [json.loads(line) for line in Path(args.train_templates).open(encoding="utf-8") if line.strip()]
-    kind_labels = sorted({r["kind"] for r in raw_rows})
-    kind_to_id = {k: i for i, k in enumerate(kind_labels)}
+    m_22_to_7 = torch.tensor(KIND_TO_NATURE_MATRIX, dtype=torch.float32, device=device)
 
     preprocessor = LogPreprocessor(max_length=256, head_tokens=180, tail_tokens=74)
     tokenizer = AutoTokenizer.from_pretrained(args.model_name, revision=args.revision)
-
     cls_collate = ClsCollate(preprocessor, tokenizer)
     pair_collate = PairCollate(preprocessor, tokenizer)
     g = torch.Generator().manual_seed(args.seed)
-    workers = args.num_workers
 
-    cls_train = ClassificationDataset(args.train_templates, preprocessor, kind_to_id)
+    cls_train = ClassificationDataset(args.train_templates, preprocessor)
     dedup_train = TextPairDataset(args.train_dedup_pairs, preprocessor)
     issue_train = TextPairDataset(args.train_issue_pairs, preprocessor)
 
-    cls_loader = DataLoader(cls_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=cls_collate, num_workers=workers, worker_init_fn=seed_worker, generator=g)
-    dedup_loader = DataLoader(dedup_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=pair_collate, num_workers=workers, worker_init_fn=seed_worker, generator=g)
-    issue_loader = DataLoader(issue_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=pair_collate, num_workers=workers, worker_init_fn=seed_worker, generator=g)
+    cls_loader = DataLoader(cls_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=cls_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+    dedup_loader = DataLoader(dedup_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+    issue_loader = DataLoader(issue_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
 
-    val_cls_loader = DataLoader(ClassificationDataset(args.val_templates, preprocessor, kind_to_id), batch_size=args.batch_size, shuffle=False, collate_fn=cls_collate)
+    val_cls_loader = DataLoader(ClassificationDataset(args.val_templates, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=cls_collate)
     val_dedup_loader = DataLoader(TextPairDataset(args.val_dedup_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if args.val_dedup_pairs and Path(args.val_dedup_pairs).exists() else None
     val_issue_loader = DataLoader(TextPairDataset(args.val_issue_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if args.val_issue_pairs and Path(args.val_issue_pairs).exists() else None
 
     model = AlertFoldMultiTaskEncoder(
         model_name=args.model_name,
-        num_kinds=len(kind_labels),
         pooling=pooling,
+        num_kinds=len(KIND_LABELS),
         proj_dim=args.proj_dim,
         revision=args.revision,
         attn_implementation=args.attn_impl,
     ).to(device)
 
     cosent_fn = CoSENTLoss(scale=20.0, scale_by_log_pairs=args.scale_cosent_by_batch)
-    kind_w = class_weights([kind_to_id[r["kind"]] for r in cls_train.rows], len(kind_labels), device)
+    kind_w = class_weights(
+        [KIND_TO_ID[r["kind"]] for r in cls_train.rows if r.get("kind") in KIND_TO_ID],
+        len(KIND_LABELS),
+        device,
+    )
     kind_ce = nn.CrossEntropyLoss(weight=kind_w, label_smoothing=0.05)
 
     head_params = (
         list(model.dedup_proj.parameters())
         + list(model.issue_proj.parameters())
         + list(model.cls_norm.parameters())
-        + list(model.nature_head.parameters())
         + list(model.kind_head.parameters())
     )
     optimizer = torch.optim.AdamW(
@@ -483,15 +527,16 @@ def train(args: argparse.Namespace) -> None:
 
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16):
-                _, _, nat_l, kind_l = model(cb["input_ids"], cb["attention_mask"])
-                d_a, _, _, _ = model(db["input_ids_a"], db["attention_mask_a"])
-                d_b, _, _, _ = model(db["input_ids_b"], db["attention_mask_b"])
-                _, i_a, _, _ = model(ib["input_ids_a"], ib["attention_mask_a"])
-                _, i_b, _, _ = model(ib["input_ids_b"], ib["attention_mask_b"])
+                _, _, kind_l = model(cb["input_ids"], cb["attention_mask"])
+                d_a, _, _ = model(db["input_ids_a"], db["attention_mask_a"])
+                d_b, _, _ = model(db["input_ids_b"], db["attention_mask_b"])
+                _, i_a, _ = model(ib["input_ids_a"], ib["attention_mask_a"])
+                _, i_b, _ = model(ib["input_ids_b"], ib["attention_mask_b"])
 
-            # Losses in float32 outside bf16 autocast.
-            l_nature = soft_cross_entropy(nat_l, cb["nature_probs"])
-            l_kind = kind_ce(kind_l.float(), cb["kind"])
+            # Hierarchical 22->7 rollup & CoSENT strictly in float32 outside bf16 autocast.
+            l_nature = rolled_up_nature_loss(kind_l, cb["nature_probs"], m_22_to_7)
+            valid_k = cb["kind_id"] >= 0
+            l_kind = kind_ce(kind_l[valid_k].float(), cb["kind_id"][valid_k]) if valid_k.any() else kind_l.sum().float() * 0.0
             l_dedup = cosent_fn(d_a, d_b, db["score"])
             l_issue = cosent_fn(i_a, i_b, ib["score"])
             loss = l_issue + 0.8 * l_dedup + 0.6 * l_nature + 0.4 * l_kind
@@ -505,7 +550,7 @@ def train(args: argparse.Namespace) -> None:
             totals["nature"] += l_nature.item()
             totals["kind"] += l_kind.item()
 
-        metrics = evaluate(model, val_cls_loader, val_dedup_loader, val_issue_loader, device)
+        metrics = evaluate(model, val_cls_loader, val_dedup_loader, val_issue_loader, m_22_to_7, device)
         avg = {k: round(v / steps_per_epoch, 4) for k, v in totals.items()}
         print(f"Epoch {epoch}/{args.epochs} | loss={avg} | val={json.dumps({k: round(v, 4) for k, v in metrics.items()})}", flush=True)
 
@@ -522,7 +567,8 @@ def train(args: argparse.Namespace) -> None:
                     "head_tokens": 180,
                     "tail_tokens": 74,
                     "nature_labels": NATURE_LABELS,
-                    "kind_labels": kind_labels,
+                    "kind_labels": KIND_LABELS,
+                    "kind_to_nature": KIND_TO_NATURE,
                     "train_templates_sha256": sha256_file(args.train_templates),
                     "train_dedup_pairs_sha256": sha256_file(args.train_dedup_pairs),
                     "train_issue_pairs_sha256": sha256_file(args.train_issue_pairs),

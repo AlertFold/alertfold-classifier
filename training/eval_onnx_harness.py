@@ -1,4 +1,4 @@
-"""Batched ONNX evaluation harness for dual-head (dedup/issue) + nature(also)/kind models."""
+"""Batched ONNX evaluation harness for dual-head (dedup/issue) + 22-kind (22->7 nature rollup) models."""
 
 from __future__ import annotations
 
@@ -17,9 +17,15 @@ from sklearn.metrics import adjusted_rand_score, f1_score, precision_recall_curv
 from transformers import AutoTokenizer
 
 from log_preprocessor import DrainTemplateExtractor, LogPreprocessor
-from train_multitask import NATURE_LABELS, NATURE_TO_ID, _text_of
+from train_multitask import (
+    KIND_LABELS,
+    KIND_TO_NATURE,
+    NATURE_LABELS,
+    _text_of,
+    build_kind_to_nature_matrix,
+)
 
-OUTPUT_NAMES = ["dedup_emb", "issue_emb", "nature_logits", "kind_logits"]
+OUTPUT_NAMES = ["dedup_emb", "issue_emb", "kind_logits"]
 
 
 def softmax(logits: np.ndarray) -> np.ndarray:
@@ -57,7 +63,7 @@ class OnnxAlertFoldEvaluator:
             meta_path = onnx_path.parent / "card.json"
 
         self.nature_labels = NATURE_LABELS
-        self.kind_labels: list[str] = []
+        self.kind_labels = KIND_LABELS
         if meta_path.exists():
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             pp = meta.get("preprocess", {})
@@ -67,10 +73,11 @@ class OnnxAlertFoldEvaluator:
                 tail_tokens=int(pp.get("tail_tokens", 74)),
             )
             self.nature_labels = list(meta.get("nature_labels", NATURE_LABELS))
-            self.kind_labels = list(meta.get("kind_labels", []))
+            self.kind_labels = list(meta.get("kind_labels", KIND_LABELS))
         else:
             self.preprocessor = LogPreprocessor(max_length=256, head_tokens=180, tail_tokens=74)
 
+        self.m_22_to_7 = build_kind_to_nature_matrix(self.kind_labels)
         self.tokenizer = AutoTokenizer.from_pretrained(str(tok_dir))
         self.pad_id = self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else 0
 
@@ -83,7 +90,7 @@ class OnnxAlertFoldEvaluator:
         self.session = ort.InferenceSession(str(onnx_path), opts, providers=["CPUExecutionProvider"])
 
     def predict_batch(self, texts: list[str], batch_size: int = 64) -> dict[str, np.ndarray]:
-        all_d, all_i, all_n, all_k = [], [], [], []
+        all_d, all_i, all_k = [], [], []
         for idx in range(0, len(texts), batch_size):
             chunk = texts[idx : idx + batch_size]
             encoded = [
@@ -98,18 +105,16 @@ class OnnxAlertFoldEvaluator:
                 input_ids[row_idx, :n] = x["input_ids"]
                 attn_mask[row_idx, :n] = x["attention_mask"]
 
-            d, i, nl, kl = self.session.run(
+            d, i, kl = self.session.run(
                 OUTPUT_NAMES, {"input_ids": input_ids, "attention_mask": attn_mask}
             )
             all_d.append(d)
             all_i.append(i)
-            all_n.append(nl)
             all_k.append(kl)
 
         return {
             "dedup_emb": np.concatenate(all_d, axis=0),
             "issue_emb": np.concatenate(all_i, axis=0),
-            "nature_logits": np.concatenate(all_n, axis=0),
             "kind_logits": np.concatenate(all_k, axis=0),
         }
 
@@ -117,32 +122,41 @@ class OnnxAlertFoldEvaluator:
 def eval_categorization(evaluator: OnnxAlertFoldEvaluator, templates_jsonl: str | Path) -> dict[str, Any]:
     rows = [json.loads(line) for line in Path(templates_jsonl).open(encoding="utf-8") if line.strip()]
     preds = evaluator.predict_batch([r["raw_message"] for r in rows])
-    nat_map = {k: i for i, k in enumerate(evaluator.nature_labels)} or NATURE_TO_ID
-    kind_labels = evaluator.kind_labels or sorted({r["kind"] for r in rows})
-    kind_map = {k: i for i, k in enumerate(kind_labels)}
+    nat_map = {k: i for i, k in enumerate(evaluator.nature_labels)}
+    kind_map = {k: i for i, k in enumerate(evaluator.kind_labels)}
 
-    y_nat = np.array([nat_map[r["nature"]] for r in rows])
+    y_nat = np.array([nat_map[r.get("nature") or KIND_TO_NATURE[r["kind"]]] for r in rows])
     y_also = np.array([nat_map[r["also"]] if (r.get("also") and r["also"] in nat_map) else -1 for r in rows])
-    y_kind = np.array([kind_map[r["kind"]] for r in rows])
 
-    nat_probs = softmax(preds["nature_logits"])
+    kind_probs = softmax(preds["kind_logits"])
+    nat_probs = kind_probs @ evaluator.m_22_to_7
     nat_pred = nat_probs.argmax(axis=-1)
-    kind_pred = preds["kind_logits"].argmax(axis=-1)
     lenient_truth = np.where(nat_pred == y_also, y_also, y_nat)
+
+    kind_t, kind_p = [], []
+    for r, pk in zip(rows, kind_probs.argmax(axis=-1)):
+        if r.get("kind") in kind_map:
+            kind_t.append(kind_map[r["kind"]])
+            kind_p.append(int(pk))
 
     ece, brier = compute_ece_brier(nat_probs, y_nat)
     conf = nat_probs.max(axis=-1)
     sel80 = conf >= 0.80
     ok_lenient = (nat_pred == y_nat) | (nat_pred == y_also)
 
+    # Firehose noise score derives cleanly from p(none) = p(success) + p(other).
+    none_idx = nat_map["none"]
+    other_idx = kind_map["other"]
     return {
         "nature_strict_macro_f1": float(f1_score(y_nat, nat_pred, average="macro", zero_division=0)),
         "nature_lenient_macro_f1": float(f1_score(lenient_truth, nat_pred, average="macro", zero_division=0)),
-        "kind_macro_f1": float(f1_score(y_kind, kind_pred, average="macro", zero_division=0)),
+        "kind_macro_f1": float(f1_score(kind_t, kind_p, average="macro", zero_division=0)) if kind_t else 0.0,
         "nature_ece": ece,
         "nature_brier": brier,
         "nature_cov_80": float(sel80.mean()),
         "nature_lenient_acc_80": float(ok_lenient[sel80].mean()) if sel80.any() else 0.0,
+        "mean_p_none": float(nat_probs[:, none_idx].mean()),
+        "mean_p_other": float(kind_probs[:, other_idx].mean()),
     }
 
 

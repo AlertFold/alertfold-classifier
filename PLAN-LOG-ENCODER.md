@@ -3,8 +3,7 @@
 Engineering plan for a single CPU-friendly INT8 ONNX encoder (`max_length=256`, `intra_op_num_threads=1`) that serves AlertFold's classification, deduplication, and multi-alert/log issue grouping in one forward pass:
 - `dedup_emb` (128d, L2-normalized): exact repeats, paraphrases, and Firing ↔ Resolved pairs.
 - `issue_emb` (128d, L2-normalized): cross-service incident/issue correlation vs. hard negatives.
-- `nature_logits` (7-way: AlertFold's 6 `natures` + `none`, matching `data/KINDS.md`; trained with `0.7 / 0.3` soft targets whenever `also` is set).
-- `kind_logits` (22-way, matching `data/KINDS.md`; label list exported to `manifest.json`).
+- `kind_logits` (22-way, matching `data/KINDS.md`): single classification head whose probabilities roll up deterministically in `float32` via `M_22_to_7` to AlertFold's 6 `natures` + `none` (`success` + `other`), eliminating contradictory heads and separate `is_noise` labeling overhead. Firehose noise gating uses `p(other)` / `p(none)`.
 
 Two specialized 128-dim projection heads eliminate the conflict between exact deduplication and broad root-cause correlation with negligible CPU overhead (`< 0.1 ms`).
 
@@ -45,7 +44,7 @@ Shared golden fixtures live in `fixtures/preprocess_cases.json` (14 cases) and a
   - Shared backbone → per-backbone pool `h` (`cls` or `mean`) →
     - `dedup_emb = L2Norm(Linear(d, 128)(h))` (`CoSENTLoss`, exact/paraphrase + Firing ↔ Resolved pairs)
     - `issue_emb = L2Norm(Linear(d, 128)(h))` (`CoSENTLoss`, cross-service same-issue vs. hard negatives)
-    - `cls_h = Dropout(0.1)(LayerNorm(h))` → `nature_logits` (7-way soft CE with `0.7/0.3` `also` targets) and `kind_logits` (weighted CE, cap `3.0`, `label_smoothing=0.05`).
+    - `cls_h = Dropout(0.1)(LayerNorm(h))` → `kind_logits` (22-way weighted CE, cap `3.0`, `label_smoothing=0.05`) + rolled-up `L_nature` (`probs_7 = softmax(kind_logits.float()) @ M_22_to_7`, `clamp(min=1e-7).log()`, supporting `0.7/0.3` `also` soft targets).
   - `CoSENTLoss` runs in `float32` outside `bf16` autocast with `--scale-cosent-by-batch` so loss balance stays stable at `batch_size=512–1024` on DGX Spark (GB10).
   - Top-level picklable `ClsCollate` / `PairCollate` classes work safely under macOS/Windows `spawn`.
   - Early stopping saves `best_model.pt` on `Val` composite score tracking `issue_hard_roc_auc` (`0.75 vs 0.15`), `dedup_roc_auc`, `nature_strict_macro_f1`, and `kind_macro_f1`.
@@ -54,18 +53,18 @@ Shared golden fixtures live in `fixtures/preprocess_cases.json` (14 cases) and a
   systemd-run --scope -p MemoryMax=100G -p MemorySwapMax=0 -p OOMScoreAdjust=500 \
     uv run --group train python training/train_multitask.py --attn-impl sdpa --batch-size 512
   ```
-- **ONNX Export & Quantization Ladder (`training/export_onnx_int8.py`):** Reload with `attn_implementation="eager"`, export `["dedup_emb", "issue_emb", "nature_logits", "kind_logits"]` with `opset_version=17, dynamo=False`, padded `batch=2` dummy input. Run `quant_pre_process` before `quantize_static`, evaluate all 4 variants (`fp32`, `gather-i8`, `dynamic-i8`, `static-i8`), verify drift across **all 4 outputs** + `issue_pair_roc_auc`, benchmark 64/128/256 token buckets (1 thread, `ORT_SEQUENTIAL`, `enable_mem_pattern=False`), and emit `expected.json` + `manifest.json` (`preprocessor_sha256`, `nature_labels`, `kind_labels`, `dedup_threshold`, `issue_threshold`).
+- **ONNX Export & Quantization Ladder (`training/export_onnx_int8.py`):** Reload with `attn_implementation="eager"`, export `["dedup_emb", "issue_emb", "kind_logits"]` with `opset_version=17, dynamo=False`, padded `batch=2` dummy input. Run `quant_pre_process` before `quantize_static`, evaluate all 4 variants (`fp32`, `gather-i8`, `dynamic-i8`, `static-i8`), verify drift across all 3 outputs + rolled-up `nature` probs + `issue_pair_roc_auc`, benchmark 64/128/256 token buckets (1 thread, `ORT_SEQUENTIAL`, `enable_mem_pattern=False`), and emit `expected.json` + `manifest.json` (`preprocessor_sha256`, `nature_labels`, `kind_labels`, `kind_to_nature`, `dedup_threshold`, `issue_threshold`).
 
-## 5. Two-Phase Grouping in Rust (Single CPU Core)
+## 5. Two-Phase Grouping in Rust (`migrations/001_alert_grouping.sql`, `src/correlator.rs`)
 
-1. **Deduplicate first (`dedup_emb`):** Fold incoming alert into an active alert in the short window when `cos_sim(a.dedup_emb, b.dedup_emb) >= dedup_threshold` (calibrated on `Val`, e.g., `0.88`).
-2. **Correlate into an issue (`issue_emb` + time decay):** Keep a normalized running centroid per open issue in memory/SQLite (128d `f32` = 512 bytes, `i8` = 128 bytes). Attach when `cos_sim(alert.issue_emb, issue.centroid) - time_penalty(Δt) >= issue_threshold` (window `T = 10–15 min`); otherwise open a new issue.
+1. **Deduplicate first (`dedup_emb`):** Fold incoming alert into an active firing alert in the short window when `cos_sim(a.dedup_emb, b.dedup_emb) >= dedup_threshold` (calibrated on `Val`, e.g., `0.88`). Auto-resolve the parent issue when zero firing alerts remain attached.
+2. **Correlate into an issue (`issue_emb` + time decay):** Keep a normalized running centroid per open issue in SQLite (128d `f32` LE BLOB = 512 bytes), switching to EMA (`0.95 / 0.05`) once `alert_count >= 20`. Attach when `cos_sim(alert.issue_emb, issue.centroid) - time_penalty(Δt) >= issue_threshold` (window `T = 15 min`); otherwise open a new issue.
 3. **Optional Phase 2 micro-verifier MLP:** Separate tiny MLP over `[e_a, e_b, |e_a - e_b|, e_a * e_b, log1p(Δt_min), same_nature]` evaluated only on top 2–3 borderline candidates (`0.55–0.75`). Kept outside the main ONNX graph.
 
 ## 6. Next Engineering Tasks (Before Full Training)
 
-- Verify real Rust `tokenizers` (`bpe` feature) + `ort =2.0.0-rc.15` load and modern-BERT opset-17 export on all 3 candidate backbones.
+- Verify real Rust `tokenizers` (`bpe` feature) + `ort =2.0.0-rc.15` load and ModernBERT opset-17 export on all 3 candidate backbones.
 - Add `src/preprocess.rs` parity module verified against `fixtures/preprocess_cases.json`.
-- Wire `training/run_labeling.py` to `training/config.py`'s `endpoint()`, `data/KINDS.md` 22 kinds + 25 rules, and `logprobs: true` soft probabilities, plus an adapter from `training/gather.py`'s `data/texts.jsonl`.
-- Declare `pydantic`, `scipy`, and optional `drain3` in `pyproject.toml`.
+- Wire `rusqlite` into `Cargo.toml` and expose `mod correlator;` from `src/lib.rs` with SQLite integration tests.
+- Wire `training/run_labeling.py` to `training/config.py`'s `endpoint()`, `data/KINDS.md` 22 kinds + 25 rules, and `logprobs: true` soft probabilities (feeding adapted records from `training/adapt_texts.py`).
 - Lock concrete latency gates grounded in `results/speed/*.json` on the target server CPU.
