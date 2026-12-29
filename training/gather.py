@@ -537,9 +537,9 @@ def events(folder):
             # A message can be a variable: its last value before the call, in the same function.
             names = dict(shared)
             before = code[max(code.rfind("\nfunc ", 0, call.start()), 0):call.start()]
-            for given_name in re.finditer(r"^\s*([a-z]\w*)\s*:?=(?!=)\s*(fmt\.Sprintf\(|.*)", before, re.M):
+            for given_name in re.finditer(r"^\s*([a-z]\w*)\s*:?=(?!=)[ \t]*(.*)", before, re.M):
                 value = given_name[2]
-                if value == "fmt.Sprintf(":     # its values can be in the next lines
+                if value.startswith("fmt.Sprintf("):     # its values can be in the next lines
                     rest = before[given_name.start(2):]
                     value = rest[:closes(rest)]
                 names[given_name[1]] = go_text(value, shared)
