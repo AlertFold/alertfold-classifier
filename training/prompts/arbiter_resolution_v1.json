@@ -4,15 +4,14 @@
   "required": [
     "resolution_rationale",
     "winning_model",
-    "domain",
-    "severity_inferred",
-    "is_noise",
+    "kind",
+    "also",
     "drop_sample"
   ],
   "properties": {
     "resolution_rationale": {
       "type": "string",
-      "description": "One to two sentences explaining why the disagreement or uncertainty occurred and justifying the final label."
+      "description": "One to two sentences explaining why the annotators disagreed and which KINDS.md rule settles it."
     },
     "winning_model": {
       "type": "string",
@@ -22,34 +21,52 @@
         "neither"
       ]
     },
-    "domain": {
+    "kind": {
       "type": "string",
       "enum": [
-        "auth",
-        "network",
-        "database",
-        "storage",
-        "k8s_infra",
-        "runtime_app",
+        "down",
+        "unreachable",
+        "no-data",
+        "capacity",
+        "slow",
+        "errors",
+        "redundancy",
         "hardware",
-        "security"
+        "attack",
+        "intrusion",
+        "sensitive-change",
+        "software-flaw",
+        "misconfiguration",
+        "available",
+        "installed",
+        "end-of-support",
+        "job-failed",
+        "deploy-failed",
+        "deadline",
+        "action-needed",
+        "success",
+        "other"
       ]
     },
-    "severity_inferred": {
-      "type": "string",
+    "also": {
+      "type": [
+        "string",
+        "null"
+      ],
       "enum": [
-        "info",
-        "warn",
-        "error",
-        "critical"
+        "outage",
+        "degradation",
+        "security",
+        "vulnerability",
+        "update",
+        "task",
+        "none",
+        null
       ]
-    },
-    "is_noise": {
-      "type": "boolean"
     },
     "drop_sample": {
       "type": "boolean",
-      "description": "True only if the template is corrupted, garbled, or unlabelable."
+      "description": "True only if the text is corrupted, garbled, or unlabelable."
     }
   }
 }

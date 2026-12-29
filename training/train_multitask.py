@@ -74,7 +74,6 @@ KIND_TO_NATURE_MATRIX = build_kind_to_nature_matrix(KIND_LABELS)
 DEFAULT_POOLING: dict[str, Literal["cls", "mean"]] = {
     "ibm-granite/granite-embedding-small-english-r2": "cls",
     "ibm-granite/granite-embedding-30m-english": "cls",
-    "capemox/ettin-encoder-17m-pretrain-50m": "mean",
     "jhu-clsp/ettin-encoder-17m": "mean",
 }
 
@@ -601,7 +600,7 @@ def main() -> None:
     p.add_argument("--num-workers", type=int, default=2)
     p.add_argument("--backbone-lr", type=float, default=3e-5)
     p.add_argument("--head-lr", type=float, default=1e-4)
-    p.add_argument("--scale-cosent-by-batch", action="store_true", default=True)
+    p.add_argument("--scale-cosent-by-batch", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()
     if args.smoke_overfit:

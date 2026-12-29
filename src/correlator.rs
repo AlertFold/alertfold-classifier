@@ -107,15 +107,24 @@ pub fn ingest_alert(
     let tx = conn.transaction()?;
 
     // Stage 1: Exact / Firing <-> Resolved deduplication (`dedup_emb`).
+    // When a resolved event arrives, match both firing and recently resolved alerts
+    // so duplicate resolved notifications never open a new issue.
     let dedup_cutoff = now_secs - cfg.dedup_window_secs;
     let best_dedup: Option<(i64, i64, f32)> = {
-        let mut stmt = tx.prepare_cached(
+        let sql = if inf.is_resolved {
+            "SELECT id, issue_id, dedup_emb
+             FROM alerts
+             WHERE status IN ('firing', 'resolved') AND last_seen_at >= ?1
+             ORDER BY last_seen_at DESC
+             LIMIT 500"
+        } else {
             "SELECT id, issue_id, dedup_emb
              FROM alerts
              WHERE status = 'firing' AND last_seen_at >= ?1
              ORDER BY last_seen_at DESC
-             LIMIT 500",
-        )?;
+             LIMIT 500"
+        };
+        let mut stmt = tx.prepare_cached(sql)?;
         let rows = stmt.query_map(params![dedup_cutoff], |row| {
             Ok((
                 row.get::<_, i64>(0)?,

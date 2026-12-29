@@ -7,21 +7,25 @@ Engineering plan for a single CPU-friendly INT8 ONNX encoder (`max_length=256`, 
 
 Two specialized 128-dim projection heads eliminate the conflict between exact deduplication and broad root-cause correlation with negligible CPU overhead (`< 0.1 ms`).
 
-## 1. Candidate Backbones
+## 1. Candidate Backbones (Probe Verified: Python ONNX + Rust `tokenizers`/`ort`)
 
-| Candidate Backbone | Params / Shape | Architecture | Pre-trained Pooling | Max Ctx | License | Role |
-|---|---|---|---|---|---|---|
-| `ibm-granite/granite-embedding-30m-english` | 30.3M / 6L × 384d | RoBERTa (`model_type: "roberta"`) | `cls` | 512 | Apache-2.0 | Shallowest single-core candidate; clean INT8 CPU kernel path |
-| `capemox/ettin-encoder-17m-pretrain-50m` | ~17M / 7L × 256d | ModernBERT-style (`jhu-clsp/ettin-encoder-17m`) | `mean` | 8,192 | Verify DenseOn upstream sources (base is MIT) | Smallest candidate (Stage 1 contrastive pre-train) |
-| `ibm-granite/granite-embedding-small-english-r2` | 47.7M / 12L × 384d | ModernBERT-style | `cls` | 8,192 | Apache-2.0 | Primary accuracy candidate (2× deeper on 1 core) |
+| Candidate Backbone | Params / Shape | Architecture | Pooling | Size (`fp32` / `gather-i8` / `dyn-i8`) | `gather-i8` p95 (64/128/256 tok, M4 Max 1T) | `dyn-i8` cos (`dedup`/`issue`) | License |
+|---|---|---|---|---|---|---|---|
+| `jhu-clsp/ettin-encoder-17m` | ~17M / 7L × 256d | ModernBERT | `mean` | 67.7 / 29.1 / 17.2 MB | **2.32 / 4.40 / 9.39 ms** | **0.9990 / 0.9990** | MIT |
+| `ibm-granite/granite-embedding-30m-english` | 30.3M / 6L × 384d | RoBERTa | `cls` | 121.1 / 62.7 / 30.6 MB | 3.89 / 7.40 / 15.76 ms | **0.8986 / 0.8923 (fail)** | Apache-2.0 |
+| `ibm-granite/granite-embedding-small-english-r2` | 47.7M / 12L × 384d | ModernBERT | `cls` | 191.4 / 133.5 / 48.3 MB | 9.66 / 17.29 / 36.57 ms | 0.9989 / 0.9992 | Apache-2.0 |
 
-Pooling is configured explicitly per backbone (`cls` for IBM Granite, `mean` for Ettin Stage 1) and stored in both `best_model.pt` and `manifest.json`.
+Verified with `tokenizers` (`wordpiece` + `bpe`) and `ort =2.0.0-rc.15` (`intra_op_num_threads=1`, `ORT_SEQUENTIAL`, `enable_mem_pattern=false`, arena disabled):
+- All 3 matched Python `AutoTokenizer` token IDs identically (`len=25/25`) and `gather-i8` outputs within `max_abs <= 1e-6`.
+- **`granite-30m` degraded sharply under full `dynamic-i8`** (`cos=0.892`, and slower than `gather-i8`), while `gather-i8` held `cos >= 0.99983` on all 3 backbones. Always evaluate the full quantization ladder before picking an INT8 artifact.
+
+Pooling is configured explicitly per backbone (`cls` for IBM Granite, `mean` for Ettin) and stored in both `best_model.pt` and `manifest.json`.
 
 ## 2. Data Corpus & `data/RAW.md` Gaps (AGPL-3.0 Safe)
 
 Reuse `data/sources.toml` / `data/RAW.md` (`42,465` deduplicated, license-verified templates already wired through `training/gather.py`):
 - **Already abundant (≥1,400 — do not synthesize):** `errors` (9,871), `slow` (5,154), `intrusion` (4,413), `down` (3,127), `software-flaw` (2,106), `hardware` (1,659), `capacity` (1,592), `unreachable` (1,571), `sensitive-change` (1,417).
-- **Backfill gaps (<500):** `success` (17), `installed` (83), `available` (95), `action-needed` (126), `end-of-support` (161), `other` (174), `misconfiguration` (227), `redundancy` (279), `deadline` (290), `no-data` (337), `job-failed` (419), `deploy-failed` (460), `attack` (480).
+- **Backfill gaps (<500):** `success` (17), `installed` (83), `available` (95), `action-needed` (126), `end-of-support` (161), `other` (174), `misconfiguration` (227), `redundancy` (279), `deadline` (290), `no-data` (337), `job-failed` (419), `deploy-failed` (460), `attack` (480). `data/formats.toml` (imported from `feat/more-sources`, 151 real tool message formats) covers part of these before running synthetic backfills.
 - **Boundary contrast sets:** Synthesize 50–100 pairs per tie-breaking rule in `data/LABELING.md` / `data/KINDS.md` (e.g., `0/3` vs `2/3` replicas, `100%` vs `5%` errors, cert expiry = `task`, failed deploy = `task`, config reload failed = `task`).
 - **Research-only diagnostics (never trained on, never in CI):** Loghub-2k, AIOps2025 (CC BY-NC 4.0), RCA100 (CC BY-NC-SA 4.0).
 
@@ -57,7 +61,7 @@ Shared golden fixtures live in `fixtures/preprocess_cases.json` (14 cases) and a
 
 ## 5. Two-Phase Grouping in Rust (`migrations/001_alert_grouping.sql`, `src/correlator.rs`)
 
-1. **Deduplicate first (`dedup_emb`):** Fold incoming alert into an active firing alert in the short window when `cos_sim(a.dedup_emb, b.dedup_emb) >= dedup_threshold` (calibrated on `Val`, e.g., `0.88`). Auto-resolve the parent issue when zero firing alerts remain attached.
+1. **Deduplicate first (`dedup_emb`):** Fold incoming alert into an active alert in the short window when `cos_sim(a.dedup_emb, b.dedup_emb) >= dedup_threshold` (calibrated on `Val`, e.g., `0.88`). When `is_resolved` is true, Stage 1 scans `status IN ('firing', 'resolved')` so duplicate resolved events never open a new issue; auto-resolve the parent issue when zero firing alerts remain attached.
 2. **Correlate into an issue (`issue_emb` + time decay):** Keep a normalized running centroid per open issue in SQLite (128d `f32` LE BLOB = 512 bytes), switching to EMA (`0.95 / 0.05`) once `alert_count >= 20`. Attach when `cos_sim(alert.issue_emb, issue.centroid) - time_penalty(Δt) >= issue_threshold` (window `T = 15 min`); otherwise open a new issue.
 3. **Optional Phase 2 micro-verifier MLP:** Separate tiny MLP over `[e_a, e_b, |e_a - e_b|, e_a * e_b, log1p(Δt_min), same_nature]` evaluated only on top 2–3 borderline candidates (`0.55–0.75`). Kept outside the main ONNX graph.
 

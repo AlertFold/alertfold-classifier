@@ -1,4 +1,4 @@
-"""Resumable, Pydantic-validated consensus labeling & Frontier arbiter pipeline."""
+"""Resumable, Pydantic-validated 22-kind consensus labeling, arbiter, and pair assembly pipeline."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import http.server
 import json
+import math
 import random
 import re
 import threading
@@ -19,13 +20,22 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
+from config import SHARED, endpoint
 from log_preprocessor import LogPreprocessor, template_hash
+from train_multitask import KIND_LABELS, KIND_TO_NATURE
 
-DOMAIN_VALUES = Literal[
-    "auth", "network", "database", "storage",
-    "k8s_infra", "runtime_app", "hardware", "security",
+KIND_VALUES = Literal[
+    "down", "unreachable", "no-data",
+    "capacity", "slow", "errors", "redundancy", "hardware",
+    "attack", "intrusion", "sensitive-change",
+    "software-flaw", "misconfiguration",
+    "available", "installed", "end-of-support",
+    "job-failed", "deploy-failed", "deadline", "action-needed",
+    "success", "other",
 ]
-SEVERITY_VALUES = Literal["info", "warn", "error", "critical"]
+NATURE_VALUES = Literal[
+    "outage", "degradation", "security", "vulnerability", "update", "task", "none",
+]
 CONFIDENCE_VALUES = Literal["high", "medium", "low"]
 FORMAT_VALUES = Literal[
     "nginx", "envoy", "k8s_event", "json_log",
@@ -33,66 +43,12 @@ FORMAT_VALUES = Literal[
 ]
 
 ROOT = Path(__file__).resolve().parent.parent
-TAXONOMY_PATH = ROOT / "data/LOG_TAXONOMY.md"
+KINDS_GUIDE_PATH = ROOT / "data/KINDS.md"
 PROMPTS_DIR = ROOT / "training/prompts"
 
 _PREMASKED_RE = re.compile(r"<(?:IP|UUID|TS|PORT|PATH|HEX|NUM|URL)>")
 _IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _SECRET_LEAK_RE = re.compile(r"\b(?:AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})\b")
-
-
-# ---------------------------------------------------------------------------
-# 1. Pydantic Post-Validators (enforce length/cardinality omitted in strict JSON Schema)
-# ---------------------------------------------------------------------------
-class DecisionLabel(BaseModel):
-    rationale: str = Field(min_length=1, max_length=300)
-    domain: DOMAIN_VALUES
-    severity_inferred: SEVERITY_VALUES
-    is_noise: bool
-    confidence: CONFIDENCE_VALUES
-
-
-class ArbiterResolution(BaseModel):
-    resolution_rationale: str = Field(min_length=1, max_length=450)
-    winning_model: Literal["model_a", "model_b", "neither"]
-    domain: DOMAIN_VALUES
-    severity_inferred: SEVERITY_VALUES
-    is_noise: bool
-    drop_sample: bool
-
-
-class SyntheticPositiveEvent(BaseModel):
-    source: str = Field(min_length=1, max_length=80)
-    service: str = Field(min_length=1, max_length=80)
-    format: FORMAT_VALUES
-    raw_log: str = Field(min_length=10, max_length=400)
-
-
-class SyntheticHardNegative(BaseModel):
-    unrelated_root_cause: str = Field(min_length=3, max_length=200)
-    source: str = Field(min_length=1, max_length=80)
-    service: str = Field(min_length=1, max_length=80)
-    format: FORMAT_VALUES
-    raw_log: str = Field(min_length=10, max_length=400)
-
-
-class IncidentSynthesis(BaseModel):
-    incident_summary: str = Field(min_length=1, max_length=300)
-    domain: DOMAIN_VALUES
-    positive_events: list[SyntheticPositiveEvent]
-    hard_negatives: list[SyntheticHardNegative]
-
-
-def _is_safe_ip(addr: str) -> bool:
-    try:
-        ip = ip_address(addr)
-        return ip.is_private or ip.is_loopback or any(
-            ip in net for net in _DOC_NETS
-        )
-    except ValueError:
-        return True
-
-
 _DOC_NETS = (
     ip_network("192.0.2.0/24"),
     ip_network("198.51.100.0/24"),
@@ -100,30 +56,151 @@ _DOC_NETS = (
 )
 
 
+# ---------------------------------------------------------------------------
+# 1. Pydantic Post-Validators (enforce length/cardinality omitted in strict JSON Schema)
+# ---------------------------------------------------------------------------
+class DecisionLabel(BaseModel):
+    rationale: str = Field(min_length=1, max_length=300)
+    kind: KIND_VALUES
+    also: NATURE_VALUES | None = None
+    confidence: CONFIDENCE_VALUES
+
+
+class ArbiterResolution(BaseModel):
+    resolution_rationale: str = Field(min_length=1, max_length=450)
+    winning_model: Literal["model_a", "model_b", "neither"]
+    kind: KIND_VALUES
+    also: NATURE_VALUES | None = None
+    drop_sample: bool
+
+
+class SyntheticPositiveEvent(BaseModel):
+    layer: str = Field(min_length=1, max_length=80)
+    format: FORMAT_VALUES
+    kind: KIND_VALUES
+    raw_log: str = Field(min_length=10, max_length=400)
+
+
+class SyntheticHardNegative(BaseModel):
+    unrelated_root_cause: str = Field(min_length=3, max_length=200)
+    layer: str = Field(min_length=1, max_length=80)
+    format: FORMAT_VALUES
+    kind: KIND_VALUES
+    raw_log: str = Field(min_length=10, max_length=400)
+
+
+class IncidentSynthesis(BaseModel):
+    incident_summary: str = Field(min_length=1, max_length=300)
+    root_kind: KIND_VALUES
+    positive_events: list[SyntheticPositiveEvent]
+    hard_negatives: list[SyntheticHardNegative]
+
+
+class DedupSynthesis(BaseModel):
+    firing_text: str = Field(min_length=10, max_length=400)
+    paraphrase_text: str = Field(min_length=10, max_length=400)
+    resolved_text: str = Field(min_length=10, max_length=400)
+    distinct_negative_text: str = Field(min_length=10, max_length=400)
+
+
+def _is_safe_ip(addr: str) -> bool:
+    try:
+        ip = ip_address(addr)
+        return ip.is_private or ip.is_loopback or any(ip in net for net in _DOC_NETS)
+    except ValueError:
+        return True
+
+
+def _check_safe_raw_log(line: str) -> None:
+    if _PREMASKED_RE.search(line):
+        raise ValueError(f"raw_log contains pre-masked placeholder: {line!r}")
+    if _SECRET_LEAK_RE.search(line):
+        raise ValueError("raw_log contains secret-like prefix")
+    for m in _IPV4_RE.findall(line):
+        if not _is_safe_ip(m):
+            raise ValueError(f"raw_log uses non-RFC1918/RFC5737 IP: {m}")
+
+
 def validate_synthesis(data: IncidentSynthesis) -> None:
     if not (4 <= len(data.positive_events) <= 6):
         raise ValueError(f"positive_events must have 4..6 items, got {len(data.positive_events)}")
     if len(data.hard_negatives) != 6:
         raise ValueError(f"hard_negatives must have 6 items, got {len(data.hard_negatives)}")
-    pos_keys = {(e.source, e.service, e.format) for e in data.positive_events}
-    if len({(e.source, e.service) for e in data.positive_events}) < 4:
-        raise ValueError("positive_events must cover at least 4 distinct (source, service) pairs")
+    pos_keys = {(e.layer, e.format) for e in data.positive_events}
+    if len({e.layer for e in data.positive_events}) < 4:
+        raise ValueError("positive_events must cover at least 4 distinct layers")
     for neg in data.hard_negatives:
-        if (neg.source, neg.service, neg.format) not in pos_keys:
-            raise ValueError(f"hard_negative key {(neg.source, neg.service, neg.format)} not in positive_events")
+        if (neg.layer, neg.format) not in pos_keys:
+            raise ValueError(f"hard_negative key {(neg.layer, neg.format)} not in positive_events")
     for line in [e.raw_log for e in data.positive_events] + [n.raw_log for n in data.hard_negatives]:
-        if _PREMASKED_RE.search(line):
-            raise ValueError(f"raw_log contains pre-masked placeholder: {line!r}")
-        if _SECRET_LEAK_RE.search(line):
-            raise ValueError("raw_log contains secret-like prefix")
-        for m in _IPV4_RE.findall(line):
-            if not _is_safe_ip(m):
-                raise ValueError(f"raw_log uses non-RFC1918/RFC5737 IP: {m}")
+        _check_safe_raw_log(line)
+
+
+def validate_dedup_synthesis(data: DedupSynthesis) -> None:
+    for line in (data.firing_text, data.paraphrase_text, data.resolved_text, data.distinct_negative_text):
+        _check_safe_raw_log(line)
 
 
 # ---------------------------------------------------------------------------
-# 2. Prompt Hash & Append-Only JSONL Cache
+# 2. Pair Builders (dedup_pairs.jsonl & issue_pairs.jsonl)
 # ---------------------------------------------------------------------------
+def assemble_dedup_pairs(items: list[DedupSynthesis]) -> list[dict[str, Any]]:
+    pairs: list[dict[str, Any]] = []
+    for item in items:
+        pairs.append({"a": item.firing_text, "b": item.paraphrase_text, "score": 1.0})
+        pairs.append({"a": item.firing_text, "b": item.resolved_text, "score": 0.9})
+        pairs.append({"a": item.firing_text, "b": item.distinct_negative_text, "score": 0.0})
+    return pairs
+
+
+def assemble_issue_pairs(
+    scenarios: list[IncidentSynthesis],
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    """Build graded issue pairs (1.0 / 0.75 / 0.15 / 0.0), excluding success/other from 0.75."""
+    rng = random.Random(seed)
+    pairs: list[dict[str, Any]] = []
+    all_events: list[tuple[int, str]] = []
+
+    for idx, sc in enumerate(scenarios):
+        # Cross-service positive pairs (exclude none-nature kinds `success`/`other`).
+        real_pos = [e for e in sc.positive_events if KIND_TO_NATURE[e.kind] != "none"]
+        for i in range(len(real_pos)):
+            for j in range(i + 1, len(real_pos)):
+                pairs.append({"a": real_pos[i].raw_log, "b": real_pos[j].raw_log, "score": 0.75})
+        # Hard negatives sharing layer/format with positives.
+        for neg in sc.hard_negatives:
+            matches = [e for e in sc.positive_events if e.layer == neg.layer and e.format == neg.format]
+            if matches:
+                pairs.append({"a": matches[0].raw_log, "b": neg.raw_log, "score": 0.15})
+        all_events.extend((idx, e.raw_log) for e in sc.positive_events)
+
+    # Random cross-incident negatives (balanced to ~20% of total pairs).
+    target_rand = max(len(pairs) // 4, 1)
+    if len({i for i, _ in all_events}) >= 2:
+        added = 0
+        attempts = 0
+        while added < target_rand and attempts < target_rand * 10:
+            attempts += 1
+            ia, ta = rng.choice(all_events)
+            ib, tb = rng.choice(all_events)
+            if ia != ib:
+                pairs.append({"a": ta, "b": tb, "score": 0.0})
+                added += 1
+    return pairs
+
+
+# ---------------------------------------------------------------------------
+# 3. Criteria Parsing, Prompt Hash & Append-Only Cache
+# ---------------------------------------------------------------------------
+def parse_kinds_guide() -> tuple[str, dict[str, str], str]:
+    guide = KINDS_GUIDE_PATH.read_text(encoding="utf-8")
+    criteria = dict(re.findall(r"^\| `?\w+`? \| `([\w-]+)` \| (.+?) \| .+? \|$", guide, re.M))
+    assert set(criteria) == set(KIND_LABELS), f"KINDS.md mismatch: {set(criteria) ^ set(KIND_LABELS)}"
+    doubts = re.sub(r"\s+", " ", guide.split("## Doubts")[1]).strip()
+    return guide, criteria, doubts
+
+
 def prompt_sha256(system_prompt: str, schema: dict[str, Any], model_id: str) -> str:
     payload = json.dumps([system_prompt, schema, model_id], sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
@@ -150,7 +227,7 @@ def append_cache(path: Path, record: dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. HTTP Client With Retries, Backoff & Strict Schema Validation
+# 4. HTTP Clients (with retries, backoff & soft probability extraction)
 # ---------------------------------------------------------------------------
 def _post_json(url: str, body: dict[str, Any], headers: dict[str, str], timeout: int = 60) -> dict[str, Any]:
     req = urllib.request.Request(
@@ -162,11 +239,7 @@ def _post_json(url: str, body: dict[str, Any], headers: dict[str, str], timeout:
         return json.load(resp)
 
 
-def call_with_retries(
-    fn,
-    max_retries: int = 3,
-    base_delay: float = 0.5,
-) -> Any:
+def call_with_retries(fn, max_retries: int = 3, base_delay: float = 0.5) -> Any:
     last_err: Exception | None = None
     for attempt in range(max_retries):
         try:
@@ -181,6 +254,32 @@ def call_with_retries(
     raise last_err
 
 
+def _extract_soft_kind_probs(raw: dict[str, Any]) -> dict[str, float] | None:
+    choice = raw.get("choices", [{}])[0]
+    content_lp = (choice.get("logprobs") or {}).get("content") or []
+    if not content_lp:
+        return None
+    probs = dict.fromkeys(KIND_LABELS, 0.0)
+    for token_info in content_lp:
+        top = token_info.get("top_logprobs") or []
+        hits = {}
+        for opt in top:
+            tok = str(opt.get("token", "")).strip().strip('"')
+            if not tok:
+                continue
+            fits = [k for k in KIND_LABELS if k == tok or k.startswith(tok)]
+            if len(fits) == 1:
+                hits[fits[0]] = hits.get(fits[0], 0.0) + math.exp(float(opt["logprob"]))
+        if len(hits) >= 2:
+            for k, v in hits.items():
+                probs[k] += v
+            break
+    total = sum(probs.values())
+    if total <= 0:
+        return None
+    return {k: round(v / total, 5) for k, v in probs.items()}
+
+
 def call_chat_label(
     url: str,
     model_id: str,
@@ -190,8 +289,10 @@ def call_chat_label(
     schema_name: str,
     validator_cls: type[BaseModel],
     headers: dict[str, str],
-) -> tuple[BaseModel, dict[str, Any]]:
-    body = {
+    extra_body: dict[str, Any] | None = None,
+    request_logprobs: bool = True,
+) -> tuple[BaseModel, dict[str, Any], dict[str, float] | None]:
+    body: dict[str, Any] = {
         "model": model_id,
         "temperature": 0.0,
         "messages": [
@@ -203,12 +304,18 @@ def call_chat_label(
             "json_schema": {"name": schema_name, "strict": True, "schema": schema},
         },
     }
+    if request_logprobs:
+        body["logprobs"] = True
+        body["top_logprobs"] = 20
+    if extra_body:
+        body.update(extra_body)
 
-    def _once() -> tuple[BaseModel, dict[str, Any]]:
+    def _once() -> tuple[BaseModel, dict[str, Any], dict[str, float] | None]:
         raw = _post_json(url.rstrip("/") + "/v1/chat/completions", body, headers)
         content = raw["choices"][0]["message"]["content"]
-        parsed_json = json.loads(content)
-        return validator_cls.model_validate(parsed_json), raw
+        parsed = validator_cls.model_validate(json.loads(content))
+        soft_probs = _extract_soft_kind_probs(raw) if request_logprobs else None
+        return parsed, raw, soft_probs
 
     return call_with_retries(_once)
 
@@ -218,86 +325,64 @@ def call_systemone_label(
     model_id: str,
     masked_template: str,
     examples: list[str],
+    criteria: dict[str, str],
+    doubts: str,
     headers: dict[str, str],
-) -> tuple[DecisionLabel, dict[str, Any]]:
-    body = {
+    extra_body: dict[str, Any] | None = None,
+) -> tuple[DecisionLabel, dict[str, Any], dict[str, float]]:
+    body: dict[str, Any] = {
         "model": model_id,
-        "state": {"template": masked_template, "examples": examples[:2]},
+        "state": {"alert": masked_template, "examples": examples[:2]},
         "questions": {
-            "domain": {
+            "kind": {
                 "type": "choice",
-                "criteria": {
-                    "auth": "Login, logout, SSO, OAuth, JWT, RBAC, permissions, sudo, SSH keys, credential validation.",
-                    "network": "DNS, TCP/UDP sockets, HTTP/TLS handshakes, load balancers, ingress, firewalls, timeouts, 502/503/504 upstream errors.",
-                    "database": "SQL/NoSQL queries, connection pools, deadlocks, replication lag, transactions, schema migrations, Redis/cache engines.",
-                    "storage": "Disk I/O, filesystems, S3/blob buckets, volumes, mount errors, inode/disk-full alerts, backup snapshots.",
-                    "k8s_infra": "Kubernetes pods, nodes, scheduling, OOMKills, CrashLoopBackOff, container runtime, cloud VM/autoscaling lifecycle.",
-                    "runtime_app": "Application exceptions, stack traces, null pointers, serialization/parsing errors, business-logic failures, GC pauses.",
-                    "hardware": "CPU/GPU thermal throttling, ECC memory errors, NIC/RAID/SMART disk hardware faults, kernel panics, power/chassis alerts.",
-                    "security": "Intrusion detection, brute-force/port-scan alerts, WAF blocks, malware/CVE triggers, certificate expiry/tampering, policy violations.",
-                },
-                "instructions": "Choose primary root-cause domain from the message body; underlying DB/network beats runtime_app.",
-            },
-            "severity_inferred": {
-                "type": "choice",
-                "criteria": {
-                    "info": "Routine operation, startup/shutdown, normal state transition.",
-                    "warn": "Degraded state, retryable transient error, single auth failure.",
-                    "error": "Failed operation, unhandled exception, dropped/user-facing failure.",
-                    "critical": "Service outage, data loss risk, OOMKill/crash loop, disk full, breach, hardware fault.",
-                },
-                "instructions": "Judge by operational impact, not printed severity.",
-            },
-            "is_noise": {
-                "type": "choice",
-                "criteria": {
-                    "true": "Healthchecks, keepalive pings, routine heartbeats, zero-signal chatter.",
-                    "false": "Useful for auditing, debugging, alerting, or root-cause analysis.",
-                },
-                "instructions": "Is this template diagnostic noise?",
-            },
+                "criteria": {k: criteria[k] for k in KIND_LABELS},
+                "instructions": f"Choose the single best kind from what the text says happened. {doubts}",
+            }
         },
     }
+    if extra_body:
+        body.update(extra_body)
 
-    def _once() -> tuple[DecisionLabel, dict[str, Any]]:
+    def _once() -> tuple[DecisionLabel, dict[str, Any], dict[str, float]]:
         raw = _post_json(url.rstrip("/") + "/v1/systemone", body, headers)
-        ans = raw["answers"]
-        dom_p = ans["domain"]["probabilities"]
-        sev_p = ans["severity_inferred"]["probabilities"]
-        noi_p = ans["is_noise"]["probabilities"]
-        dom = max(dom_p, key=dom_p.get)
-        sev = max(sev_p, key=sev_p.get)
-        noi_key = max(noi_p, key=noi_p.get)
-        p_min = min(float(dom_p[dom]), float(sev_p[sev]), float(noi_p[noi_key]))
-        conf = "high" if p_min >= 0.80 else "medium" if p_min >= 0.60 else "low"
-        parsed = DecisionLabel(
-            rationale=f"systemone probabilities (min_p={p_min:.3f})",
-            domain=dom,
-            severity_inferred=sev,
-            is_noise=(str(noi_key).lower() == "true"),
-            confidence=conf,
+        probs = {k: float(raw["answers"]["kind"]["probabilities"][k]) for k in KIND_LABELS}
+        ranked = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
+        top_k, top_p = ranked[0]
+        second_k, second_p = ranked[1] if len(ranked) > 1 else (top_k, 0.0)
+        also = (
+            KIND_TO_NATURE[second_k]
+            if second_p >= 0.25 and KIND_TO_NATURE[second_k] != KIND_TO_NATURE[top_k]
+            else None
         )
-        return parsed, raw
+        conf = "high" if top_p >= 0.80 else "medium" if top_p >= 0.60 else "low"
+        parsed = DecisionLabel(
+            rationale=f"systemone kind probs (top={top_k}:{top_p:.3f})",
+            kind=top_k,  # type: ignore[arg-type]
+            also=also,  # type: ignore[arg-type]
+            confidence=conf,  # type: ignore[arg-type]
+        )
+        return parsed, raw, {k: round(v, 5) for k, v in probs.items()}
 
     return call_with_retries(_once)
 
 
 # ---------------------------------------------------------------------------
-# 4. Consensus + Arbiter Runner (Scrubs Secrets Before Sending Anything)
+# 5. Consensus + Arbiter Runner (preserves soft probs & scrubs secrets)
 # ---------------------------------------------------------------------------
-def build_system_prompt(taxonomy_text: str) -> str:
+def build_system_prompt(guide: str) -> str:
     return (
-        "You are a senior SRE labeling normalized log templates.\n"
-        "Rely primarily on the message body; do not blindly trust [SRC]/[SEV]/[SVC].\n\n"
-        f"{taxonomy_text.strip()}\n\n"
+        "You are a senior SRE labeling normalized alerts and logs for AlertFold.\n"
+        "Label strictly from what the text says happened; source, severity, and query are not used.\n\n"
+        f"{guide.strip()}\n\n"
         "Output ONLY valid JSON matching the provided schema. Keep rationale concise."
     )
 
 
 def render_decision_user(masked_template: str, safe_examples: list[str]) -> str:
-    ex1 = safe_examples[0] if len(safe_examples) > 0 else masked_template
+    ex1 = safe_examples[0] if safe_examples else masked_template
     ex2 = safe_examples[1] if len(safe_examples) > 1 else ex1
-    return f"Template:\n{masked_template}\n\nRaw Examples:\n1. {ex1}\n2. {ex2}"
+    return f"Template:\n{masked_template}\n\nExamples:\n1. {ex1}\n2. {ex2}"
 
 
 def run_consensus_pipeline(
@@ -309,8 +394,8 @@ def run_consensus_pipeline(
     rng_seed: int = 42,
 ) -> dict[str, int]:
     pp = LogPreprocessor()
-    taxonomy = TAXONOMY_PATH.read_text(encoding="utf-8")
-    sys_prompt = build_system_prompt(taxonomy)
+    guide, criteria, doubts = parse_kinds_guide()
+    sys_prompt = build_system_prompt(guide)
     decision_schema = json.loads((PROMPTS_DIR / "decision_label_v1.json").read_text(encoding="utf-8"))
     arbiter_schema = json.loads((PROMPTS_DIR / "arbiter_resolution_v1.json").read_text(encoding="utf-8"))
 
@@ -326,17 +411,21 @@ def run_consensus_pipeline(
             return DecisionLabel.model_validate(cache[key]["parsed"])
         stats["api_calls"] += 1
         if cfg["api"] == "systemone":
-            parsed, raw = call_systemone_label(cfg["url"], cfg["model"], masked, safe_ex, cfg.get("headers", {}))
+            parsed, raw, soft_probs = call_systemone_label(
+                cfg["url"], cfg["model"], masked, safe_ex, criteria, doubts,
+                cfg.get("headers", {}), cfg.get("body"),
+            )
         else:
-            user_prompt = render_decision_user(masked, safe_ex)
-            parsed, raw = call_chat_label(
-                cfg["url"], cfg["model"], sys_prompt, user_prompt,
-                decision_schema, "decision_label_v1", DecisionLabel, cfg.get("headers", {}),
+            parsed, raw, soft_probs = call_chat_label(
+                cfg["url"], cfg["model"], sys_prompt, render_decision_user(masked, safe_ex),
+                decision_schema, "decision_label_v1", DecisionLabel,
+                cfg.get("headers", {}), cfg.get("body"), request_logprobs=True,
             )
         rec = {
             "template_hash": t_hash,
             "prompt_version": pv,
             "model_id": cfg["model"],
+            "soft_probs": soft_probs,
             "raw_json": raw,
             "parsed": parsed.model_dump(),
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -347,20 +436,15 @@ def run_consensus_pipeline(
 
     for item in templates:
         raw_msg = str(item.get("raw_message") or item["masked_template"])
-        masked = pp.mask_message(raw_msg)
+        masked = str(item.get("masked_template") or pp.mask_message(raw_msg))
         t_hash = str(item.get("template_hash") or template_hash(masked))
         safe_examples = [pp.scrub_secrets(e) for e in (item.get("raw_examples") or [raw_msg])[:2]]
 
         la = _get_decision(model_a, t_hash, masked, safe_examples)
-        lb = _get_decision(model_b, t_hash, masked, safe_examples)
+        lb = _get_decision(model_b, t_hash, masked, safe_ex=safe_examples)
 
-        same = (
-            la.domain == lb.domain
-            and la.severity_inferred == lb.severity_inferred
-            and la.is_noise == lb.is_noise
-        )
         both_low = la.confidence == "low" and lb.confidence == "low"
-        if same and not both_low:
+        if la.kind == lb.kind and not both_low:
             stats["agreed"] += 1
             continue
 
@@ -378,9 +462,10 @@ def run_consensus_pipeline(
                 f"Model B Output:\n{second.model_dump_json()}"
             )
             stats["api_calls"] += 1
-            res, raw_arb = call_chat_label(
+            res, raw_arb, _ = call_chat_label(
                 arbiter["url"], arbiter["model"], sys_prompt, user_arb,
-                arbiter_schema, "arbiter_resolution_v1", ArbiterResolution, arbiter.get("headers", {}),
+                arbiter_schema, "arbiter_resolution_v1", ArbiterResolution,
+                arbiter.get("headers", {}), arbiter.get("body"), request_logprobs=False,
             )
             real_winner = (
                 "neither" if res.winning_model == "neither"
@@ -406,7 +491,7 @@ def run_consensus_pipeline(
 
 
 # ---------------------------------------------------------------------------
-# 5. Built-in 10-Template Dry Run (Local Mock Server + Cache Resume Check)
+# 6. Built-in Dry Run + Live pipeline.toml Wiring
 # ---------------------------------------------------------------------------
 def _dry_run_check() -> None:
     import tempfile
@@ -422,34 +507,41 @@ def _dry_run_check() -> None:
             body = json.loads(self.rfile.read(length))
             if self.path.endswith("/v1/systemone"):
                 call_counter["sysone"] += 1
-                dom = "network" if call_counter["sysone"] % 2 == 0 else "database"
-                resp = {
-                    "answers": {
-                        "domain": {"probabilities": {dom: 0.85, "runtime_app": 0.15}},
-                        "severity_inferred": {"probabilities": {"error": 0.9, "warn": 0.1}},
-                        "is_noise": {"probabilities": {"false": 0.95, "true": 0.05}},
-                    }
-                }
+                top = "down" if call_counter["sysone"] % 2 == 1 else "errors"
+                probs = {k: 0.005 for k in KIND_LABELS}
+                probs[top] = 0.895
+                resp = {"answers": {"kind": {"probabilities": probs}}}
             else:
                 name = body.get("response_format", {}).get("json_schema", {}).get("name")
                 if name == "arbiter_resolution_v1":
                     content = {
-                        "resolution_rationale": "Underlying subsystem drives the failure.",
+                        "resolution_rationale": "KINDS rule 9 distinguishes partial errors from down.",
                         "winning_model": "model_a",
-                        "domain": "database",
-                        "severity_inferred": "error",
-                        "is_noise": False,
+                        "kind": "down",
+                        "also": None,
                         "drop_sample": False,
                     }
                 else:
                     content = {
-                        "rationale": "Database timeout impacts user requests.",
-                        "domain": "database",
-                        "severity_inferred": "error",
-                        "is_noise": False,
+                        "rationale": "Service is unreachable/down.",
+                        "kind": "down",
+                        "also": None,
                         "confidence": "high",
                     }
-                resp = {"choices": [{"message": {"content": json.dumps(content)}}]}
+                resp = {
+                    "choices": [{
+                        "message": {"content": json.dumps(content)},
+                        "logprobs": {
+                            "content": [{
+                                "token": "down",
+                                "top_logprobs": [
+                                    {"token": "down", "logprob": -0.1},
+                                    {"token": "errors", "logprob": -2.3},
+                                ],
+                            }]
+                        },
+                    }]
+                }
             payload = json.dumps(resp).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -459,21 +551,20 @@ def _dry_run_check() -> None:
 
     server = http.server.HTTPServer(("127.0.0.1", 0), _MockHandler)
     port = server.server_address[1]
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         base = f"http://127.0.0.1:{port}"
         samples = [
-            {"raw_message": "postgres deadlock on primary user=ops@example.com"},
+            {"raw_message": "postgres primary down user=ops@example.com"},
             {"raw_message": "nginx upstream gateway timeout reading headers"},
-            {"raw_message": "kubelet evicted pod due to ephemeral storage pressure"},
-            {"raw_message": "tls certificate verification failed for peer"},
+            {"raw_message": "kubelet evicted pod due to storage pressure"},
+            {"raw_message": "tls certificate expires in 5 days"},
             {"raw_message": "redis connection pool exhausted awaiting client"},
             {"raw_message": "sudo authentication failure for service account"},
             {"raw_message": "nvme smart uncorrectable media error detected"},
             {"raw_message": "waf blocked sql injection signature on checkout"},
-            {"raw_message": "null pointer exception in billing serializer"},
-            {"raw_message": "healthz probe ok returning nominal status"},
+            {"raw_message": "backup job finished successfully"},
+            {"raw_message": "new grafana release available"},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             cache_file = Path(tmp) / "cache.jsonl"
@@ -491,24 +582,80 @@ def _dry_run_check() -> None:
                 {"api": "chat", "url": base, "model": "mock-arbiter"},
                 cache_file,
             )
-            assert s1["api_calls"] >= 20 and s1["arbitrated"] > 0, s1
-            assert s2["api_calls"] == 0 and s2["cache_hits"] >= 20, s2
-            print(f"Dry run pass 1: {s1}")
-            print(f"Dry run pass 2 (cache resume): {s2}")
+            assert s1["api_calls"] == 25 and s1["agreed"] == 5 and s1["arbitrated"] == 5, s1
+            assert s2["api_calls"] == 0 and s2["cache_hits"] == 25, s2
+            cached_rows = [json.loads(line) for line in cache_file.open(encoding="utf-8")]
+            assert any(r.get("soft_probs") for r in cached_rows if r["model_id"] == "mock-b")
+
+        dedup_sample = DedupSynthesis(
+            firing_text="Primary database db-1.example is down",
+            paraphrase_text="db-1.example postgres primary unreachable",
+            resolved_text="Primary database db-1.example is back online",
+            distinct_negative_text="Disk usage on db-1.example reached 92%",
+        )
+        validate_dedup_synthesis(dedup_sample)
+        dp = assemble_dedup_pairs([dedup_sample])
+        assert len(dp) == 3
+
+        inc_sample = IncidentSynthesis(
+            incident_summary="Redis OOM caused session errors and API 503s",
+            root_kind="capacity",
+            positive_events=[
+                SyntheticPositiveEvent(layer="redis", format="db_log", kind="capacity", raw_log="OOM command not allowed when used memory > maxmemory on 10.0.0.10:6379"),
+                SyntheticPositiveEvent(layer="session", format="json_log", kind="errors", raw_log="{\"err\":\"redis write failed\",\"host\":\"session.example\"}"),
+                SyntheticPositiveEvent(layer="api", format="stack_trace", kind="errors", raw_log="RuntimeError: session store unavailable at checkout/auth.py:42"),
+                SyntheticPositiveEvent(layer="ingress", format="nginx", kind="down", raw_log="upstream returned HTTP/1.1 503 from 10.0.0.12:8080"),
+            ],
+            hard_negatives=[
+                SyntheticHardNegative(unrelated_root_cause="redis auth fail", layer="redis", format="db_log", kind="errors", raw_log="ERR invalid password from client 10.0.0.9:51234"),
+                SyntheticHardNegative(unrelated_root_cause="redis syntax err", layer="redis", format="db_log", kind="errors", raw_log="ERR unknown command 'FOOBAR' from 10.0.0.9:51235"),
+                SyntheticHardNegative(unrelated_root_cause="tls cert expired", layer="ingress", format="nginx", kind="deadline", raw_log="SSL_do_handshake() failed: certificate expired for edge.example"),
+                SyntheticHardNegative(unrelated_root_cause="bad upstream dns", layer="ingress", format="nginx", kind="unreachable", raw_log="host not found in upstream payments.example:443"),
+                SyntheticHardNegative(unrelated_root_cause="json decode fail", layer="session", format="json_log", kind="errors", raw_log="{\"err\":\"invalid json payload\",\"host\":\"session.example\"}"),
+                SyntheticHardNegative(unrelated_root_cause="rate limit hit", layer="session", format="json_log", kind="capacity", raw_log="{\"err\":\"quota exceeded\",\"host\":\"session.example\"}"),
+            ],
+        )
+        validate_synthesis(inc_sample)
+        ip = assemble_issue_pairs([inc_sample])
+        assert any(p["score"] == 0.75 for p in ip) and any(p["score"] == 0.15 for p in ip)
+        print(f"Dry run pass 1: {s1}")
+        print(f"Dry run pass 2 (cache resume): {s2}")
+        print(f"Pair builders OK: dedup={len(dp)}, issue={len(ip)}")
     finally:
         server.shutdown()
+
+
+def run_live(templates_path: Path, cache_path: Path, arbiter_name: str, limit: int | None) -> None:
+    labeler_names = SHARED["data"]["labelers"]
+    if len(labeler_names) != 2:
+        raise SystemExit(f"Expected 2 labelers in pipeline.toml [data].labelers, got {labeler_names}")
+    rows = [json.loads(line) for line in templates_path.open(encoding="utf-8") if line.strip()][:limit]
+    with endpoint(labeler_names[0]) as (url_a, hdr_a), endpoint(labeler_names[1]) as (url_b, hdr_b), endpoint(arbiter_name) as (url_arb, hdr_arb):
+        cfg_a = dict(SHARED["labelers"][labeler_names[0]], url=url_a, headers=hdr_a)
+        cfg_b = dict(SHARED["labelers"][labeler_names[1]], url=url_b, headers=hdr_b)
+        cfg_arb = dict(SHARED["labelers"][arbiter_name], url=url_arb, headers=hdr_arb)
+        stats = run_consensus_pipeline(rows, cfg_a, cfg_b, cfg_arb, cache_path)
+    print(f"Live labeling done: {stats}")
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run-check", action="store_true")
-    p.add_argument("--templates", default="data/templates.jsonl")
-    p.add_argument("--cache", default="data/labels/log_encoder_cache.jsonl")
+    p.add_argument("--live", action="store_true", help="Connect to endpoints configured in pipeline.toml / local.toml.")
+    p.add_argument("--arbiter", default=None, help="Labeler name from pipeline.toml acting as tie-breaking arbiter.")
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--templates", default="data/templates_unlabeled.jsonl")
+    p.add_argument("--cache", default="data/labels/kind_encoder_cache.jsonl")
     args = p.parse_args()
     if args.dry_run_check:
         _dry_run_check()
         return
-    raise SystemExit("Pass --dry-run-check for local validation, or wire live endpoints from local.toml.")
+    if args.live:
+        if not args.arbiter:
+            raise SystemExit("--live requires --arbiter <labeler-name-in-pipeline.toml>")
+        run_live(Path(args.templates), Path(args.cache), args.arbiter, args.limit)
+        return
+    raise SystemExit("Pass --dry-run-check or --live --arbiter <name>.")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "api-24"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokenizers = { version = "1", default-features = false, features = ["serialize", "convert", "normalizers", "wordpiece", "unicode-scripts"] }
+tokenizers = { version = "1", default-features = false, features = ["serialize", "convert", "normalizers", "wordpiece", "bpe", "unicode-scripts"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

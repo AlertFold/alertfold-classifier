@@ -1,0 +1,395 @@
+# What tools really send, copied from their code or templates: only the values in {braces} are ours.
+# training/formats.py checks that each piece of text is in the file it names, and fills each one with
+# at most 20 combinations of values. Those are marked as generated, and never used to test a model.
+#
+# Each format: file, title, summary.
+
+[[tool]]
+name = "proxmox/proxmox-backup"
+folder = "templates/default/"
+formats = [
+  ["gc-ok-*", "Garbage Collect Datastore '{store}' successful", "Datastore: {store} Removed garbage: {size} Removed chunks: {many} On-Disk usage: {size2}"],
+  ["gc-err-*", "Garbage Collect Datastore '{store}' failed", "Datastore: {store} Garbage collection failed: {store_error}"],
+  ["verify-ok-*", "Verify Datastore '{store}' successful", "Job ID: {job} Datastore: {store} Verification successful."],
+  ["verify-err-*", "Verify Datastore '{store}' failed", "Job ID: {job} Datastore: {store} Verification failed on these snapshots/groups: {group}"],
+  ["prune-ok-*", "Pruning datastore '{store}' successful", "Job ID: {job} Datastore: {store} Pruning successful."],
+  ["prune-err-*", "Pruning datastore '{store}' failed", "Job ID: {job} Datastore: {store} Pruning failed: {store_error}"],
+  ["sync-ok-*", "Sync remote '{host}' datastore '{store}' successful", "Job ID: {job} Datastore: {store} Remote: {host} Synchronization successful."],
+  ["sync-err-*", "Sync remote '{host}' datastore '{store}' failed", "Job ID: {job} Datastore: {store} Remote: {host} Synchronization failed: {net_error}"],
+  ["tape-backup-ok-*", "Tape Backup '{job}' datastore '{store}' successful", "Datastore: {store} Tape Pool: {pool} Duration: {time} Tape Backup successful."],
+  ["tape-backup-err-*", "Tape Backup '{job}' datastore '{store}' failed", "Datastore: {store} Tape Pool: {pool} Tape Backup failed: {store_error}"],
+  ["tape-load-*", "Load Media '{tape}' request for {device} '{drive}'", "Please insert the requested media into the backup drive. Media: {tape}"],
+  ["package-updates-*", "New software packages available ({host})", "Proxmox Backup Server has the following updates available: {package.name}: {package.old} -> {package.new}"],
+  ["acme-err-*", "Could not renew certificate", "Proxmox Backup Server was not able to renew a TLS certificate. Error: {cert_error}"],
+  ["test-*", "Test notification", "This is a test of the notification target '{target}'."],
+]
+
+[[tool]]
+name = "proxmox/pve-manager"
+folder = ""
+formats = [
+  ["templates/default/vzdump-subject*", "vzdump backup status ({host}): {vzdump_ok}", ""],
+  ["templates/default/vzdump-subject*", "vzdump backup status ({host}): {vzdump_bad}", ""],
+  ["PVE/VZDump.pm", "Finished Backup of VM {vm} ({clock})", ""],
+  ["PVE/VZDump.pm", "Backup of VM {vm} failed - {vm_error}", ""],
+  ["PVE/VZDump.pm", "Backup job finished successfully", ""],
+  ["PVE/VZDump.pm", "Backup job finished with errors", ""],
+  ["PVE/VZDump.pm", "Backup job failed - {vm_error}", ""],
+  ["templates/default/replication-*", "Replication Job: '{replication}' failed", "Replication job '{replication}' with target '{host}' and schedule '{schedule}' failed! Last successful sync: {date} Failure count: {few} Error: {net_error}"],
+  ["templates/default/package-updates-*", "New software packages available ({host})", "The following updates are available: {package.name} {package.old} {package.new}"],
+]
+
+[[tool]]
+name = "pbs-plus/pbs-plus"
+folder = "internal/server/notification/templates/default/"
+formats = [
+  ["d2d-backup-ok-*", "D2D Backup '{job}' successful", "Job ID: {job} Datastore: {store} Target: {host} Backup successful."],
+  ["d2d-backup-err-*", "D2D Backup '{job}' failed", "Job ID: {job} Datastore: {store} Target: {host} Backup failed. Error: {net_error}"],
+  ["d2d-restore-ok-*", "D2D Restore '{job}' successful", "Job ID: {job} Datastore: {store} Target: {host} Restore successful."],
+  ["d2d-restore-err-*", "D2D Restore '{job}' failed", "Job ID: {job} Datastore: {store} Target: {host} Restore failed. Error: {store_error}"],
+  ["d2d-verification-ok-*", "D2D Verification '{job}' successful", "Job ID: {job} Datastore: {store} Verification successful. Total: {many} Verified: {many} Failed: {zero}"],
+  ["d2d-verification-err-*", "D2D Verification '{job}' failed", "Job ID: {job} Datastore: {store} Verification failed. Failed: {few}"],
+  ["d2d-batch-ok-*", "D2D Batch '{job}' completed ({zero} failed)", "Consolidated job results: OK: {few}"],
+  ["d2d-batch-err-*", "D2D Batch '{job}' failed ({few} of {dozen} jobs failed)", "Batch completed with errors: Failed: {few}"],
+  ["d2d-alert-stale-backup-*", "D2D Alert: {few} stale backup job(s) detected", "{few} backup job(s) have not completed within the {days} day threshold."],
+  ["d2d-alert-target-offline-*", "D2D Alert: Target '{host}' is offline", "A configured backup target cannot be reached. Datastore: {store}"],
+  ["d2d-alert-unconfigured-target-*", "D2D Alert: {few} unconfigured target(s) detected", "{few} target(s) exist but have no backup job configured. Please configure backup jobs for these targets or add them to the exclusions list."],
+]
+
+[[tool]]
+name = "nicotsx/zerobyte"
+folder = "app/server/modules/notifications/"
+formats = [
+  ["notifications.service.ts", "Zerobyte {backup} completed successfully", "Volume: {volume} Repository: {store} Schedule: {schedule}"],
+  ["notifications.service.ts", "Zerobyte {backup} completed with warnings", "Volume: {volume} Repository: {store} Warning: {file_error}"],
+  ["notifications.service.ts", "Zerobyte {backup} failed", "Volume: {volume} Repository: {store} Error: {repo_error}"],
+  ["notifications.service.ts", "Zerobyte {backup} started", "Volume: {volume} Repository: {store}"],
+  ["notifications.service.ts", "Zerobyte {backup} mirror sync failed", "Source repository: {store} Mirror repository: {pool} Error: {net_error}"],
+  ["notifications.service.ts", "Zerobyte Test Notification", "This is a test notification from Zerobyte for destination: {target}"],
+]
+
+[[tool]]
+name = "coollabsio/coolify"
+folder = "app/Notifications/"
+formats = [
+  ["Database/BackupSuccess.php", "Coolify: Backup successfully done for {database}", "Database backup for {database} (db:{database}) was successful."],
+  ["Database/BackupFailed.php", "Coolify: [ACTION REQUIRED] Database Backup FAILED for {database}", "Database backup for {database} (db:{database}) with frequency of {schedule} was FAILED. Reason: {dump_error}"],
+  ["Database/BackupSuccessWithS3Warning.php", "Coolify: Backup succeeded locally but the storage upload failed for {database}", "Database backup for {database} (db:{database}) was created successfully on local storage, but failed to upload to the backup storage."],
+  ["Database/BackupMissing.php", "Coolify: [ACTION REQUIRED] No recent backup for {database}", "The enabled backup schedule for {database} has produced no executions in the last {days} day(s)."],
+  ["ScheduledTask/TaskSuccess.php", "Coolify: Scheduled task ({job}) succeeded.", ""],
+  ["ScheduledTask/TaskFailed.php", "Scheduled task ({job}) failed.", "It failed {few} times in a row since {date}"],
+  ["ScheduledTask/TaskFailed.php", "Scheduled task ({job}) was disabled because it keeps failing.", "Fix the task, then enable it again."],
+  ["Application/DeploymentSuccess.php", "Coolify: New version is deployed of {app}", "New version successfully deployed for {app}"],
+  ["Application/DeploymentSuccess.php", "Coolify: Pull request #{many} of {app} deployed successfully", ""],
+  ["Application/DeploymentFailed.php", "Coolify: Deployment failed of {app}.", ""],
+  ["Application/DeploymentFailed.php", "Pull request deployment failed for {app}", ""],
+  ["Application/StatusChanged.php", "Coolify: {app} has stopped", ""],
+  ["Application/RestartLimitReached.php", "Coolify: {app} stopped - restart limit reached ({dozen}/{dozen})", "{app} has been stopped after {dozen} restarts (limit: {dozen})."],
+  ["Server/DockerCleanupSuccess.php", "Coolify: Docker cleanup job succeeded on {host}", ""],
+  ["Server/DockerCleanupFailed.php", "Coolify: [ACTION REQUIRED] Docker cleanup job failed on {host}", "{docker_error}"],
+  ["Server/Unreachable.php", "Coolify: Your server ({host}) is unreachable.", "All automations & integrations are turned off!"],
+  ["Server/Reachable.php", "Coolify: Server ({host}) revived.", "All automations & integrations are turned on again!"],
+  ["Server/HighDiskUsage.php", "Coolify: Server ({host}) high disk usage detected!", "Disk usage: {percent}% Please cleanup your disk to prevent data-loss."],
+  ["Server/ServerPatchCheck.php", "Coolify: [ACTION REQUIRED] {dozen} server patches available on {host}", "{package.name}: {package.old} → {package.new}"],
+  ["Server/TraefikVersionOutdated.php", "Coolify: Traefik proxy outdated on {few} server(s)", "Update recommended for security and features."],
+  ["Server/HostKeyChanged.php", "Coolify: The SSH host key of your server ({host}) changed.", "The SSH host key of your server '{host}' does not match the key that Coolify trusts."],
+  ["Server/ForceDisabled.php", "Coolify: Server ({host}) disabled because it is not paid!", "All automations and integrations are stopped."],
+  ["SslExpirationNotification.php", "Coolify: [Action Required] SSL Certificates Renewed - Manual Redeployment Needed", "SSL certificates have been renewed for: {app}. These resources need to be redeployed manually for the new SSL certificates to take effect."],
+  ["ApiTokenExpiringNotification.php", "Coolify: API token '{app}' expires on {date}", "Rotate this token before it expires to avoid API outages."],
+]
+
+[[tool]]
+name = "argoproj/argo-cd"
+folder = "notifications_catalog/templates/"
+formats = [
+  ["app-deployed.yaml", "New version of an application {app} is up and running.", "Application {app} is now running new version of deployments manifests."],
+  ["app-sync-succeeded.yaml", "Application {app} has been successfully synced.", "Application {app} has been successfully synced at {date}."],
+  ["app-sync-failed.yaml", "Failed to sync application {app}.", "The sync operation of application {app} has failed at {date} with the following error: {deploy_error}"],
+  ["app-health-degraded.yaml", "Application {app} has degraded.", ""],
+  ["app-sync-status-unknown.yaml", "Application {app} sync status is 'Unknown'", "Application {app} sync is 'Unknown'."],
+  ["app-sync-running.yaml", "Start syncing application {app}.", "The sync operation of application {app} has started at {date}."],
+  ["app-created.yaml", "Application {app} has been created.", ""],
+  ["app-deleted.yaml", "Application {app} has been deleted.", ""],
+]
+
+[[tool]]
+name = "jhuckaby/Cronicle"
+folder = "sample_conf/emails/"
+formats = [
+  ["job_success.txt", "Cronicle Job Completed Successfully: {job}", "Event Title: {job} Hostname: {host} Elapsed Time: {time}"],
+  ["job_fail.txt", "Cronicle Job Failed: {job}", "Event Title: {job} Hostname: {host} Elapsed Time: {time} Error Description: {job_error}"],
+  ["event_error.txt", "Cronicle Event Error: {job}", "Event Title: {job} Hostname: {host} Error Description: {net_error}"],
+]
+
+[[tool]]
+name = "kopia/kopia"
+folder = "notification/notifytemplate/"
+formats = [
+  ["testdata/snapshot-report.txt.success.expected", "Successfully created a snapshot of {folder} on {host}", "Duration: {time} Size: {size} Files: {many}"],
+  ["testdata/snapshot-report.txt.default.expected", "Failed to create {few} of {dozen} snapshots on {host}", "Path: {folder} Error: {file_error}"],
+  ["generic-error.txt", "Kopia has encountered an error during {kopia_step} on {host}", "{repo_error}"],
+  ["test-notification.txt", "Test notification from Kopia at {date}", "This is a test notification from Kopia."],
+]
+
+[[tool]]
+name = "borgmatic-collective/borgmatic"
+folder = "borgmatic/hooks/monitoring/"
+formats = [["pagerduty.py", "backup failed on {host}", ""]]
+
+[[tool]]
+name = "EnterpriseDB/barman"
+folder = "src/barman/"
+formats = [
+  ["*.py", "Backup completed (start time: {date}, elapsed time: {time})", ""],
+  ["*.py", "Archival of WAL file {wal} failed: {store_error}", ""],
+  ["*.py", "Failure copying WAL files: {net_error}", ""],
+  ["*.py", "Failure deleting backup {stamp} for server {host}.", "{store_error}"],
+]
+
+[[tool]]
+name = "jimsalterjrs/sanoid"
+folder = ""
+formats = [
+  ["sanoid", "OK: all monitored datasets ({dataset}) have fresh snapshots", ""],
+  ["sanoid", "CRIT: {dataset} has no {period} snapshots at all!", ""],
+  ["sanoid", "CRIT: {dataset} newest {snapshot.period} snapshot is {snapshot.old} old (should be < {snapshot.limit})", ""],
+  ["sanoid", "WARN: {dataset} newest {snapshot.period} snapshot is {snapshot.old} old (should be < {snapshot.limit})", ""],
+  ["sanoid", "CRITICAL ERROR: {zfs} snapshot {dataset} failed, {code}", ""],
+  ["syncoid", "CRITICAL: no snapshots exist on source {dataset}, and you asked for --no-sync-snap.", ""],
+  ["syncoid", "Cannot sync now: {dataset} is already target of a zfs receive process.", ""],
+]
+
+[[tool]]
+name = "rsnapshot/rsnapshot"
+folder = ""
+formats = [
+  ["rsnapshot-program.pl", "rsnapshot {period}: completed successfully", ""],
+  ["rsnapshot-program.pl", "rsnapshot {period}: completed, but with some errors", ""],
+  ["rsnapshot-program.pl", "rsnapshot {period}: completed, but with some warnings", ""],
+]
+
+[[tool]]
+name = "mvo5/unattended-upgrades"
+folder = ""
+formats = [
+  ["unattended-upgrade", "unattended-upgrades result for {host}: SUCCESS", "Unattended upgrade result: {apt_ok}. Packages that were upgraded: {package.name}"],
+  ["unattended-upgrade", "[reboot required] unattended-upgrades result for {host}: SUCCESS", "Warning: A reboot is required to complete this upgrade, or a previous one. Packages that were upgraded: {package.name}"],
+  ["unattended-upgrade", "unattended-upgrades result for {host}: FAILURE", "Installing the upgrades failed! error message: {apt_error}"],
+  ["unattended-upgrade", "[package on hold] unattended-upgrades result for {host}: SUCCESS", "Packages with upgradable origin but kept back: {package.name}"],
+]
+
+[[tool]]
+name = "rpm-software-management/dnf"
+folder = "dnf/automatic/"
+formats = [
+  ["emitter.py", "Updates applied on '{host}'.", "The following updates have been applied on '{host}': {rpm.name} {rpm.new} Updates completed at {date}"],
+  ["emitter.py", "Updates available on '{host}'.", "The following updates are available on '{host}': {rpm.name} {rpm.new}"],
+  ["emitter.py", "Updates downloaded on '{host}'.", "The following updates were downloaded on '{host}': {rpm.name} {rpm.new}"],
+  ["emitter.py", "An error has occured on '{host}'.", "{rpm_error}"],
+]
+
+[[tool]]
+name = "liske/needrestart"
+folder = ""
+formats = [
+  ["perl/lib/NeedRestart/UI/stdio.pm", "Pending kernel upgrade!", "Running kernel version: {kernel.old} Diagnostics: The currently running kernel version is not the expected kernel version {kernel.new}."],
+  ["perl/lib/NeedRestart/UI/stdio.pm", "Pending processor microcode upgrade!", "The currently running processor microcode revision is {microcode.old} which is not the expected microcode revision {microcode.new}"],
+  ["needrestart", "Services to be restarted: {service}", ""],
+  ["needrestart", "Containers to be restarted: {app}", ""],
+  ["needrestart", "User sessions running outdated binaries: {user}", ""],
+  ["needrestart", "VM guests are running outdated hypervisor (qemu) binaries on this host: {vm}", ""],
+]
+
+[[tool]]
+name = "nextcloud/server"
+folder = "apps/updatenotification/lib/Notification/"
+formats = [
+  ["Notifier.php", "Update to {cloud} is available.", ""],
+  ["Notifier.php", "Update for {addon} to version {small_version} is available.", ""],
+  ["AppUpdateNotifier.php", "{addon} updated to version {small_version}", ""],
+  ["Notifier.php", "The update server could not be reached since {days} days to check for new updates.", "Please check the Nextcloud and server log files for errors."],
+]
+
+[[tool]]
+name = "getwud/wud"
+folder = "app/triggers/providers/"
+formats = [
+  ["Trigger.ts", "New {tag} found for container {image.name}", "Container {image.name} running with {tag} {image.old} can be updated to {tag} {image.new}"],
+  ["Trigger.ts", "New {digest} found for container {image.name}", "Container {image.name} running with {digest} {hash} can be updated to {digest} {hash2}"],
+  ["Trigger.ts", "{dozen} updates available", ""],
+  ["Trigger.ts", "Update SUCCESS for {image.name}", "Container {image.name} has been successfully updated."],
+  ["Trigger.ts", "Update FAILED for {image.name}", "Container {image.name} update failed: {docker_error}"],
+]
+
+[[tool]]
+name = "containrrr/watchtower"
+folder = "pkg/"
+formats = [
+  ["container/client.go", "Found new {image.name}:latest image ({hash})", ""],
+  ["notifications/common_templates.go", "{dozen} Scanned, {few} Updated, {zero} Failed", "- {image.name} ({image.name}:latest): {hash} updated to {hash2}"],
+  ["../internal/actions/update.go", "Unable to update container \"{image.name}\": {docker_error}. Proceeding to next.", ""],
+]
+
+[[tool]]
+name = "crazy-max/diun"
+folder = "docs/notif/"
+formats = [
+  ["gotify.md", "{registry}/{image.name}:{image.new} released", "Docker tag {registry}/{image.name}:{image.new} which you subscribed to through {provider} provider has been released."],
+  ["signalrest.md", "Docker tag {registry}/{image.name}:latest which you subscribed to through {provider} provider {empty} has been updated on {registry} registry (triggered by {host} host).", ""],
+]
+
+[[tool]]
+name = "healthchecks/healthchecks"
+folder = "templates/emails/"
+formats = [
+  ["flapping-notice-*", "The Check \"{job}\" Is Flapping", "The check \"{job}\" in project \"{app}\" is currently flapping. It has changed between the \"up\" and \"down\" states {dozen} times in the last 24 hours."],
+]
+
+[[tool]]
+name = "jenkinsci/jenkins"
+folder = "core/src/main/resources/"
+formats = [
+  ["hudson/model/UpdateCenter/CoreUpdateMonitor/*", "New version of Jenkins ({jenkins}) is available for download", ""],
+  ["hudson/model/UpdateCenter/CoreUpdateMonitor/*", "Upgrade to Jenkins {jenkins} is complete, awaiting restart.", ""],
+  ["hudson/model/UpdateCenter/CoreUpdateMonitor/*", "Upgrade to Jenkins {jenkins} failed: {net_error}", ""],
+  ["jenkins/monitor/OperatingSystemEndOfLifeAdminMonitor/*", "{os.title} in Jenkins", "You are running Jenkins on {os.name}. Jenkins will no longer support {os.name} after {os.end}. Please plan your upgrade to a supported operating system before {os.end}."],
+  ["jenkins/monitor/JavaVersionRecommendationAdminMonitor/*", "Java {java.name} end of life in Jenkins", "You are running Jenkins on Java {java.name}, support for which will end on or after {java.end}."],
+  ["hudson/PluginManager/PluginUpdateMonitor/*", "The following plugins require an update", "{plugin}"],
+  ["hudson/PluginManager/PluginDeprecationMonitor/*", "The following installed plugins are deprecated", "{plugin}. In general, this means that these plugins are either obsolete, no longer being developed, or may no longer work."],
+  ["hudson/PluginWrapper/PluginWrapperAdministrativeMonitor/*", "Some plugins could not be loaded due to unsatisfied dependencies. Fix these issues and restart Jenkins to re-enable these plugins.", "{plugin}"],
+  ["hudson/PluginManager/PluginCycleDependenciesMonitor/*", "The following plugins are deactivated because of cyclic dependencies", "{plugin}"],
+  ["jenkins/security/UpdateSiteWarningsMonitor/*", "Warnings have been published for the following currently installed components: {plugin}", ""],
+  ["jenkins/diagnostics/SecurityIsOffMonitor/*", "Jenkins is currently unsecured and allows anyone on the network to launch processes on your behalf.", "It is recommended to set up security and to limit anonymous access even on private networks."],
+  ["jenkins/diagnostics/ControllerExecutorsAgents/*", "Building on the built-in node can be a security issue.", "You should set the number of executors on the built-in node to 0."],
+  ["jenkins/security/csrf/CSRFAdministrativeMonitor/*", "You have not configured the CSRF issuer. This could be a security issue.", ""],
+  ["jenkins/security/apitoken/LegacyApiTokenAdministrativeMonitor/*", "There are users who are still using a legacy API token.", "That system is not as secure as the new one because it stores the token in a recoverable manner on the disk."],
+  ["jenkins/diagnostics/RootUrlNotSetMonitor/*", "Jenkins URL is empty but is required for the proper operation of many Jenkins features like email notifications", "Please provide an accurate value in {page}."],
+  ["hudson/node_monitors/MonitorMarkedNodeOffline/*", "Jenkins took some agents offline because their key health metrics went below a threshold.", ""],
+  ["hudson/diagnosis/ReverseProxySetupMonitor/*", "It appears that your reverse proxy set up is broken.", ""],
+  ["hudson/diagnosis/HudsonHomeDiskUsageMonitor/*", "Your Jenkins data directory {jenkins_home} (AKA JENKINS_HOME) is almost full.", "You should act on it before it gets completely full."],
+  ["hudson/triggers/SCMTrigger/AdministrativeMonitorImpl/*", "There are more SCM polling activities scheduled than handled, so the threads are not keeping up with the demands.", ""],
+  ["jenkins/diagnosis/HsErrPidList/*", "This Jenkins appears to have crashed. Please check the logs.", ""],
+]
+
+# The products and dates are those of endoflife.date. These sentences are ours: it has none.
+[support]
+name = "endoflife-date/endoflife.date"
+before = [
+  ["{product} {version} reaches end of life on {date}", ""],
+  ["{product} {version} on {host} will stop getting security updates on {date}", ""],
+  ["Support for {product} {version} ends on {date}", "Plan the upgrade of {host} to a supported version."],
+  ["End of support: {product} {version}", "{product} {version} is supported until {date}."],
+]
+after = [
+  ["{product} {version} is no longer supported", "It reached end of life on {date}."],
+  ["{host} runs {product} {version}, which reached end of life on {date}", ""],
+  ["{product} {version} has reached end of life", "{host} doesn't get security fixes since {date}."],
+  ["Unsupported version of {product} on {host}", "Support for version {version} ended on {date}."],
+]
+
+# The invented network of the other files.
+[values]
+host = ["edge-1", "app-1", "app-2", "db-1", "backup-1", "monitor-1"]
+store = ["main", "offsite", "nas", "vm-backups", "archive"]
+pool = ["weekly-tapes", "offsite-pool", "archive-pool"]
+job = ["nightly-backup", "offsite-copy", "clean-uploads", "monthly-report", "rotate-logs", "import-orders", "renew-invoices", "sync-photos"]
+backup = ["backup", "backup \"Databases\"", "backup \"Home folders\"", "backup \"Mail\"", "backup \"Wiki\""]
+volume = ["databases", "home", "photos", "mail"]
+group = ["vm/101", "vm/204", "ct/110", "host/app-1"]
+replication = ["101-0", "102-0", "204-1"]
+zero = ["0"]
+code = ["256", "512"]
+zfs = ["/sbin/zfs"]
+device = ["drive", "changer"]
+tag = ["tag"]
+digest = ["digest"]
+registry = ["docker.io"]
+provider = ["docker", "file", "kubernetes"]
+empty = [""]
+page = ["Jenkins configuration"]
+apt_ok = ["All upgrades installed"]
+vm = ["101", "102", "110", "121", "204", "305"]
+app = ["shop", "checkout", "billing", "wiki", "mail", "grafana", "photos", "blog"]
+database = ["shop", "billing", "wiki", "orders", "accounts"]
+dataset = ["tank/data", "tank/vm", "rpool/home", "backup/offsite"]
+folder = ["/srv/data", "/home", "/var/lib/postgresql", "/etc", "/srv/mail"]
+jenkins_home = ["/var/lib/jenkins", "/srv/jenkins"]
+service = ["nginx.service", "postgresql.service", "ssh.service, cron.service", "docker.service", "systemd-logind.service"]
+user = ["ana", "deploy", "ana, luis"]
+target = ["mail-to-root", "ops-channel", "phone"]
+tape = ["ACME01L8", "ACME02L8", "ACME07L8"]
+drive = ["lto8-1", "lto8-2"]
+few = ["1", "2", "3", "4"]
+dozen = ["5", "7", "9", "12", "18"]
+many = ["214", "1482", "3307", "18240", "96115"]
+days = ["2", "3", "7", "14"]
+percent = ["81", "88", "93", "97"]
+size = ["812 MiB", "4.7 GiB", "38.2 GiB", "120 GiB", "1.3 TiB"]
+size2 = ["96 GiB", "412 GiB", "2.1 TiB"]
+time = ["48s", "3m 12s", "17m 40s", "1h 6m", "2h 31m"]
+clock = ["00:02:14", "00:11:53", "00:48:09", "01:22:37"]
+period = ["hourly", "daily", "weekly", "monthly"]
+schedule = ["daily", "*/15", "02:30", "0 3 * * *", "sun 01:00"]
+date = ["2026-11-30 02:14", "2026-12-01 03:30", "2026-12-06 01:02", "2026-12-12 23:47"]
+stamp = ["20261130T021400", "20261201T033000", "20261206T010200"]
+wal = ["000000010000000A000000FE", "00000002000000110000003C"]
+hash = ["4f2a91c07b3d", "a8e01bd4c952", "09d7f3e6412c", "c13b5a7e80f4"]
+hash2 = ["7be2d9f410ac", "e5604c1d8f27", "31fa08c6b9d2"]
+jenkins = ["2.541.1", "2.541.2", "2.552"]
+plugin = ["Git 5.8.0", "Pipeline: Groovy 4150", "Matrix Authorization 3.2.8", "Docker 1.13.0", "LDAP 795"]
+cloud = ["Nextcloud 32.0.4", "Nextcloud 33.0.1", "Nextcloud 33.0.2"]
+addon = ["Calendar", "Contacts", "Deck", "Mail", "Notes", "Talk"]
+small_version = ["5.6.1", "6.1.0", "7.2.3", "2.14.4"]
+kopia_step = ["Snapshot", "Maintenance", "Policy Update"]
+vzdump_ok = ["backup successful"]
+vzdump_bad = ["backup failed", "job errors"]
+store_error = ["unable to open chunk store - No space left on device (os error 28)", "missing chunks", "permission denied", "I/O error", "the datastore is locked by another operation"]
+net_error = ["connection timed out", "connection refused", "No route to host", "TLS handshake failed", "authentication failed"]
+file_error = ["permission denied", "file changed while it was read", "at least one source file could not be read"]
+repo_error = ["repository is already locked", "wrong password or no key found", "connection timed out", "no space left on device"]
+vm_error = ["unable to activate storage", "command 'qmp backup' failed - got timeout", "no space left on device", "can't lock file - got timeout"]
+dump_error = ["pg_dump: error: connection to server failed", "mysqldump: Got error: 1045: Access denied", "no space left on device"]
+job_error = ["Job exited with code 1", "Job exceeded its time limit", "Command not found", "Aborted: no response from the server"]
+docker_error = ["manifest unknown", "toomanyrequests: You have reached your pull rate limit", "Cannot connect to the Docker daemon", "container is unhealthy"]
+deploy_error = ["one or more objects failed to apply", "namespace shop not found", "admission webhook denied the request", "image can't be pulled"]
+apt_error = ["dpkg returned a error", "Failed to download packages: connection timed out", "The package cache is locked", "Unmet dependencies"]
+rpm_error = ["GPG check FAILED", "Failed to download metadata for repo 'baseos'", "Transaction test error: not enough space on /boot", "Curl error (28): Timeout was reached"]
+cert_error = ["the domain example.com doesn't point to this server", "order is invalid", "connection timed out", "too many certificates already issued"]
+
+[values.package]
+name = ["openssl", "linux-image-amd64", "nginx", "postgresql-17", "curl", "openssh-server", "libc6"]
+old = ["3.5.1-1", "6.12.48-1", "1.26.3-3", "17.6-0", "8.14.1-2", "10.0p1-7", "2.41-12"]
+new = ["3.5.4-1", "6.12.57-1", "1.26.3-4", "17.7-0", "8.14.1-3", "10.0p1-8", "2.41-13"]
+
+[values.rpm]
+name = ["openssl", "kernel", "nginx", "postgresql-server", "curl", "openssh-server", "glibc"]
+new = ["3.5.1-4.el10", "6.12.0-124.el10", "1.26.3-2.el10", "16.11-1.el10", "8.12.1-2.el10", "9.9p1-12.el10", "2.39-58.el10"]
+
+# Each snapshot is older than its limit.
+[values.snapshot]
+period = ["hourly", "hourly", "daily", "daily", "weekly", "monthly"]
+old = ["7h 12m", "1d 6h", "1d 9h", "2d 4h", "9d 1h", "36d 2h"]
+limit = ["6h", "6h", "1d 4h", "1d 8h", "8d", "32d"]
+
+[values.image]
+name = ["nginx", "postgres", "redis", "grafana", "traefik", "nextcloud"]
+old = ["1.28.0", "17.6", "8.2.1", "13.3.0", "3.5.3", "32.0.2"]
+new = ["1.29.3", "17.7", "8.4.0", "13.4.1", "3.6.2", "33.0.1"]
+
+[values.kernel]
+old = ["6.12.48+deb13-amd64", "6.8.0-85-generic", "5.14.0-570.el9.x86_64"]
+new = ["6.12.57+deb13-amd64", "6.8.0-88-generic", "5.14.0-611.el9.x86_64"]
+
+[values.microcode]
+old = ["0xb4", "0x2c000390"]
+new = ["0xde", "0x2c0003e0"]
+
+# After the dates of the other values.
+[values.os]
+name = ["Debian 12", "Ubuntu 22.04", "Alpine Linux 3.22"]
+title = ["Debian 12 end of life", "Ubuntu 22.04 end of life", "Alpine Linux 3.22 end of life"]
+end = ["2028-06-30", "2027-04-01", "2027-05-01"]
+
+[values.java]
+name = ["21", "25"]
+end = ["2027-09-30", "2029-09-30"]

@@ -1,42 +1,19 @@
-# Log Encoder Taxonomy
+# AlertFold Encoder Labeling Rubric
 
-Locked definitions for `decision_label_v1` and `arbiter_resolution_v1`. Classify from the semantic meaning of the message body—do not blindly trust `[SRC]`, `[SEV]`, or `[SVC]`.
+Classification labels follow [KINDS.md](KINDS.md) (22 kinds rolling up deterministically to the 6 natures of [LABELING.md](LABELING.md) plus `none = success + other`).
 
-## `domain` (8 classes)
+- Classify strictly from the alert/log text. Source, severity, and query are not used.
+- For genuinely ambiguous alerts where two natures fit, set `also` to the secondary nature (used as a `0.7 / 0.3` soft target during training and accepted in lenient scoring). Otherwise set `also` to `null`.
+- Follow all 25 tie-breaking rules in [KINDS.md](KINDS.md) verbatim (injected dynamically by `training/run_labeling.py`).
 
-| Domain | When |
-|---|---|
-| `auth` | Login, logout, SSO, OAuth, JWT, RBAC, permissions, sudo, SSH keys, credential validation. |
-| `network` | DNS, TCP/UDP sockets, HTTP/TLS handshakes, load balancers, ingress, firewalls, timeouts, 502/503/504 upstream errors. |
-| `database` | SQL/NoSQL queries, connection pools, deadlocks, replication lag, transactions, schema migrations, Redis/cache engines. |
-| `storage` | Disk I/O, filesystems, S3/blob buckets, volumes, mount errors, inode/disk-full alerts, backup snapshots. |
-| `k8s_infra` | Kubernetes pods, nodes, scheduling, OOMKills, CrashLoopBackOff, container runtime, cloud VM/autoscaling lifecycle. |
-| `runtime_app` | Application exceptions, stack traces, null pointers, serialization/parsing errors, business-logic failures, GC pauses. |
-| `hardware` | CPU/GPU thermal throttling, ECC memory errors, NIC/RAID/SMART disk hardware faults, kernel panics, power/chassis alerts. |
-| `security` | Intrusion detection, brute-force/port-scan alerts, WAF blocks, malware/CVE triggers, certificate expiry/tampering, policy violations. |
+## Pair Targets
 
-### Domain Tie-Breakers
-
-1. If an application throws an exception *caused* by a database deadlock or network timeout, label the underlying subsystem (`database` or `network`), not `runtime_app`.
-2. Single failed login or invalid token = `auth`; repeated brute-force, port scan, WAF block, or exploit attempt = `security`.
-3. Container OOMKill due to cgroup limit = `k8s_infra`; physical ECC/SMART/NIC/thermal fault = `hardware`.
-
-## `severity_inferred` (4 levels)
-
-| Severity | When |
-|---|---|
-| `info` | Routine operation, startup/shutdown, normal state transition, successful request. |
-| `warn` | Degraded state, retryable transient error, approaching threshold, deprecated usage, single auth failure. |
-| `error` | Failed operation, unhandled exception, dropped/user-facing request failure, broken dependency requiring attention. |
-| `critical` | Service outage, data loss/corruption risk, OOMKill/crash loop, disk full, active security breach, hardware failure. |
-
-### Severity Tie-Breaker
-
-Retryable transient failures = `warn`; user-facing or terminal failures = `error`; systemic outage, crash loop, or data-loss risk = `critical`.
-
-## `is_noise` (boolean)
-
-| Value | When |
-|---|---|
-| `true` | Healthchecks (`/healthz`, `/readyz`, `/metrics`), keepalive pings, routine cron/heartbeat ticks, verbose debug/trace chatter with zero incident value. |
-| `false` | Anything useful for auditing, debugging, alerting, or root-cause analysis. |
+- **`dedup_pairs.jsonl`** (for `dedup_emb`, 128d):
+  - `1.00`: exact repeat or tight paraphrase of the same alert/log.
+  - `0.90`: Firing ↔ Resolved pair for the exact same alert (matching `KINDS.md` rule #3).
+  - `0.00`: distinct alert/log (even on the same host/service).
+- **`issue_pairs.jsonl`** (for `issue_emb`, 128d):
+  - `1.00`: same alert template or paraphrase (25% of pairs).
+  - `0.75`: same underlying incident across different services/formats (25%; exclude `success`/`other`).
+  - `0.15`: hard negative — same layer/format, unrelated root cause (30%).
+  - `0.00`: random cross-incident negative or `success`/`other` vs. real incident (20%).

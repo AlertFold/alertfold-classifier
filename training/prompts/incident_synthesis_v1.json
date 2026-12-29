@@ -3,7 +3,7 @@
   "additionalProperties": false,
   "required": [
     "incident_summary",
-    "domain",
+    "root_kind",
     "positive_events",
     "hard_negatives"
   ],
@@ -12,36 +12,47 @@
       "type": "string",
       "description": "One-sentence summary of the causal chain across services."
     },
-    "domain": {
+    "root_kind": {
       "type": "string",
       "enum": [
-        "auth",
-        "network",
-        "database",
-        "storage",
-        "k8s_infra",
-        "runtime_app",
+        "down",
+        "unreachable",
+        "no-data",
+        "capacity",
+        "slow",
+        "errors",
+        "redundancy",
         "hardware",
-        "security"
+        "attack",
+        "intrusion",
+        "sensitive-change",
+        "software-flaw",
+        "misconfiguration",
+        "available",
+        "installed",
+        "end-of-support",
+        "job-failed",
+        "deploy-failed",
+        "deadline",
+        "action-needed",
+        "success",
+        "other"
       ]
     },
     "positive_events": {
       "type": "array",
-      "description": "4 to 6 heterogeneous log/alert lines from different services/layers in the same incident.",
+      "description": "4 to 6 heterogeneous alert/log texts from different layers in the same incident.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "source",
-          "service",
+          "layer",
           "format",
+          "kind",
           "raw_log"
         ],
         "properties": {
-          "source": {
-            "type": "string"
-          },
-          "service": {
+          "layer": {
             "type": "string"
           },
           "format": {
@@ -57,34 +68,58 @@
               "syslog"
             ]
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "down",
+              "unreachable",
+              "no-data",
+              "capacity",
+              "slow",
+              "errors",
+              "redundancy",
+              "hardware",
+              "attack",
+              "intrusion",
+              "sensitive-change",
+              "software-flaw",
+              "misconfiguration",
+              "available",
+              "installed",
+              "end-of-support",
+              "job-failed",
+              "deploy-failed",
+              "deadline",
+              "action-needed",
+              "success",
+              "other"
+            ]
+          },
           "raw_log": {
             "type": "string",
-            "description": "Unmasked, realistic log line or alert under 400 characters."
+            "description": "Unmasked, realistic alert/log text under 400 characters."
           }
         }
       }
     },
     "hard_negatives": {
       "type": "array",
-      "description": "6 hard-negative log lines sharing exact source, service, and format with positive_events but caused by unrelated faults.",
+      "description": "6 hard-negative texts sharing layer and format with positive_events but caused by unrelated faults.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "unrelated_root_cause",
-          "source",
-          "service",
+          "layer",
           "format",
+          "kind",
           "raw_log"
         ],
         "properties": {
           "unrelated_root_cause": {
             "type": "string"
           },
-          "source": {
-            "type": "string"
-          },
-          "service": {
+          "layer": {
             "type": "string"
           },
           "format": {
@@ -100,9 +135,36 @@
               "syslog"
             ]
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "down",
+              "unreachable",
+              "no-data",
+              "capacity",
+              "slow",
+              "errors",
+              "redundancy",
+              "hardware",
+              "attack",
+              "intrusion",
+              "sensitive-change",
+              "software-flaw",
+              "misconfiguration",
+              "available",
+              "installed",
+              "end-of-support",
+              "job-failed",
+              "deploy-failed",
+              "deadline",
+              "action-needed",
+              "success",
+              "other"
+            ]
+          },
           "raw_log": {
             "type": "string",
-            "description": "Unmasked, realistic log line for the unrelated root cause under 400 characters."
+            "description": "Unmasked, realistic text for the unrelated root cause under 400 characters."
           }
         }
       }
