@@ -40,8 +40,10 @@ KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
     # Only when nothing says what ended: that keeps its kind.
     ("success", "none", r"\bre(solved|covered)\b(?! by)"),
 ]]
-# Something that went well doesn't say any of this: "Unable to verify that the pod was created". But "no failures" is good.
-FAILED = re.compile(r"(?<!\bno )(?<!\b0 )(?<!\bwithout )(?<!\bwithout any )\b(fail(ed|s|ures?|ing)?|unable|cannot|could(n't| not)|(has|have|is|was|did|does)(n't| not)|expired|is down)\b", re.I)
+# Something that went well doesn't say any of this: "Unable to verify that the pod was created".
+FAILED = re.compile(r"\b(fail(ed|s|ures?|ing)?|unable|cannot|could(n't| not)|(has|have|is|was|did|does)(n't| not)|expired|is down)\b", re.I)
+# But "0 failed" and "without errors" are good, and say nothing else.
+NOTHING = re.compile(r"\(?(?<![\w.])(no|0|without( any)?) (fail(ed|ures?)|errors?)\b(?! tolerance)[,)]?|, not expired\b", re.I)
 ATTACK = re.compile(r"brute.?force|\bscan|probing|flood|dos\b|ddos|injection|exploit|phish|spray|crawl|attempt|traversal|failed (login|auth)|\bbf\b|enumerat", re.I)
 CHANGE = re.compile(r"(disabl|creat|modif|delet|add|remov|chang|assign|grant|updat|attach|made public|expos|archiv|leak)(e|ed|es|ing|ion|ment|s)?\b|\b(secret|credential)s? (leak|expos|found)|\bmfa\b", re.I)
 WEAK = re.compile(r"misconfig|publicly accessible|not (encrypted|enabled|enforced)|(tls|authentication) not required|without (encryption|mfa|authentication)|weak (cipher|encryption)|open to the internet|insecure|best practice|compliance", re.I)
@@ -80,7 +82,7 @@ def kind(row: dict) -> tuple[str, str]:
     if re.search(r"\bddos protection (is blocking|has started)", f"{row['title']} | {row['summary']}", re.I):
         return "attack", "security"
     # The title says best what happened.
-    for part in (text.split(" | ")[0], text):
+    for part in (NOTHING.sub("", some).strip() for some in (text.split(" | ")[0], text)):
         for name, nature, words in KINDS:
             if words.search(part) and not (name == "success" and FAILED.search(part)):
                 return name, nature

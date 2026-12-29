@@ -248,6 +248,8 @@ func mount(pod *Pod) {
 	r.Event(cluster, "Normal", "Completed", message)
 	r.Event(cluster, corev1.EventTypeWarning, other.FailedMount, "Look at https://example.com/mount for more")
 	r.Event(cluster, corev1.EventTypeWarning, "Unknown", err.Error())
+	r.Eventf(pod, "Warning", "Failed Mount", "The real message for %s", pod.Name)
+	r.Event(pod, "Warning", "BadValue", "Mismatching checksum for a pod")
 	log.Warnf("Not an event %s", pod)
 }
 '''
@@ -260,7 +262,8 @@ func mount(pod *Pod) {
             self.assertEqual(list(events(Path(folder))), [
                 ("FailedMountVolume", "Unable to mount {{ volume }} of {{ pod }}, retry {{ count }}: {{ err }}"),
                 ("Completed", "Backup of {{ cluster }} completed ({{ getSize }})"),
-                ("SomethingElse", "Look at https://example.com/mount for more")])
+                ("SomethingElse", "Look at https://example.com/mount for more"),
+                ("Failed Mount", "The real message for {{ pod }}")])
 
     def test_logs_of_a_server(self):
         code = '''package x
@@ -382,7 +385,7 @@ func run() {
         for code, wanted in (('var message string = "Typed one"', "Typed one"), ('message := "first part " +\n\t"second part"', "first part second part"), ('message := "first part " +\n\tdisk.Name + " is full"\nother := 1', "first part {{ disk }} is full")):
             self.assertEqual(assigned(f"{code}\n", {})["message"], wanted, code)
         # The braces of a value are no block.
-        for code, wanted in (('if bad{ message := "Inner one" }', "Outer one"), ('if bad{\n} else{ message := "Inner one" }', "Outer one"), ('for _, x := range []string{"a"} {\n\tmessage := "Inner one"\n}', "Outer one"), ('if same(T{A: 1}){ message := "Inner one" }', "Outer one"),
+        for code, wanted in (('if bad{ message := "Inner one" }', "Outer one"), ('x := 1; if bad{ message := "Inner one" }', "Outer one"), ('if bad{\n} else{ message := "Inner one" }', "Outer one"), ('for _, x := range []string{"a"} {\n\tmessage := "Inner one"\n}', "Outer one"), ('if same(T{A: 1}){ message := "Inner one" }', "Outer one"),
                              ('if message := fmt.Sprintf("Pod %s failed", Pod{}.Name); bad {', "Pod {{ Pod }} failed"), ('if message := "Inner one"; x == (T{a: U{}}) {', "Inner one"), ('if message := "Inner one"; same([]string{"a"}, struct{}{}) {', "Inner one"),
                              ('x := []T{\n\t{A: 1},\n\t{B: 2},\n}', "Outer one"), ('if bad {\n\tmessage := "Inner one"\n\tx := T{a: U{}}', "Inner one"), ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"', "Inner one"),
                              ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"\n}, Other: 1}', "Outer one"), ('message = "Second one"; if y == 2 {', "Second one")):
@@ -398,6 +401,19 @@ func run() {
         for text, wanted in {"High CPU load: {{ $value }}%": {"96", "98"}, "Low disk space: {{ $value }} %": {"3", "4"}, "DiskSpaceLow {{ $value | humanizePercentage }}": {"3", "4"}, "Only {{ $value }}% free, more than usual": {"3", "4"}, "CPU over {$MAX.LIMIT}%": {"80", "75"}, "Usage {{ $value }}% Used": {"96", "98"}, "Only {{ $value }}% FREE, more than usual": {"3", "4"}}.items():
             for turn in range(9):
                 self.assertIn(re.search(r"(\d+) ?%", fill(text, f"{turn}/{text}"))[1], wanted, text)
+        # The key starts with the source, and the title comes after a "/".
+        for text, wanted in {"Fewer than 3 nodes: {{ $value }} nodes": "2 nodes", "CPU above 99%: {{ $value | humanizePercentage }}": "99.5%", "Only {{ $value | humanizePercentage }} free, less than 1%": "0.8% free", "Only {{ $value | humanizePercentage }} free; CPU usage is above 90%.": "3% free"}.items():
+            for key in (f"example/{text}/", f"example/Alert/{text}"):
+                self.assertIn(f" {wanted}", fill(text, key), key)
+        text = "Fewer than 3 nodes: {{ count }}, {{ count_again2 }} and {{ count_again3 }} nodes"
+        self.assertTrue(all(int(number) < 3 for number in re.findall(r"\d+", fill(text, f"src/{text}/"))[1:]))
+        query = '{{ with printf "%s" .Labels.a | query }}{{ . | first | value }}{{ end }}'
+        for turn in range(9):
+            part, one, all_of = map(int, re.findall(r"\d+", fill("{{ $value | humanize }}% or " + query.replace("%s", "down") + " of " + query.replace("%s", "all") + " OSDs", str(turn))))
+            self.assertEqual((part, one < all_of), (round(100 * one / all_of), True))
+            self.assertRegex(fill(f"{query} and {query}", str(turn)), r"^(\d+) and \1$")
+        self.assertEqual(fill('up for {{ with "x" | query }}{{ . | first | value | humanizeDuration }}{{ end }}', "k"), "up for 12m 4s")
+        self.assertRegex(fill('{{ with printf "x" | query }}{{ . | first | value }}{{ else }}{{ $labels.limit }}{{ end }}%', "k"), r"^\d\d?%$")
         for turn in range(9):
             self.assertRegex(fill("Only {{ $value }}% free; CPU usage is above 90%.", str(turn) + "Only {{ $value }}% free; CPU usage is above 90%."), "^Only [34]% free")
             for text in ("Scaled from {{ count }} nodes to {{ count_again2 }} nodes; both above 100 nodes", "From {{ count }} nodes to {{ count_again2 }} nodes, fewer than 3 nodes", "From {{ value }}% to {{ value_again2 }}%, above 98%"):
@@ -445,7 +461,7 @@ func run() {
 
     def test_values_in_order(self):
         for text, first in {"Engine successfully expanded size from %d to %d": "<", "Scaled down replica set %s from %d to %d": ">", "Deactivated %s %s/%s from %d to %d": ">", "Step %d/%d completed": "<", "quorum lowered %d -> %d for %s": ">",
-                            "All online for '%s > %s': expected %d but only have %d": ">", "sequence %d past last stream sequence of %d": ">", "slot index %d is less than cache buffer len %d": "<", "Scaled up %s from %d to %d": "<"}.items():
+                            "All online for '%s > %s': expected %d but only have %d": ">", "sequence %d past last stream sequence of %d": ">", "slot index %d is less than cache buffer len %d": "<", "Scaled up %s from %d to %d": "<", "upgrade from %d to %d finished": "<", "downgrade from %d to %d finished": ">"}.items():
             template = gather.written(text, [f"some{letter}" for letter in "abcdefghi"])
             for turn in range(9):
                 one, two = (int(number) for number in re.findall(r"\b\d+\b", fill(template, str(turn))))
@@ -461,6 +477,13 @@ func run() {
                          "Wanted version (13.4.1) is newer than the used version (2.8.0); pinned (13.4.1) is newer than the old one (2.8.0)")
         for text, wanted in {"Copy took %s and failed on %s": "Copy took {{ duration }} and failed on {{ duration }}", "Failed on %s, copy took %s": "Failed on {{ duration }}, copy took {{ duration }}", "Try %s of %d": "Try {{ count }} of {{ count }}"}.items():
             self.assertEqual(gather.written(text, ["elapsed", "elapsed"]), wanted)
+        self.assertEqual(gather.written("Copy took %s and %d bytes", ["x", "x"]), "Copy took {{ count }} and {{ count }} bytes")
+        self.assertEqual(fill(gather.written("Wanted (%s) is newer than (%s); (%s) is newer than (%s)", ["aVersion", "bVersion", "bVersion", "cVersion"]), "x"), "Wanted (13.4.1) is newer than (2.8.0); (2.8.0) is newer than (1.9.3)")
+        self.assertRegex(fill(gather.written("Scaled %s ReplicaSet %s (revision %d) from %d to %d", ["scalingOperation", "rs.Name", "rev", "old", "new"]), "x"), r"^Scaled up ReplicaSet \w+ \(revision \d+\) from [34] to (7|12)$")
+        for text, wanted in {"80%%s, done": "80%s, done", "%%d": "%d", "50%% of %%v": "50% of %v"}.items():
+            self.assertEqual(fill(gather.written(text, []), "x"), wanted)
+        self.assertEqual(gather.written("%s Pod %s in StatefulSet %s successful", ["cases.Title(language.English).String(verb)", "pod.Name", "set.Name"]), "Create Pod {{ pod }} in StatefulSet {{ set }} successful")
+        self.assertEqual(gather.named("Port 1 is closed in IPv{failed}, not in IPv{passed}"), "Port 1 is closed in IPv6, not in IPv4")
         self.assertEqual(gather.written("Copy took %s and then %s", ["elapsed", "other"]), "Copy took {{ duration }} and then {{ other }}")
         self.assertRegex(fill(gather.written("resize of pod %s from %d to %s", ["pod", "old", "cpu"]), "x"), r"from \d+ to \d+$")
         self.assertRegex(fill(gather.written("scaled from %s to %d after %d attempts", ["pod", "new", "new"]), "x"), r"after \d+ attempts$")
@@ -475,7 +498,7 @@ func run() {
 
     def test_links(self):
         for text, wanted in {"Scrapes fail. Check <https://example.com/a?b=1>.": "Scrapes fail.", "Scrapes fail. Messages are found in https://example.com/a. Restart it.": "Scrapes fail. Restart it.",
-                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "It is slow. See https://example.com/a, https://example.com/b.": "It is slow.", "dashboard - https://example.com/a, mail is slow": "dashboard - mail is slow", "Failed. Check https://example.com/a, then retry.": "Failed. Check, then retry.", "Apply a quota. https://example.com/a, the owner": "Apply a quota. the owner", "Scrapes fail. The API is down at https://example.com.": "Scrapes fail. The API is down at.", "It failed (see https://example.com/a). Restart it.": "It failed. Restart it.", "Rules (https://example.com/a, https://example.com/b) apply": "Rules apply", "'As part of content migration, this file is moved": ""}.items():
+                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "It is slow. See https://example.com/a, https://example.com/b.": "It is slow.", "dashboard - https://example.com/a, mail is slow": "dashboard - mail is slow", "Scrapes fail. See https://example.com/a for more information.": "Scrapes fail.", "Scrapes fail. More info: https://example.com/a.": "Scrapes fail.", "Check https://example.com/a. Scrapes fail.": "Scrapes fail.", "Disk full. See (https://example.com/a).": "Disk full.", "Failed. Check https://example.com/a, then retry.": "Failed. Check, then retry.", "Apply a quota. https://example.com/a, the owner": "Apply a quota. the owner", "Scrapes fail. The API is down at https://example.com.": "Scrapes fail. The API is down at.", "It failed (see https://example.com/a). Restart it.": "It failed. Restart it.", "Rules (https://example.com/a, https://example.com/b) apply": "Rules apply", "'As part of content migration, this file is moved": ""}.items():
             self.assertEqual(clean(text, None), wanted)
 
     def test_numbered_fields(self):
@@ -484,7 +507,7 @@ func run() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "No failures, completed successfully": "success", "Completed successfully without any failures": "success", "3 failures, others completed successfully": "errors", "Failed to load auto-renewed certificate": "errors", "Auto-renewed certificate expired": "deadline", "DNS is correctly set, but server is down": "unreachable", "Failed: database already created": "errors", "Unable to verify pod created": "errors", "Service hasn't started": "?", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "No failures, completed successfully": "success", "0 failed, 3 updated": "?", "Batch 'import-orders' completed (0 failed)": "success", "Node edge-1 v2.8.0 failed": "errors", "VaultNoFailureTolerance": "errors", "Build completed without any failure": "success", "Service started without errors": "success", "Certificate renewed, not expired": "success", "Completed successfully without any failures": "success", "3 failures, others completed successfully": "errors", "Failed to load auto-renewed certificate": "errors", "Auto-renewed certificate expired": "deadline", "DNS is correctly set, but server is down": "unreachable", "Failed: database already created": "errors", "Unable to verify pod created": "errors", "Service hasn't started": "?", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):
@@ -613,6 +636,9 @@ for host in hosts:
         channel = "Channel: {{ with $labels.channel }}{{ . }}{{ else }}{{ with $labels.job }}{{ . }}{{ else }}(default){{ end }}{{ end }}"
         for text, wanted in {channel: "Channel: {{ $labels.channel }}", "{{ if a }}x{{ else if b }}y{{ else }}z{{ end }} now": "x now", "{{- if a -}}{{- else -}}y{{- end }}": "y", "{{ if a }}{{ else if b }}y{{ else }}z{{ end }}": "y", "{{ if a }}{{ else if b }} {{ else }}z{{ end }}": "z", "{{ if a }}x{{ end }}": "{{ if a }}x{{ end }}"}.items():
             self.assertEqual(one_branch(text), wanted)
+        for text, wanted in {"{{ if a }}failed {{ if b }}again{{ end }}{{ else }} succeeded{{ end }}": "failed again", "{{ if a }}{{ if b }}{{ if c }}x{{ end }}{{ end }}{{ else }}y{{ end }}": "x", "{{ if a }}x{{ else }}y{{ if b }}z{{ end }}{{ end }}": "x",
+                             '{{ if a }}at {{ with "q" | query }}{{ . | first | value }}{{ end }}{{ else }}unknown{{ end }}': "at 12"}.items():
+            self.assertRegex(fill(text, "x"), "^at \\d+$" if wanted == "at 12" else f"^{wanted}$", text)
         self.assertEqual(fill('{{ with "a" | query }}{{ if . }}OK{{ else }}{{ "fallback" }}{{ end }}{{ end }}', "x"), "OK")
         self.assertRegex(fill("parent {{ process }} running {{ cmdline }}", "x"), "^parent (nginx|postgres|bash|python3) running (curl|cat|ls) ")
 

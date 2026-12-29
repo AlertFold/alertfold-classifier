@@ -458,19 +458,31 @@ def placeholder(node: str) -> str:
     """pod.Name is a pod, and err.Error() an error."""
     words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta",
                                                                                                                         "getName", "getNamespace", "getMetadata", "getSpec", "getStatus")]
+    # What Kubernetes does: up, and then from less to more, and create.
+    if found := re.search(r"\b(scalingOperation|verb)\b", node):
+        return {"scalingOperation": "up", "verb": "Create" if "Title" in node else "create"}[found[1]]
     words[-1:] = [MEANS.get(word, word) for word in words[-1:]]
     return "{{ " + (words[-1] if words else "error" if "Error" in node else "value") + " }}"
 
 
 ONE = r"\{\{ (\w+) \}\}"
 # Two values, where the first has to be the smaller one or the larger one.
-SMALLER = re.compile(rf"\b(?:expand|increas|grow|scaled up|rais)[^{{}}]*(?:{ONE}[^{{}}]*?)??\bfrom {ONE} (?:to|->) {ONE}|{ONE}[^{{}}]{{0,25}}\b(?:less than|lower than|smaller than|behind)\b[^{{}}]{{0,45}}{ONE}"
+SMALLER = re.compile(rf"\b(?:expand|increas|grow|scaled up|rais|(?<!down)(?<!un)upgrad)[^{{}}]*(?:{ONE}[^{{}}]*?){{0,3}}?\bfrom {ONE} (?:to|->) {ONE}|{ONE}[^{{}}]{{0,25}}\b(?:less than|lower than|smaller than|behind)\b[^{{}}]{{0,45}}{ONE}"
                      r"|\{\{ (count\w*) \}\}(?:/| of | out of )\{\{ (count\w*) \}\}", re.I)
-LARGER = re.compile(rf"\b(?:shrink|decreas|lowered|reduc|scaled down|deactivate)[^{{}}]*(?:{ONE}[^{{}}]*?){{0,3}}?{ONE} (?:to|->) {ONE}"
+LARGER = re.compile(rf"\b(?:shrink|decreas|downgrad|lowered|reduc|scaled down|deactivate)[^{{}}]*(?:{ONE}[^{{}}]*?){{0,3}}?{ONE} (?:to|->) {ONE}"
                     rf"|{ONE}[^{{}}]{{0,25}}\b(?:larger than|greater than|higher than|exceeds|past|ahead of)\b[^{{}}]{{0,45}}{ONE}|\bexpected {ONE}[^{{}}]{{0,15}}\bonly\b[^{{}}]{{0,15}}{ONE}", re.I)
 
 
 NEWER = re.compile(rf"{ONE}[^{{}}]{{0,25}}\bnewer than\b[^{{}}]{{0,45}}{ONE}", re.I)
+
+
+def ranked(pairs: set[tuple[str, str]]) -> dict[str, int]:
+    """The place of each name, from pairs of a smaller and a larger one. Larger than all of them if the pairs contradict each other."""
+    ranks = {name: 0 for pair in sorted(pairs) for name in pair}
+    for _ in ranks:
+        for less, more in sorted(pairs):
+            ranks[more] = max(ranks[more], ranks[less] + 1)
+    return ranks
 
 
 def in_order(text: str) -> str:
@@ -482,20 +494,17 @@ def in_order(text: str) -> str:
             one, two = [name for name in found.groups() if name][-2:]
             if one != two and values(one)[0].isdigit() and values(two)[0].isdigit():
                 pairs.add((one, two) if order is SMALLER else (two, one))
-    ranks = {name: 0 for pair in sorted(pairs) for name in pair}
-    for _ in ranks:
-        for less, more in sorted(pairs):
-            ranks[more] = max(ranks[more], ranks[less] + 1)
+    ranks = ranked(pairs)
     levels = [[name for name in ranks if ranks[name] == level] for level in range(3)]
     # Each level has two values. What needs more, or contradicts itself, stays as it is.
     if max(ranks.values(), default=0) < 3 and all(len(level) < 3 for level in levels):
         new = {name: level + "_again2" * number for level, names in zip(("lesser", "greater", "greatest"), levels) for number, name in enumerate(names)}
         text = re.sub(ONE, lambda name: f"{{{{ {new.get(name[1], name[1])} }}}}", text)
     # The first version of each comparison is the new one.
-    versions = [found.groups() for found in NEWER.finditer(text) if all(values(name) is WORDS["version"] for name in found.groups())]
-    new = {name for name, _ in versions}
-    if versions and not new & {name for _, name in versions}:
-        text = re.sub(ONE, lambda name: "{{ newer }}" if name[1] in new else "{{ older }}" if values(name[1]) is WORDS["version"] else name[0], text)
+    versions = ranked({found.groups() for found in NEWER.finditer(text) if all(values(name) is WORDS["version"] for name in found.groups())})
+    if versions and max(versions.values()) < 3:
+        age = ("newer", "older", "oldest")
+        text = re.sub(ONE, lambda name: f"{{{{ {age[versions.get(name[1], 1)]} }}}}" if values(name[1]) is WORDS["version"] else name[0], text)
     # From a number to a number, and from a pod to a pod.
     if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
         numbers = [name for name in found.groups() if values(name)[0].isdigit()]
@@ -517,8 +526,8 @@ def written(text: str, given: list[str]) -> str:
     left, known, chosen = iter(given), {}, {}
 
     def one(sign):
-        if sign[0] == "%%":
-            return "%"
+        if sign[0] == "%%":     # before an s it stays: fill() takes %s for a value
+            return "%%" if re.match(r"[sdv]\b", text[sign.end():]) else "%"
         if sign[0] == "%v%s":     # the second is a detail that can be empty
             value = next(left, "value")
             next(left, None)
@@ -531,7 +540,7 @@ def written(text: str, given: list[str]) -> str:
             name = "{{ count }}" if re.match(r" ?([mnuµ]?s|sec(ond)?s?|min(ute)?s?|hours?|days?|[kmgt]?i?b|bytes)\b| (attempt|retr|tri|block|failure|error|message|request)", text[sign.end():], re.I) or re.search(r"count|attempts|retries|tries\b", name, re.I) else "{{ duration }}"
         # An argument has one name in all of its places, and what they say about it decides: that it is a time, or a number.
         if value in given:
-            chosen[value] = name = max(chosen.get(value, name), name, key=lambda some: ("{{ count }}", "{{ duration }}").index(some) if some in ("{{ count }}", "{{ duration }}") else -1)
+            chosen[value] = name = max(chosen.get(value, name), name, key=lambda some: ("{{ duration }}", "{{ count }}").index(some) if some in ("{{ duration }}", "{{ count }}") else -1)
         # "from 3 to 12", and not the same value for two different ones.
         same = known.setdefault(name, {})
         number = same.setdefault(value, len(same) + 1)
@@ -553,7 +562,7 @@ def of_a_value(code: str, start: int, inside: bool) -> bool:
     if re.match(r"[\w\]}]", code[start - 1:start]):
         # In "if bad{" it is a block: there, Go wants a value in parentheses, except for one like []string{"a"}.
         header = re.sub(LETTER, "", code[max(code.rfind(sign, 0, start) for sign in "\n{}") + 1:start])
-        return not re.match(r"\s*(if|for|switch|select|else|func)\b", header) or header.count("(") > header.count(")") or bool(re.search(r"\][\w.*]*$|\b(struct|interface)$", header))
+        return not re.search(r"(?:^|;)\s*(if|for|switch|select|else|func)\b", header) or header.count("(") > header.count(")") or bool(re.search(r"\][\w.*]*$|\b(struct|interface)$", header))
     before = start - 1
     while before > 0 and code[before].isspace():
         before -= 1
@@ -648,7 +657,7 @@ def strimzi(folder):
             if message is None or not says(texts[message]):
                 continue
             # Both have only {}, so a %s is text: it stays one after written() and fill().
-            text = re.sub(r"%([sdv]\b)?", lambda sign: "%%%%" + sign[1] if sign[1] else "%%", texts[message])
+            text = texts[message].replace("%", "%%")
             text = written(text.replace("{}", "%s"), given[message + 1:])
             yield (texts[0], text) if state and texts[0] else (text, "")
 
@@ -675,13 +684,15 @@ def events(folder):
             names = shared | assigned(code[max(code.rfind("\nfunc ", 0, call.start()), 0):call.start()], shared)
             option = re.search(r"EventReason:\s*([^,}]+)", given[kind])
             texts = [go_text(part, names) for part in given[kind + 1:]]
-            message = next((n for n, text in enumerate(texts) if " " in text or "%" in text), None)
+            # The first is the reason, which can have several words too.
+            some = [n for n, text in enumerate(texts) if " " in text or "%" in text]
+            message = next((n for n in some if n or option), some[0] if some else None)
             if message is None:
                 continue
             reason = go_text(option[1], names) if option else next((text for text in texts[:message] if text), "")
             text = re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", written(texts[message], given[kind + 2 + message:]) if call[0].endswith("f(") else texts[message])
             # The values that we fill in don't fit what these say about them.
-            if says(text) and not re.search("mismatching|below required", text):
+            if says(text) and not re.search("mismatching|below required", text, re.I):
                 yield (reason, text) if re.search(r"[A-Za-z]{3}", reason) and "{" not in reason else (text, "")
 
 
@@ -741,6 +752,7 @@ TOTALS = {"diagnosis_ram": "4 GB", "diagnosis_swap_notsomuch": "256 MB", "diagno
 
 def named(text: str, total: str = TOGETHER["total"]) -> str:
     """The placeholders of a text like "{app} upgraded", for fill.py."""
+    text = text.replace("IPv{failed}", "IPv6").replace("IPv{passed}", "IPv4")
     return re.sub(r"\{(\w+)\}", lambda name: (TOGETHER | {"total": total}).get(name[1]) or "{{ " + name[1] + " }}", text)
 
 
@@ -853,12 +865,17 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
 POINTS = re.compile(r"\b(check|see|find|found|look|refer|visit|read|more|details|information|explained|document\w*|ticket|conventions)\b", re.I)
 
 
+# A whole sentence that only says where a link is.
+POINTER = re.compile(r"(?:^|(?<=[.!?] ))(?:please )?(?:check|see|visit|read|refer to|look at|more info(?:rmation)?|details)(?: at| also| here)?:? \(?\0\)?(?: for (?:more|further|additional)(?: \w+)?)?(?:\.|$)(?: |$)", re.I)
+
+
 def without_links(text: str) -> str:
     """Without the links, and without a sentence that only says where the link is, like "Check https://…"."""
     # What closes the sentence or the parenthesis isn't part of the link.
     text = re.sub(r"<?https?://\S+", lambda link: "\0" + "".join(sign for sign in link[0][len(link[0].rstrip(").,>")):] if sign in ").,"), text)
     # A comma stays only between words.
     text = re.sub(r"(?<=[-–—.!?:(,\0])( ?)\0,|\0,(?=(?: (?:and|or))? ?\0)", lambda found: (found[1] or "") + "\0", text)
+    text = POINTER.sub("", text).strip() or text
     text = re.sub(r" ?\([^()]*\0\)", "", text)
     first, *others = re.split(r"(?<=[.!?\0]) ", text)
     others = [part for part in others if not (re.search(r"\b(check|see|at|in|the|here) \0\.?$", part, re.I) and POINTS.search(part))]

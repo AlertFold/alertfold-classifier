@@ -30,6 +30,7 @@ VALUES = {
     "greater": ["7", "12"],
     "greatest": ["93", "120"],
     "older": ["2.8.0"],
+    "oldest": ["1.9.3"],
     "newer": ["13.4.1"],
     "cluster": ["prod", "acme"],
     "volume persistentvolumeclaim pvc pool datastore bucket": ["data", "backups"],
@@ -115,15 +116,15 @@ def beyond(number: str, key: str, rests: list[str], turn: int = 0) -> str:
     A second value of the same name, with another turn, is another number.
     """
     # "3 and 4 nodes" are both nodes.
-    rests = [re.sub(r"^(?:\s(?:and|or|to)\s\{\{[^{}]*\}\})+", "", rest) for rest in rests]
+    rests = [re.sub(r"^(?:(?:\s(?:and|or|to)|,)\s\{\{[^{}]*\}\})+", "", rest) for rest in rests]
     unit = next((found[1] for rest in rests if (found := re.match(r"\s?(%|[A-Za-z]+\b)", rest)) and found[1].lower() not in ("of", "in", "for", "on", "is", "and", "or", "at", "to", "from")), None)
     if not unit:
         return number
     alert = re.sub(r"\{\{.*?\}\}", " ", HELM.sub("", key), flags=re.S)
 
     def limits(words):
-        # "above the defined threshold of 600secs", but not "over the last 5 minutes"
-        found = re.findall(rf"(?:^|(?<=[\s(]))(?:{words})\s*(?:(?!last\b|past\b|prior\b|previous\b)[a-z]+ ){{0,4}}(\d+(?:\.\d+)?)\s?{re.escape(unit)}(?![A-Za-z])", alert, re.I)
+        # "above the defined threshold of 600secs", but not "over the last 5 minutes". The title comes after a "/" in the key.
+        found = re.findall(rf"(?:^|(?<=[\s(/]))(?:{words})\s*(?:(?!last\b|past\b|prior\b|previous\b)[a-z]+ ){{0,4}}(\d+(?:\.\d+)?)\s?{re.escape(unit)}(?![A-Za-z])", alert, re.I)
         return [float(limit) for limit in found]
 
     more, less = limits(MORE), limits(LESS)
@@ -158,16 +159,35 @@ def one_branch(text: str) -> str:
     block = re.compile(rf"\{{\{{-?\s*(if|with|range)\s+((?:(?!\}}\}}).)*?)\s*-?\}}\}}((?:(?!{tag}).)*)(\{{\{{-?\s*else\b"
                        r"(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*)\{\{-?\s*end\s*-?\}\}", re.S)
 
-    def one(found):
+    whole = re.compile(rf"\{{\{{-?\s*(if|with|range)\s+((?:(?!\}}\}}).)*?)\s*-?\}}\}}((?:(?!{tag}).)*)\{{\{{-?\s*end\s*-?\}}\}}", re.S)
+
+    def inside(found):
         # Inside of "with", the dot is its value.
-        first = re.sub(r"\{\{-?\s*\.\s*-?\}\}", lambda _: f"{{{{ {found[2]} }}}}", found[3]) if found[1] == "with" else found[3]
+        return re.sub(r"\{\{-?\s*\.\s*-?\}\}", lambda _: f"{{{{ {found[2]} }}}}", found[3]) if found[1] == "with" and "query" not in found[2] else found[3]
+
+    def one(found):
+        first = inside(found)
         # Some say nothing in the first one: the next that says something.
         others = re.split(r"\{\{-?\s*else\b(?:(?!\}\}).)*\}\}", found[4])
         return next((branch for branch in (first, *others) if branch.strip()), "")
 
-    while (less := block.sub(one, text)) != text:     # from the inside to the outside
+    # From the inside to the outside. A block without an else only matters inside of one that has it.
+    while (less := block.sub(one, text)) != text or (re.search(r"\{\{-?\s*else\b", text) and (less := whole.sub(inside, text)) != text):
         text = less
     return text
+
+
+def queries(text: str) -> str:
+    """The value of each query is another one: "3 of 7 OSDs are down". The same query always gives the same value."""
+    known = {}
+
+    def one(block):
+        number = known.setdefault(block[2], len(known) + 2)     # the first is the value of the alert itself
+        return block[1] + re.sub(r"\{\{-?\s*\.\s*\|\s*first\s*\|\s*value\b((?:(?!\}\}).)*)\}\}", lambda value: value[0] if re.search("humanize(Percentage|Duration|Timestamp)", value[1]) else f"{{{{ value_again{number} }}}}" + "%" * ("%%" in value[1]), block[3])
+
+    text = re.sub(r"(\{\{-?\s*(?:with|range)\b((?:(?!\}\}).)*)\|\s*query\s*-?\}\})((?:(?!\{\{-?\s*end\b).)*)", one, text, flags=re.S)
+    text = re.sub(r"\{\{-?\s*(?:with|range)\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}|\{\{-?\s*end\s*-?\}\}", "", text)
+    return re.sub(r"\{\{ value_again\d+ \}\} of \{\{ value_again\d+ \}\}", "{{ lesser }} of {{ greater }}", text)
 
 
 def fill(text: str, key: str | None = "") -> str:
@@ -183,7 +203,9 @@ def fill(text: str, key: str | None = "") -> str:
             return ""
         rest = match.string[match.end():]
         if "humanizepercentage" in inside.lower():
-            return (percents(key or "", [*after(key or "", named(inside)), rest], False) or ["93"])[0] + "%"
+            rests = [f"%{text}" for text in [*after(key or "", named(inside)), rest]]
+            number = (percents(key or "", rests, False) or ["93"])[0]
+            return (number if limit(match[0], named(inside)) else beyond(number, key or "", rests)) + "%"
         if "humanizeduration" in inside.lower():
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
@@ -214,11 +236,14 @@ def fill(text: str, key: str | None = "") -> str:
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)
     # What it asks for can have a usual value, after an else.
     text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}(?:\s*\{\{-?\s*"([^"]*)"\s*-?\}\}\s*|([^{}]*))\{\{-?\s*end\s*-?\}\}', r"\1\2", text, flags=re.S)
-    text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
     text = one_branch(text)
+    text = queries(text)
+    parts = "{{ lesser }} of {{ greater }}" in text
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
+    if parts:     # and the percentage before them is theirs: "43% or 3 of 7"
+        text = re.sub(r"[\d.]+%( or | \()(\d+) of (\d+)\b", lambda found: f"{round(100 * int(found[2]) / int(found[3]))}%{found[1]}{found[2]} of {found[3]}", text)
     return " ".join(re.sub(r"%%|%[sdv]\b", lambda m: "%" if m[0] == "%%" else "", text).replace("ENV_LABELS_ENV", "acme").split())
 
 
