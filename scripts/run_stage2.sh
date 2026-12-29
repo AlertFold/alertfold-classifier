@@ -528,7 +528,7 @@ exec_step() {
       )
       if [ "$NO_SYSTEMD" -eq 0 ]; then
         run_env_cmd "PYTHONPATH=training" -- \
-          systemd-run --user --scope -p MemoryMax=100G -p MemorySwapMax=0 -p OOMScoreAdjust=500 \
+          systemd-run --user --wait --collect -p MemoryMax=100G -p MemorySwapMax=0 -p OOMScoreAdjust=500 \
           "${args[@]}"
       else
         run_env_cmd "PYTHONPATH=training" -- "${args[@]}"
