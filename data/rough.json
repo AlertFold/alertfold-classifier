@@ -1,12 +1,12 @@
 {
- "sources": "eeeff79609d5",
- "texts": 49365,
- "taken": 19596,
+ "sources": "97b6691092fd",
+ "texts": 49357,
+ "taken": 19588,
  "formats": 242,
  "variations": 2809,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8753,
+ "unknown": 8762,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -22,9 +22,9 @@
   },
   "end-of-support": {
    "nature": "update",
-   "texts": 194,
-   "variations": 427,
-   "sources": 23
+   "texts": 196,
+   "variations": 429,
+   "sources": 24
   },
   "action-needed": {
    "nature": "task",
@@ -40,8 +40,8 @@
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 377,
-   "variations": 89,
+   "texts": 379,
+   "variations": 125,
    "sources": 41
   },
   "success": {
@@ -52,21 +52,21 @@
   },
   "no-data": {
    "nature": "outage",
-   "texts": 442,
+   "texts": 447,
    "variations": 15,
    "sources": 38
+  },
+  "job-failed": {
+   "nature": "task",
+   "texts": 457,
+   "variations": 384,
+   "sources": 56
   },
   "other": {
    "nature": "none",
    "texts": 463,
    "variations": 66,
    "sources": 23
-  },
-  "job-failed": {
-   "nature": "task",
-   "texts": 518,
-   "variations": 420,
-   "sources": 59
   },
   "deploy-failed": {
    "nature": "task",
@@ -82,7 +82,7 @@
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1361,
+   "texts": 1364,
    "variations": 5,
    "sources": 34
   },
@@ -94,7 +94,7 @@
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1774,
+   "texts": 1782,
    "variations": 0,
    "sources": 27
   },
@@ -112,9 +112,9 @@
   },
   "down": {
    "nature": "outage",
-   "texts": 3330,
-   "variations": 53,
-   "sources": 60
+   "texts": 3332,
+   "variations": 51,
+   "sources": 58
   },
   "misconfiguration": {
    "nature": "vulnerability",
@@ -130,13 +130,13 @@
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5396,
+   "texts": 5391,
    "variations": 0,
    "sources": 54
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10470,
+   "texts": 10497,
    "variations": 165,
    "sources": 80
   }

@@ -526,9 +526,13 @@ def sonarr(folder):
 TOGETHER = {"ipversion": "4", "free": "12 GB", "free_percent": "8", "total": "150 GB", "available": "0.3 GB", "available_percent": "8", "recommended": "512 MB", "this_ver": "v74", "latest_ver": "v75"}
 
 
-def named(text: str) -> str:
+# The totals of the memory: the one above is of a disk.
+TOTALS = {"diagnosis_ram": "4 GB", "diagnosis_swap_notsomuch": "256 MB", "diagnosis_swap_ok": "2 GB"}
+
+
+def named(text: str, total: str = TOGETHER["total"]) -> str:
     """The placeholders of a text like "{app} upgraded", for fill.py."""
-    return re.sub(r"\{(\w+)\}", lambda name: TOGETHER.get(name[1]) or "{{ " + name[1] + " }}", text)
+    return re.sub(r"\{(\w+)\}", lambda name: (TOGETHER | {"total": total}).get(name[1]) or "{{ " + name[1] + " }}", text)
 
 
 RESULTS = ("success", "succeeded", "failed", "failure", "upgraded", "updated", "created", "removed", "deleted", "renewed", "complete", "completed", "done",
@@ -543,13 +547,22 @@ def yunohost(folder):
         # The results of its work, and what its daily check finds. The others are for its own pages.
         found = not name.endswith(NOT_FOUND) if name.startswith("diagnosis_") else name.endswith(RESULTS)
         if found and says(text):
-            yield named(text), named(texts.get(f"{name}_details", ""))
+            total = next((size for start, size in TOTALS.items() if name.startswith(start)), TOGETHER["total"])
+            yield named(text, total), named(texts.get(f"{name}_details", ""), total)
+
+
+# What is there and what should be there are never the same.
+MAIL = {"PRIMARY_HOSTNAME": "box.example.com", "PUBLIC_IP": "203.0.113.10", "my_ips": "203.0.113.10", "expected": "203.0.113.10", "correct_ip": "203.0.113.10", "lookupaddress": "203.0.113.10",
+        "ip": "203.0.113.77", "ns_ips": "203.0.113.77", "value": "203.0.113.77", "PUBLIC_IPV6": "2001:db8::10", "existing_rdns_v4": "host-10.example.net", "existing_rdns_v6": "host-6.example.net",
+        "domain": "example.com", "correct_ns": "ns1.box.example.com; ns2.box.example.com", "existing_ns": "ns1.example.net; ns2.example.net", "ns": "ns2.example.net",
+        "mx": "10 mail.example.net", "recommended_mx": "10 box.example.com", "tlsa25": "3 1 1 8cb0fc6c527506a0", "tlsa25_expected": "3 1 1 4f3a1d0b9c2e7758",
+        "SOARecord": "2026122902", "SOASecondary": "2026122801", "rtype": "A", "lookuptype": "IPv4", "zen": "127.0.0.2", "dbl": "127.0.1.2"}
 
 
 def mail_server(folder):
     for node in ast.walk(ast.parse((folder / "management/status_checks.py").read_text())):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("print_ok", "print_warning", "print_error") and says(text := message(node.args[0])):
-            yield re.sub(r"\{\{ (\w+) \}\}", lambda name: TOGETHER.get(name[1], name[0]), text), ""
+            yield re.sub(r"\{\{ (\w+) \}\}", lambda name: (TOGETHER | MAIL).get(name[1], name[0]), text), ""
 
 
 def discourse(folder):

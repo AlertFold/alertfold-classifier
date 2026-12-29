@@ -29,9 +29,9 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 49,123 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 49,115 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,753 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,762 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 242 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -41,26 +41,26 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 |---|---|---|---|---|---|
 | `installed` | update | 105 | 162 | 21 | **Look for more** |
 | `available` | update | 130 | 213 | 32 | **Look for more** |
-| `end-of-support` | update | 194 | 427 | 23 | Enough with variations |
+| `end-of-support` | update | 196 | 429 | 24 | Enough with variations |
 | `action-needed` | task | 197 | 51 | 40 | **Look for more** |
 | `deadline` | task | 330 | 93 | 33 | **Look for more** |
-| `redundancy` | degradation | 377 | 89 | 41 | **Look for more** |
+| `redundancy` | degradation | 379 | 125 | 41 | Enough with variations |
 | `success` | none | 415 | 451 | 47 | Enough with variations |
-| `no-data` | outage | 442 | 15 | 38 | **Look for more** |
+| `no-data` | outage | 447 | 15 | 38 | **Look for more** |
+| `job-failed` | task | 457 | 384 | 56 | Enough with variations |
 | `other` | none | 463 | 66 | 23 | Enough with variations |
-| `job-failed` | task | 518 | 420 | 59 | Enough |
 | `deploy-failed` | task | 537 | 221 | 49 | Enough |
 | `attack` | security | 719 | 95 | 17 | Enough |
-| `unreachable` | outage | 1,361 | 5 | 34 | Enough |
+| `unreachable` | outage | 1,364 | 5 | 34 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
-| `hardware` | degradation | 1,774 | 0 | 27 | Enough |
+| `hardware` | degradation | 1,782 | 0 | 27 | Enough |
 | `capacity` | degradation | 2,102 | 42 | 61 | Enough |
 | `software-flaw` | vulnerability | 2,108 | 0 | 6 | Enough |
-| `down` | outage | 3,330 | 53 | 60 | Enough |
+| `down` | outage | 3,332 | 51 | 58 | Enough |
 | `misconfiguration` | vulnerability | 3,671 | 0 | 27 | Enough |
 | `intrusion` | security | 4,535 | 0 | 16 | Enough |
-| `slow` | degradation | 5,396 | 0 | 54 | Enough |
-| `errors` | degradation | 10,470 | 165 | 80 | Enough |
+| `slow` | degradation | 5,391 | 0 | 54 | Enough |
+| `errors` | degradation | 10,497 | 165 | 80 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -103,7 +103,6 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [pluralsh/plural-artifacts](https://github.com/pluralsh/plural-artifacts) | Kafka, MongoDB, Redis, InfluxDB and MySQL | Apache-2.0 | [`6c1ea2f7fb`](https://github.com/pluralsh/plural-artifacts/tree/6c1ea2f7fb2099b03ce820a6c34fed2f7446ecc7) | 5 | 20 KB |
 | [autobase-tech/autobase](https://github.com/autobase-tech/autobase) | PostgreSQL with Patroni, pgBackRest and etcd | MIT | [`acd4808574`](https://github.com/autobase-tech/autobase/tree/acd480857479e04087fbce5c2b0850766dd77701) | 1 | 22 KB |
 | [canonical/postgresql-operator](https://github.com/canonical/postgresql-operator) | Patroni, pgBackRest and PgBouncer | Apache-2.0 | [`9a3f13ad6e`](https://github.com/canonical/postgresql-operator/tree/9a3f13ad6ee264e2b8de54e7b8dc7592d404a703) | 3 | 6 KB |
-| [oliver006/redis_exporter](https://github.com/oliver006/redis_exporter) | Redis | MIT | [`c594ed1dde`](https://github.com/oliver006/redis_exporter/tree/c594ed1dde9e5b6afe64d62b603a2a27c2081214) | 1 | 3 KB |
 | [rabbitmq/cluster-operator](https://github.com/rabbitmq/cluster-operator) | RabbitMQ | MPL-2.0 | [`673b6ee2a5`](https://github.com/rabbitmq/cluster-operator/tree/673b6ee2a5d958cae833db74e574489874ffb16f) | 13 | 22 KB |
 | [totvslabs/couchbase-exporter](https://github.com/totvslabs/couchbase-exporter) | Couchbase | MIT | [`85b6cee2aa`](https://github.com/totvslabs/couchbase-exporter/tree/85b6cee2aa3754530533f8eb36c218d80aea362e) | 1 | 5 KB |
 | [openshift/elasticsearch-operator](https://github.com/openshift/elasticsearch-operator) | Elasticsearch | Apache-2.0 | [`81cd6e70c1`](https://github.com/openshift/elasticsearch-operator/tree/81cd6e70c15eea7c947e5f2aee3a9a2ba3b0806e) | 1 | 10 KB |
@@ -204,7 +203,7 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 
 | Source | What | License | Version | Files | Size |
 |---|---|---|---|---|---|
-| [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends when it bans an address, and the services that it protects | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 16 | 52 KB |
+| [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends when it bans an address | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 15 | 26 KB |
 | [crowdsecurity/crowdsec](https://github.com/crowdsecurity/crowdsec) | What CrowdSec sends when it bans an address | MIT | [`812f8b1023`](https://github.com/crowdsecurity/crowdsec/tree/812f8b102336812ee8540c1ca3276c6bf40aca00) | 7 | 8 KB |
 
 ## Security settings
