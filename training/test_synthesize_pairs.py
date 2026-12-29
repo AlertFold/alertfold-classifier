@@ -236,6 +236,90 @@ class TestSynthesizePairs(unittest.TestCase):
             self.assertEqual(gaps["no-data"], 0)  # 480 + 25 = 505 >= 500
             self.assertEqual(gaps["deadline"], 5)
 
+    def test_qwen4_non_thinking_and_low_thinking_payload(self) -> None:
+        top_off, ext_off = sp.build_qwen4_sampling_body(None, thinking="off", temperature=0.7, max_tokens=512)
+        self.assertEqual(top_off, {"temperature": 0.7, "top_p": 0.80, "presence_penalty": 1.5, "max_tokens": 512})
+        self.assertEqual(ext_off["top_k"], 20)
+        self.assertEqual(ext_off["min_p"], 0.0)
+        self.assertEqual(ext_off["repetition_penalty"], 1.0)
+        self.assertEqual(ext_off["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertNotIn("reasoning_effort", top_off)
+
+        top_low, ext_low = sp.build_qwen4_sampling_body(None, thinking="low", max_tokens=1024)
+        self.assertEqual(top_low["reasoning_effort"], "low")
+        self.assertEqual(top_low["max_tokens"], 1024)
+        self.assertEqual(ext_low["chat_template_kwargs"], {"enable_thinking": True})
+
+        # Confirm dedup seeds rotate all 3 hard-negative directives.
+        seeds = sp._build_dedup_seeds(sp.load_format_catalog(), count=20, seed=42)
+        prompts = "\n".join(s["prompt"] for s in seeds)
+        self.assertIn("change the failure condition completely", prompts)
+        self.assertIn("target a clearly different service", prompts)
+        self.assertIn("routine informational/maintenance", prompts)
+
+    def test_build_v1_templates_precedence(self) -> None:
+        import build_v1_templates as bt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            msg = "postgres primary down on app-1"
+            bf = d / "bf.jsonl"
+            ar = d / "ar.jsonl"
+            cs = d / "cs.jsonl"
+            au = d / "au.jsonl"
+            bf.write_text(json.dumps({"raw_message": msg, "kind": "other", "label_source": "backfill"}) + "\n")
+            au.write_text(json.dumps({"raw_message": msg, "kind": "errors", "label_source": "auto_resolved"}) + "\n")
+            cs.write_text(json.dumps({"raw_message": msg, "kind": "unreachable", "label_source": "consensus"}) + "\n")
+            ar.write_text(
+                json.dumps({"raw_message": msg, "kind": "down", "label_source": "human:alice", "soft_probs": {"down": 0.9, "errors": 0.1}}) + "\n"
+            )
+            rows, stats = bt.merge_templates(
+                backfill_paths=[bf],
+                auto_resolved_paths=[au],
+                consensus_paths=[cs],
+                arbitrated_paths=[ar],
+            )
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["kind"], "down")
+            self.assertEqual(rows[0]["label_source"], "human:alice")
+            self.assertEqual(rows[0]["soft_probs"], {"down": 0.9, "errors": 0.1})
+            self.assertGreaterEqual(stats["replaced_by_higher_priority"], 3)
+
+    def test_audit_splits_contract_checks(self) -> None:
+        import audit_splits as aus
+
+        rare8 = aus.RARE_8_KINDS
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for s in ("train", "val", "test"):
+                t_rows = [{"template_hash": f"{s}_{k}", "kind": k, "incident_id": f"inc_{s}_{k}"} for k in rare8]
+                (d / f"{s}_templates.jsonl").write_text("".join(json.dumps(r) + "\n" for r in t_rows))
+                dp = [{"template_hash_a": f"{s}_success", "template_hash_b": f"{s}_other", "score": 0.9, "incident_id": f"inc_{s}_d"}]
+                ip = [
+                    {"template_hash_a": f"{s}_available", "template_hash_b": f"{s}_installed", "score": 0.75, "incident_id": f"inc_{s}_i"},
+                    {"template_hash_a": f"{s}_no-data", "template_hash_b": f"{s}_deadline", "score": 0.15, "incident_id": f"inc_{s}_i"},
+                ]
+                (d / f"{s}_dedup_pairs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in dp))
+                (d / f"{s}_issue_pairs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ip))
+
+            ok, rep = aus.audit_splits(d, max_pairs_per_template=8, rare_min=3, strict_rare=False)
+            self.assertTrue(ok, rep["failures"])
+
+            # Unexpected score (0.42 in issue_pairs) -> FAIL
+            with (d / "test_issue_pairs.jsonl").open("a") as f:
+                f.write(json.dumps({"template_hash_a": "x1", "template_hash_b": "x2", "score": 0.42}) + "\n")
+            ok_sc, rep_sc = aus.audit_splits(d, max_pairs_per_template=8, rare_min=3, strict_rare=False)
+            self.assertFalse(ok_sc)
+            self.assertTrue(any("unexpected score" in msg for msg in rep_sc["failures"]))
+
+            # Pair cap violation (> 8 pairs for same hash) -> FAIL
+            with (d / "train_dedup_pairs.jsonl").open("a") as f:
+                for i in range(9):
+                    f.write(json.dumps({"template_hash_a": "hot_h", "template_hash_b": f"n_{i}", "score": 1.0}) + "\n")
+            ok_cap, rep_cap = aus.audit_splits(d, max_pairs_per_template=8, rare_min=3, strict_rare=False)
+            self.assertFalse(ok_cap)
+            self.assertTrue(any("exceed max 8" in msg for msg in rep_cap["failures"]))
+
 
 if __name__ == "__main__":
     unittest.main()

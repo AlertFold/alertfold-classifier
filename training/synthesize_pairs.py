@@ -238,6 +238,34 @@ def _is_near_duplicate(toks: frozenset[str], seen_buckets: list[frozenset[str]],
 # ---------------------------------------------------------------------------
 # 5. OpenAI-Compatible Strict JSON Caller (with validation retries)
 # ---------------------------------------------------------------------------
+def build_qwen4_sampling_body(
+    base_extra: dict[str, Any] | None = None,
+    *,
+    thinking: str = "off",
+    temperature: float = 0.7,
+    max_tokens: int = 512,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return (top_level_fields, extra_body) matching Qwen4-35B-A3B vLLM non-thinking / low-thinking recipes."""
+    top_level: dict[str, Any] = {
+        "temperature": temperature,
+        "top_p": 0.80,
+        "presence_penalty": 1.5,
+        "max_tokens": max_tokens,
+    }
+    extra: dict[str, Any] = dict(base_extra or {})
+    extra.setdefault("top_k", 20)
+    extra.setdefault("min_p", 0.0)
+    extra.setdefault("repetition_penalty", 1.0)
+    ctk = dict(extra.get("chat_template_kwargs") or {})
+    if thinking == "low":
+        ctk["enable_thinking"] = True
+        top_level["reasoning_effort"] = "low"
+    else:
+        ctk["enable_thinking"] = False
+    extra["chat_template_kwargs"] = ctk
+    return top_level, extra
+
+
 def _call_structured_chat(
     url: str,
     model: str,
@@ -251,13 +279,16 @@ def _call_structured_chat(
     extra_body: dict[str, Any] | None,
     *,
     temperature: float = 0.7,
-    max_tokens: int = 1200,
+    max_tokens: int = 512,
+    thinking: str = "off",
     retries: int = 3,
 ) -> tuple[BaseModel, dict[str, Any]]:
+    top_fields, merged_extra = build_qwen4_sampling_body(
+        extra_body, thinking=thinking, temperature=temperature, max_tokens=max_tokens
+    )
     body: dict[str, Any] = {
         "model": model,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
+        **top_fields,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -267,8 +298,7 @@ def _call_structured_chat(
             "json_schema": {"name": schema_name, "strict": True, "schema": schema},
         },
     }
-    if extra_body:
-        body.update(extra_body)
+    body.update(merged_extra)
 
     def _once() -> tuple[BaseModel, dict[str, Any]]:
         raw = _post_json(url.rstrip("/") + "/v1/chat/completions", body, headers, timeout=90)
@@ -540,8 +570,15 @@ def _build_dedup_seeds(catalog: list[dict[str, str]], count: int, seed: int) -> 
     if len(tools) < 2:
         raise ValueError("Need at least 2 distinct tools in formats.toml for cross-tool paraphrases")
 
+    neg_directives = (
+        "Keep the SAME service/host and tool format, but change the failure condition completely.",
+        "Keep the SAME failure condition and tool format, but target a clearly different service, container, or mount point.",
+        "Keep similar keywords and metrics, but make it a routine informational/maintenance or unrelated check on the same host.",
+    )
     seeds: list[dict[str, Any]] = []
     for idx in range(count):
+        slot = idx % 20
+        neg_dir = neg_directives[0] if slot < 10 else neg_directives[1] if slot < 17 else neg_directives[2]
         t_a = tools[idx % len(tools)]
         t_b = tools[(idx + 1 + (idx // len(tools))) % len(tools)]
         if t_b == t_a:
@@ -558,12 +595,13 @@ def _build_dedup_seeds(catalog: list[dict[str, str]], count: int, seed: int) -> 
                     f"Generate 1 deduplication bundle seeded from these two REAL tool formats.\n"
                     f"Format A ({fmt_a['tool']}): title={fmt_a['title']!r} summary={fmt_a['summary']!r}\n"
                     f"Format B ({fmt_b['tool']}): title={fmt_b['title']!r} summary={fmt_b['summary']!r}\n\n"
+                    f"Hard-negative directive: {neg_dir}\n\n"
                     f"Return strict JSON with:\n"
                     f"- firing_text: realistic unmasked firing alert in Format A's style (RFC1918/RFC5737 IPs only, no placeholders like <IP> or {{host}})\n"
                     f"- paraphrase_text: tight paraphrase/value variation of the exact same alert\n"
                     f"- cross_tool_paraphrase_text: same underlying event reported in Format B's distinct style\n"
                     f"- resolved_text: corresponding resolved/recovered notification for the exact same alert & entity\n"
-                    f"- distinct_negative_text: SAME host/service or similar keywords, but a DIFFERENT alert condition or entity that must NOT deduplicate."
+                    f"- distinct_negative_text: alert following the hard-negative directive above that must NOT deduplicate."
                 ),
             }
         )
@@ -620,6 +658,8 @@ def _run_pool(
     cache_path: Path,
     parallel: int,
     temperature: float,
+    max_tokens: int = 512,
+    thinking: str = "off",
     retries: int,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     cache = load_synth_cache(cache_path)
@@ -652,6 +692,8 @@ def _run_pool(
                     headers,
                     extra_body,
                     temperature=temperature,
+                    max_tokens=max_tokens,
+                    thinking=thinking,
                     retries=retries,
                 )
                 return {
@@ -693,6 +735,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--parallel", type=int, default=8)
     p.add_argument("--temperature", type=float, default=0.7)
+    p.add_argument("--thinking", choices=["off", "low"], default="off", help="Qwen4 thinking mode (off=fast non-thinking recipe).")
+    p.add_argument("--max-tokens", type=int, default=None, help="Override max_tokens (defaults: 512 dedup/backfill, 1024 issue).")
     p.add_argument("--retries", type=int, default=3)
     p.add_argument("--max-pairs-per-template", type=int, default=int(SHARED.get("encoder", {}).get("max_pairs_per_template", 8)))
     p.add_argument("--seed-templates", default=None, help="Optional JSONL of real templates to rotate into issue scenarios.")
@@ -757,6 +801,8 @@ def main() -> None:
                 cache_path=cache_path,
                 parallel=args.parallel,
                 temperature=args.temperature,
+                max_tokens=args.max_tokens or 512,
+                thinking=args.thinking,
                 retries=args.retries,
             )
         rows = []
@@ -803,6 +849,8 @@ def main() -> None:
                 cache_path=cache_path,
                 parallel=args.parallel,
                 temperature=args.temperature,
+                max_tokens=args.max_tokens or 512,
+                thinking=args.thinking,
                 retries=args.retries,
             )
         pairs, pstats = assemble_dedup_records(recs, pp, max_pairs_per_template=args.max_pairs_per_template)
@@ -839,6 +887,8 @@ def main() -> None:
             cache_path=cache_path,
             parallel=args.parallel,
             temperature=args.temperature,
+            max_tokens=args.max_tokens or 1024,
+            thinking=args.thinking,
             retries=args.retries,
         )
     pairs, pstats = assemble_issue_records(recs, pp, seed=args.seed, max_pairs_per_template=args.max_pairs_per_template)

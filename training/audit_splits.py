@@ -33,6 +33,11 @@ RARE_8_KINDS = (
     "deadline",
 )
 
+EXPECTED_SCORES: dict[str, tuple[float, ...]] = {
+    "dedup_pairs": (0.0, 0.9, 1.0),
+    "issue_pairs": (0.0, 0.15, 0.75),
+}
+
 SCORE_BUCKETS = (
     ("0.00-0.25 (neg/hard-neg)", 0.0, 0.25, True),
     ("0.25-0.50 (weak-neg)", 0.25, 0.50, False),
@@ -277,6 +282,15 @@ def audit_splits(
                     scores.append(sc)
             if missing_scores:
                 failures.append(f"{split}_{ds}: {missing_scores} rows missing numeric score")
+            allowed_scores = EXPECTED_SCORES[ds]
+            unexpected = [
+                round(v, 4) for v in scores if not any(abs(v - a) <= 1e-6 for a in allowed_scores)
+            ]
+            if unexpected:
+                sample = sorted(set(unexpected))[:5]
+                failures.append(
+                    f"{split}_{ds}: {len(unexpected)} unexpected score(s) outside {allowed_scores} (sample: {sample})"
+                )
             score_summaries[ds][split] = summarize_scores(scores)
 
     if fallback_hash_rows:
