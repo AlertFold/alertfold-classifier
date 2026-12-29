@@ -462,7 +462,7 @@ def placeholder(node: str) -> str:
 
 def written(text: str, values: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
-    left, counts = iter(values), {}
+    left, known = iter(values), {}
 
     def one(sign):
         if sign[0] == "%%":
@@ -473,16 +473,16 @@ def written(text: str, values: list[str]) -> str:
             return placeholder(value)
         value = next(left, "value")
         name = "{{ count }}" if sign[1] == "d" else "{{ duration }}" if re.search(r"\b(took|after) $", text[:sign.start()]) else placeholder(value)
-        if name != "{{ count }}":
-            return name
-        number = counts.setdefault(value, len(counts) + 1)     # "from 3 to 12", and not the same number twice
-        return name if number == 1 else f"{{{{ count{number} }}}}"
+        # "from 3 to 12", and not the same value for two different ones.
+        same = known.setdefault(name, {})
+        number = same.setdefault(value, len(same) + 1)
+        return name if number == 1 else name.replace(" }}", f"_again{number} }}}}")
 
     return re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text).replace("}}{{", "}} {{")
 
 
 def calls(names: str, code: str):
-    """The calls of these functions in a code of Go, but not the ones inside of a text."""
+    """The calls of these functions in a code of Go or Java, but not the ones inside of a text."""
     return (found for found in re.finditer(rf"{GO}|{names}\(", code) if found[0][0] not in '"`')
 
 
@@ -494,7 +494,7 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     # In one line, what a long text says doesn't look like code.
     before = re.sub(GO, lambda text: text[0].replace("\n", " "), before)
     scopes, following = [{}], {}
-    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=\}}))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
+    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=[{{}}]))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
         if found[0] == "{":
             scopes.append(following)
             following = {}
@@ -502,8 +502,8 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
             scopes = scopes[:-1] or [{}]
         elif found[1] and found[1].strip():
             rest = before[found.end():].lstrip(" \t")
-            # The values of Sprintf can be in the next lines. An if has its condition after the value.
-            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|[^;\"`\n])*", rest)[0]
+            # The values of Sprintf can be in the next lines. An if has its condition after the value, and a block in one line its end.
+            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|\{{[^{{}}\n]*\}}|[^;\"`{{}}\n])*", rest)[0]
             left = [part.split() for part in found[1].split(",") if part.strip()]
             text = go_text(value, shared) if len(left) == 1 else ""
             new = found[2] == ":" or left[0][0] == "var"
@@ -514,9 +514,14 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     return {name: text for scope in scopes for name, text in scope.items()}
 
 
+def without_comments(code: str) -> str:
+    """Go or Java without the comments, but with what looks like one inside of a text."""
+    return re.sub(rf"({GO}|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/", lambda part: part[1] or " ", code, flags=re.S)
+
+
 def go_files(folder) -> dict:
-    """The code of each file, without the comments, but not without what looks like one inside of a text."""
-    return {file: re.sub(rf"({GO}|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/", lambda part: part[1] or " ", file.read_text(), flags=re.S)
+    """The code of each file, without the comments."""
+    return {file: without_comments(file.read_text())
             for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts}
 
 
@@ -535,7 +540,7 @@ def logs(folder):
             if not given or not re.match(GO, given[0]):
                 continue
             text = go_text(given[0], {})
-            text = written(text, given[1:]) if "%" in text else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
+            text = written(text, given[1:]) if call[0].endswith("f(") else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
             if says(text):
                 yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
 
@@ -544,8 +549,8 @@ def strimzi(folder):
     """Its rules, and what its operator warns about: in its log, and in the state of a cluster."""
     yield from prometheus(folder)
     for file in files(folder, ".java"):
-        code = file.read_text()
-        for call in re.finditer(r"LOGGER\.(?:warn|error)(?:Cr|Op)\(|buildWarningCondition\(", code):
+        code = without_comments(file.read_text())
+        for call in calls(r"(?:LOGGER\.(?:warn|error)(?:Cr|Op)|buildWarningCondition)", code):
             given = arguments(code[call.end() - 1:])
             state = call[0].startswith("build")
             texts = [go_text(part, {}) for part in given]

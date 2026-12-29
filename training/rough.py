@@ -41,7 +41,7 @@ KINDS = [(kind, nature, re.compile(words, re.I)) for kind, nature, words in [
 ]]
 ATTACK = re.compile(r"brute.?force|\bscan|probing|flood|dos\b|ddos|injection|exploit|phish|spray|crawl|attempt|traversal|failed (login|auth)|\bbf\b|enumerat", re.I)
 CHANGE = re.compile(r"(disabl|creat|modif|delet|add|remov|chang|assign|grant|updat|attach|made public|expos|archiv|leak)(e|ed|es|ing|ion|ment|s)?\b|\b(secret|credential)s? (leak|expos|found)|\bmfa\b", re.I)
-WEAK = re.compile(r"misconfig|publicly accessible|not (encrypted|enabled|enforced)|without (encryption|mfa|authentication)|weak (cipher|encryption)|open to the internet|insecure|best practice|compliance", re.I)
+WEAK = re.compile(r"misconfig|publicly accessible|not (encrypted|enabled|enforced)|(tls|authentication) not required|without (encryption|mfa|authentication)|weak (cipher|encryption)|open to the internet|insecure|best practice|compliance", re.I)
 
 # Every kind of the guide, so that one without any text is counted too.
 ALL = {kind: nature or "none" for nature, kind in re.findall(r"^\| (?:`(\w+)`|none) \| `([\w-]+)` \|", (ROOT / "data/KINDS.md").read_text(), re.M)}

@@ -455,13 +455,28 @@ formats = [
   ["api/jetstream/advisory/restore_complete.go", "[Restore Complete] {stream} restored {size} bytes", ""],
   ["api/jetstream/advisory/consumer_pause.go", "[Consumer Pause] Consumer: {stream} > {consumer} Paused: {yes}", ""],
   ["api/jetstream/advisory/stream_batch_abandoned.go", "[Batch Abandoned] {stream} abandoned batch {dozen}: {abandoned}", ""],
-  ["monitor/stream.go", "{critical} {stream} Crit:{stream_crit}", ""],
-  ["monitor/consumer.go", "{critical} {consumer} Crit:{consumer_crit}", ""],
-  ["monitor/meta.go", "{critical} {meta} Crit:{meta_crit}", ""],
-  ["monitor/js_account.go", "{critical} {jetstream} Crit:{jetstream_crit}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_leader}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_replicas}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_lag}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_sources}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_silent}", ""],
+  ["monitor/stream.go", "{critical} {stream} Crit:{stream_single}", ""],
+  ["monitor/consumer.go", "{critical} {consumer} Crit:{consumer_behind}", ""],
+  ["monitor/consumer.go", "{critical} {consumer} Crit:{consumer_silent}", ""],
+  ["monitor/meta.go", "{critical} {meta} Crit:{meta_leader}", ""],
+  ["monitor/meta.go", "{critical} {meta} Crit:{meta_peers}", ""],
+  ["monitor/js_account.go", "{critical} {jetstream} Crit:{jetstream_full}", ""],
+  ["monitor/js_account.go", "{critical} {jetstream} Crit:{jetstream_unhealthy}", ""],
   ["monitor/js_account.go", "{warning} {jetstream} Warn:{jetstream_warn}", ""],
-  ["monitor/server.go", "{critical} {broker} Crit:{server_crit}", ""],
-  ["monitor/credentials.go", "{critical} {credential} Crit:{credential_crit}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_disabled}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_open}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_silent}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_restarted}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_cpu}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{server_slow}", ""],
+  ["monitor/server.go", "{critical} {broker} Crit:{broker} {server_certificate}", ""],
+  ["monitor/credentials.go", "{critical} {credential} Crit:{credential_expires}", ""],
+  ["monitor/credentials.go", "{critical} {credential} Crit:{credential_missing}", ""],
   ["monitor/stream.go", "{ok} {stream} OK:{stream_ok}", ""],
 ]
 
@@ -596,14 +611,29 @@ failed = ["Failed"]
 meta = ["JetStream Meta Cluster"]
 jetstream = ["JetStream"]
 credential = ["Credential"]
-stream_crit = ["No leader", "1 replicas offline", "1 replicas lagged", "2 replicas inactive", "Expected 3 replicas got 2", "Mirror Lag 5210", "1 sources are inactive", "2 sources are lagged", "No messages", "Last message 2h31m0s ago", "Stream is not clustered"]
+stream_leader = ["No leader"]
+stream_replicas = ["1 replicas offline", "1 replicas lagged", "2 replicas inactive", "Expected 3 replicas got 2"]
+stream_lag = ["Mirror Lag 5210", "Mirror Lag 812"]
+stream_sources = ["1 sources are inactive", "2 sources are lagged"]
+stream_silent = ["No messages", "Last message 2h31m0s ago"]
+stream_single = ["Stream is not clustered"]
 stream_ok = ["3 current replicas", "1204 messages"]
-consumer_crit = ["Ack Pending: 1000", "Unprocessed Messages: 48210", "Redelivered: 312", "Waiting Pulls: 0", "Last delivery 1h6m0s ago", "Last ack 42m0s ago", "No acks", "No deliveries"]
-meta_crit = ["No leader", "1 offline", "1 not current", "2 lagged more than 100 ops", "1 inactive more than 1m0s", "2 peers of expected 3"]
-jetstream_crit = ["94% storage", "96% memory", "91% streams", "3 unhealthy streams", "storage: exceed server limits"]
+consumer_behind = ["Ack Pending: 1000", "Unprocessed Messages: 48210", "Redelivered: 312", "Waiting Pulls: 0"]
+consumer_silent = ["Last delivery 1h6m0s ago", "Last ack 42m0s ago", "No acks", "No deliveries"]
+meta_leader = ["No leader"]
+meta_peers = ["1 offline", "1 not current", "2 lagged more than 100 ops", "1 inactive more than 1m0s", "2 peers of expected 3"]
+jetstream_full = ["94% storage", "96% memory", "91% streams", "storage: exceed server limits"]
+jetstream_unhealthy = ["3 unhealthy streams", "1 unhealthy streams"]
 jetstream_warn = ["82% storage", "78% memory", "80% consumers"]
-server_crit = ["JetStream not enabled", "TLS not required", "Authentication not required", "no data received", "Up 42.00s", "CPU 97.00", "Slow Consumers 14.00", "nats-0 TLS certificate expires in 71h12m0s (expires_at=2027-01-01T00:00:00Z)"]
-credential_crit = ["expires sooner than 7d0h0m0s", "credential not accessible"]
+server_disabled = ["JetStream not enabled"]
+server_open = ["TLS not required", "Authentication not required"]
+server_silent = ["no data received"]
+server_restarted = ["Up 42.00s", "Up 118.00s"]
+server_cpu = ["CPU 97.00", "CPU 92.00"]
+server_slow = ["Slow Consumers 14.00", "Slow Consumers 3.00"]
+server_certificate = ["TLS certificate expires in 71h12m0s (expires_at=2027-01-01T00:00:00Z)", "TLS certificate expires in 23h5m0s (expires_at=2026-12-30T00:00:00Z)"]
+credential_expires = ["expires sooner than 7d0h0m0s", "expires sooner than 24h0m0s"]
+credential_missing = ["credential not accessible"]
 
 [values.package]
 name = ["openssl", "linux-image-amd64", "nginx", "postgresql-17", "curl", "openssh-server", "libc6"]

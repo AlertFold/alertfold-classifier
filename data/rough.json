@@ -1,18 +1,18 @@
 {
- "sources": "50c1e7d617da",
- "texts": 50541,
- "taken": 20771,
- "formats": 266,
- "variations": 3098,
- "unknown variations": 206,
+ "sources": "d43956002341",
+ "texts": 50555,
+ "taken": 20785,
+ "formats": 281,
+ "variations": 3161,
+ "unknown variations": 214,
  "right": 0.58,
- "unknown": 8605,
+ "unknown": 8609,
  "kinds": {
   "installed": {
    "nature": "update",
-   "texts": 107,
+   "texts": 106,
    "variations": 162,
-   "sources": 23
+   "sources": 22
   },
   "available": {
    "nature": "update",
@@ -40,14 +40,14 @@
   },
   "deadline": {
    "nature": "task",
-   "texts": 328,
-   "variations": 93,
-   "sources": 34
+   "texts": 330,
+   "variations": 99,
+   "sources": 35
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 395,
-   "variations": 130,
+   "texts": 397,
+   "variations": 157,
    "sources": 49
   },
   "other": {
@@ -58,8 +58,8 @@
   },
   "no-data": {
    "nature": "outage",
-   "texts": 469,
-   "variations": 34,
+   "texts": 471,
+   "variations": 45,
    "sources": 42
   },
   "job-failed": {
@@ -70,7 +70,7 @@
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 576,
+   "texts": 577,
    "variations": 221,
    "sources": 51
   },
@@ -106,20 +106,20 @@
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 2261,
-   "variations": 61,
+   "texts": 2249,
+   "variations": 60,
    "sources": 70
   },
   "down": {
    "nature": "outage",
-   "texts": 3394,
-   "variations": 79,
+   "texts": 3397,
+   "variations": 83,
    "sources": 66
   },
   "misconfiguration": {
    "nature": "vulnerability",
-   "texts": 3672,
-   "variations": 19,
+   "texts": 3673,
+   "variations": 7,
    "sources": 28
   },
   "intrusion": {
@@ -130,14 +130,14 @@
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5455,
-   "variations": 57,
+   "texts": 5457,
+   "variations": 76,
    "sources": 62
   },
   "errors": {
    "nature": "degradation",
-   "texts": 11580,
-   "variations": 211,
+   "texts": 11590,
+   "variations": 212,
    "sources": 88
   }
  }
