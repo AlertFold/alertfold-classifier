@@ -1,9 +1,9 @@
 {
- "sources": "b3c5aef73fdc",
- "texts": 47635,
- "taken": 17865,
- "formats": 235,
- "variations": 2676,
+ "sources": "44a7f9728a2f",
+ "texts": 47636,
+ "taken": 17866,
+ "formats": 236,
+ "variations": 2695,
  "unknown variations": 208,
  "right": 0.57,
  "unknown": 8464,
@@ -64,7 +64,7 @@
   },
   "other": {
    "nature": "none",
-   "texts": 453,
+   "texts": 451,
    "variations": 28,
    "sources": 18
   },
@@ -112,7 +112,7 @@
   },
   "down": {
    "nature": "outage",
-   "texts": 3171,
+   "texts": 3172,
    "variations": 51,
    "sources": 38
   },
@@ -136,9 +136,9 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10278,
-   "variations": 165,
-   "sources": 57
+   "texts": 10280,
+   "variations": 184,
+   "sources": 58
   }
  }
 }

@@ -368,6 +368,13 @@ func run() {
             for turn in range(9):
                 one, two = (int(number) for number in re.findall(r"\b\d+\b", fill(template, str(turn))))
                 self.assertTrue(one < two if first == "<" else one > two, fill(template, str(turn)))
+        for text, given, order in (("Expanded from %d to %d; %d is greater than %d", "abcb", lambda a, b, c, d: a < b == d < c), ("%d is greater than %d; %d is greater than %d", "abcd", lambda a, b, c, d: a > b != d < c)):
+            for turn in range(9):
+                filled = fill(gather.written(text, [f"some{letter}" for letter in given]), str(turn))
+                self.assertTrue(order(*map(int, re.findall(r"\d+", filled))), filled)
+        contradiction = "{{ a_count }} is greater than {{ b_count }}, {{ b_count }} is greater than {{ a_count }}"
+        self.assertEqual(gather.in_order(contradiction), contradiction)
+        self.assertEqual(fill(gather.written("Wanted version (%s) is newer than the used version (%s). It stays at (%s)", ["wantedVersion", "version", "currentVersion"]), "x"), "Wanted version (13.4.1) is newer than the used version (2.8.0). It stays at (2.8.0)")
         self.assertRegex(fill(gather.written("resize of pod %s from %d to %s", ["pod", "old", "cpu"]), "x"), r"from \d+ to \d+$")
         self.assertRegex(fill(gather.written("failing over from %s to %s", ["size", "pod"]), "x"), r"from (shop|billing)-\S+ to (shop|billing)-\S+$")
         self.assertRegex(fill(gather.written("moved from %s to %s", ["old", "new"]), "x"), "from [a-z]+ to [a-z]+$")
@@ -388,7 +395,7 @@ func run() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Failed to renew certificate installed on gateway": "errors", "Certificate issued": "success", "Maintenance of the database cluster in rack 12 has failed": "errors", "Maintenance of the database cluster": "other", "db-1 is in maintenance while configured as failover": "other", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):
