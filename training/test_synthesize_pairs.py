@@ -1,0 +1,241 @@
+"""CPU-only unit tests for training/synthesize_pairs.py (mocked qwen4 HTTP, zero GPU)."""
+
+from __future__ import annotations
+
+import http.server
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from typing import Any
+
+import split_dataset as sd
+import synthesize_pairs as sp
+from log_preprocessor import LogPreprocessor
+
+
+def _dedup_payload(i: int) -> dict[str, Any]:
+    return {
+        "firing_text": f"Backup job nightly-{i} failed on host app-{i} (10.0.0.{i % 200 + 1}): timeout",
+        "paraphrase_text": f"Nightly backup nightly-{i} failed with timeout on app-{i} at 10.0.0.{i % 200 + 1}",
+        "cross_tool_paraphrase_text": f"Cronicle Job Failed: nightly-{i} on app-{i} Error: connection timed out",
+        "resolved_text": f"Backup job nightly-{i} succeeded on host app-{i} (10.0.0.{i % 200 + 1})",
+        "distinct_negative_text": f"Host app-{i} CPU load average exceeded 12.5 for 10 minutes",
+    }
+
+
+def _issue_payload(i: int) -> dict[str, Any]:
+    services = ["checkout", "billing", "orders", "auth", "search", "catalog", "ledger", "notify", "profile", "gateway"]
+    db_faults = ["connection slots reserved", "wal archive backlog", "lock wait timeout", "deadlock detected", "temp space exhausted", "replication lag high", "checkpoint stalled", "buffer cache miss", "vacuum wraparound risk", "max connections reached"]
+    api_faults = ["sql acquire timeout", "grpc deadline exceeded", "thread pool saturated", "circuit breaker tripped", "retry storm detected", "queue overflow error", "oom kill imminent", "worker exit abnormal", "heap gc pause", "socket hangup error"]
+    svc = services[i % len(services)]
+    dbf = db_faults[i % len(db_faults)]
+    apf = api_faults[i % len(api_faults)]
+    return {
+        "incident_summary": f"{svc} {dbf} cascading to API and ingress.",
+        "root_kind": "capacity",
+        "positive_events": [
+            {"layer": "db", "format": "db_log", "kind": "capacity", "raw_log": f"postgres {svc}: {dbf} on node 10.1.0.{i + 1}"},
+            {"layer": "api", "format": "json_log", "kind": "errors", "raw_log": f"{svc} service: {apf} handling request"},
+            {"layer": "ingress", "format": "nginx", "kind": "errors", "raw_log": f"nginx upstream {svc}: 504 gateway timeout to 10.2.0.{i + 1}:8080"},
+            {"layer": "k8s", "format": "k8s_event", "kind": "redundancy", "raw_log": f"Deployment {svc} readiness probe failed, 1/3 replicas ready"},
+            {"layer": "ops", "format": "syslog", "kind": "success", "raw_log": f"healthcheck cron tick {svc} completed successfully"},
+        ],
+        "hard_negatives": [
+            {"unrelated_root_cause": "auth brute force", "layer": "db", "format": "db_log", "kind": "attack", "raw_log": f"postgres {svc}: repeated failed login brute force from 198.51.100.{i + 1}"},
+            {"unrelated_root_cause": "tls expiry", "layer": "api", "format": "json_log", "kind": "deadline", "raw_log": f"{svc}: client TLS certificate expires in {i + 2} days"},
+            {"unrelated_root_cause": "config reload", "layer": "ingress", "format": "nginx", "kind": "deploy-failed", "raw_log": f"nginx {svc}: config reload failed, keeping previous config"},
+            {"unrelated_root_cause": "image update", "layer": "k8s", "format": "k8s_event", "kind": "available", "raw_log": f"Watchtower {svc}: new image v2.4.{i} available"},
+            {"unrelated_root_cause": "disk smart", "layer": "db", "format": "db_log", "kind": "hardware", "raw_log": f"nvme0n1 {svc}: SMART uncorrectable media error detected"},
+            {"unrelated_root_cause": "cron skip", "layer": "ops", "format": "syslog", "kind": "job-failed", "raw_log": f"logrotate {svc}: weekly archive job exited with code 2"},
+        ],
+    }
+
+
+class _MockQwenServer:
+    def __init__(self, handler_fn: Any) -> None:
+        self.calls = 0
+        parent = self
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt: str, *args: Any) -> None:
+                return
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                parent.calls += 1
+                resp_obj = handler_fn(parent.calls, body)
+                raw = json.dumps(resp_obj).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), _Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self._thread.start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class TestSynthesizePairs(unittest.TestCase):
+    def test_format_catalog_covers_151_formats(self) -> None:
+        cat = sp.load_format_catalog()
+        self.assertEqual(len(cat), 151)
+
+    def test_dedup_assembly_cache_resume_and_malformed_drop(self) -> None:
+        pp = LogPreprocessor()
+        catalog = sp.load_format_catalog()
+        seeds = sp._build_dedup_seeds(catalog, count=4, seed=7)
+
+        def _respond(call_n: int, body: dict[str, Any]) -> dict[str, Any]:
+            # Force malformed output for seed #1 on all attempts to verify retry + drop counter.
+            prompt = body["messages"][1]["content"]
+            if "Format A (" in prompt and seeds[0]["seed_formats"][0].split("::")[0] in prompt and call_n <= 4:
+                return {"choices": [{"message": {"content": "{not valid json"}}]}
+            idx = sum(1 for ch in prompt if ch == ":") % 90 + call_n
+            return {"choices": [{"message": {"content": json.dumps(_dedup_payload(idx))}}]}
+
+        srv = _MockQwenServer(_respond)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                cache_p = Path(tmp) / "dedup_cache.jsonl"
+                recs, st1 = sp._run_pool(
+                    seeds,
+                    prompt_tag=sp.DEDUP_PROMPT_TAG,
+                    model_cfg={"model": "mock-qwen4"},
+                    url=srv.url,
+                    headers={},
+                    system_prompt="sys",
+                    schema=sp.DEDUP_V2_SCHEMA,
+                    schema_name="dedup_synthesis_v2",
+                    validator_cls=sp.DedupSynthesisV2,
+                    post_validator=sp.validate_dedup_v2,
+                    cache_path=cache_p,
+                    parallel=1,
+                    temperature=0.7,
+                    retries=1,
+                )
+                self.assertEqual(st1["generated"], 3)
+                self.assertEqual(st1["dropped_malformed"], 1)
+                calls_after_run1 = srv.calls
+
+                pairs, pstats = sp.assemble_dedup_records(recs, pp, max_pairs_per_template=8)
+                self.assertEqual(set(pstats["by_score"]), {"0.0", "0.9", "1.0"})
+                self.assertIn("cross_tool_paraphrase", pstats["by_type"])
+                self.assertIn("firing_resolved", pstats["by_type"])
+                self.assertIn("hard_negative_distinct", pstats["by_type"])
+                self.assertTrue(all(p["template_hash_a"] and p["template_hash_b"] and p["incident_id"] for p in pairs))
+
+                # Second run on cached 3 seeds MUST make 0 extra HTTP calls.
+                recs2, st2 = sp._run_pool(
+                    seeds[1:],
+                    prompt_tag=sp.DEDUP_PROMPT_TAG,
+                    model_cfg={"model": "mock-qwen4"},
+                    url=srv.url,
+                    headers={},
+                    system_prompt="sys",
+                    schema=sp.DEDUP_V2_SCHEMA,
+                    schema_name="dedup_synthesis_v2",
+                    validator_cls=sp.DedupSynthesisV2,
+                    post_validator=sp.validate_dedup_v2,
+                    cache_path=cache_p,
+                    parallel=1,
+                    temperature=0.7,
+                    retries=1,
+                )
+                self.assertEqual(st2["cache_hits"], 3)
+                self.assertEqual(st2["generated"], 0)
+                self.assertEqual(srv.calls, calls_after_run1)
+                self.assertEqual(len(recs2), 3)
+        finally:
+            srv.close()
+
+    def test_issue_pairs_incident_id_and_zero_leakage_split(self) -> None:
+        pp = LogPreprocessor()
+        catalog = sp.load_format_catalog()
+        seeds = sp._build_issue_seeds(catalog, count=10, seed=11)
+        recs = [
+            {
+                "seed_id": s["seed_id"],
+                "prompt_tag": sp.ISSUE_PROMPT_TAG,
+                "model_id": "mock-qwen4",
+                "source_system": "synth:issue",
+                "seed_formats": s["seed_formats"],
+                "parsed": _issue_payload(i),
+            }
+            for i, s in enumerate(seeds)
+        ]
+        pairs, pstats = sp.assemble_issue_records(recs, pp, seed=11, max_pairs_per_template=8)
+        self.assertEqual(set(pstats["by_score"]), {"0.0", "0.15", "0.75"})
+        self.assertGreater(pstats["unique_formats_covered"], 20)
+        # Ensure none-nature `success` event never enters a 0.75 same_incident pair.
+        for p in pairs:
+            if p["score"] == 0.75:
+                self.assertNotIn("completed successfully", p["a"] + p["b"])
+
+        # Dry-run split_dataset.py confirming zero template_hash/incident_id overlap & degree <= 8.
+        templates = []
+        seen_h = set()
+        for p in pairs:
+            inc = None if p["score"] == 0.0 else p["incident_id"]
+            for txt, th in ((p["a"], p["template_hash_a"]), (p["b"], p["template_hash_b"])):
+                if th not in seen_h:
+                    seen_h.add(th)
+                    templates.append({"raw_message": txt, "template_hash": th, "kind": "errors", "incident_id": inc})
+        splits = sd.split_templates(templates, val_ratio=0.20, test_ratio=0.20, seed=42)
+        sd.assert_zero_leakage(splits)
+        t2s = {r["template_hash"]: name for name, rows in splits.items() for r in rows}
+        capped = sd.split_and_cap_pairs(pairs, t2s, max_pairs_per_template=8, label="issue_test")
+        self.assertGreater(len(capped["train"]), 0)
+        self.assertGreater(len(capped["val"]), 0)
+        self.assertGreater(len(capped["test"]), 0)
+        for split_rows in capped.values():
+            deg: dict[str, int] = {}
+            for p in split_rows:
+                deg[p["template_hash_a"]] = deg.get(p["template_hash_a"], 0) + 1
+                deg[p["template_hash_b"]] = deg.get(p["template_hash_b"], 0) + 1
+            self.assertTrue(all(v <= 8 for v in deg.values()))
+
+    def test_conditional_rare_kind_backfill_gaps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            matched = Path(tmp) / "matched.json"
+            matched.write_text(
+                json.dumps(
+                    {
+                        "matched_by_kind": {
+                            "success": 400,
+                            "other": 510,
+                            "available": 490,
+                            "installed": 500,
+                            "action-needed": 300,
+                            "redundancy": 500,
+                            "no-data": 480,
+                            "deadline": 495,
+                        }
+                    }
+                )
+            )
+            labeled = Path(tmp) / "labeled.jsonl"
+            labeled.write_text(
+                "\n".join(json.dumps({"kind": "no-data", "row_count": 25}) for _ in range(1)) + "\n"
+            )
+            gaps = sp.compute_rare_backfill_gaps([labeled], matched, floor=500)
+            self.assertEqual(gaps["success"], 100)
+            self.assertEqual(gaps["other"], 0)
+            self.assertEqual(gaps["available"], 10)
+            self.assertEqual(gaps["installed"], 0)
+            self.assertEqual(gaps["action-needed"], 200)
+            self.assertEqual(gaps["redundancy"], 0)
+            self.assertEqual(gaps["no-data"], 0)  # 480 + 25 = 505 >= 500
+            self.assertEqual(gaps["deadline"], 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
