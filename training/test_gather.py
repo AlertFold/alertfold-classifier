@@ -8,9 +8,10 @@ import unittest
 from pathlib import Path
 
 import gather
-from fill import APPS, WORDS, fill, unfilled, values
+from fill import APPS, WORDS, fill, one_branch, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import MAIL, WANTED, assigned, calls, clean, english, events, failures, go_text, message, parameters, rule_texts, same, says, value, yunohost
+from gather import MAIL, WANTED, assigned, calls, clean, english, events, failures, falco, go_text, message, parameters, percona, rule_texts, same, says, value, yunohost
+from raw import SOURCES
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -186,6 +187,9 @@ class Clean(unittest.TestCase):
         self.assertEqual(value('  summary: ""\n  description: It is down', "summary", "description"), "It is down")
 
     def test_kinds(self):
+        ban = "The IP 198.51.100.23 has just been banned by Fail2Ban after 7 attempts against sshd"
+        self.assertEqual(kind({"source": "fail2ban/fail2ban", "title": "[Fail2Ban] sshd: banned 198.51.100.23 from edge-1", "summary": ban}), ("attack", "security"))
+        self.assertEqual(kind({"source": "fail2ban/fail2ban", "title": "[Fail2Ban] sshd: stopped on edge-1", "summary": "The jail sshd has been stopped."}), ("other", "none"))
         for title, wanted in {"PortScan": "attack", "FailedLogin": "attack", "DDoS on edge-1": "attack", "MFADisabled": "sensitive-change"}.items():
             self.assertEqual(kind({"title": title, "summary": "", "source": "crowdsecurity/hub"})[0], wanted, title)
         self.assertEqual(kind({"title": "Certificate expires in 7 days", "summary": "", "source": ""})[0], "deadline")
@@ -362,6 +366,16 @@ func run() {
             self.assertNotRegex(fill("Scaled from {{ count }} to {{ count_again2 }}", str(turn)), r"from (\d+) to \1$")
         self.assertEqual(clean("Check your <a href='x'>settings</a>. It <b>fails</b> now", None), "Check your settings. It fails now")
 
+    def test_states(self):
+        self.assertRegex(fill("Pool is in {{ $labels.pool_state }} state"), "in (failed|degraded|unknown) state")
+        self.assertRegex(fill("Node has {{ $labels.condition }}"), "has (Disk|Memory)Pressure")
+        self.assertRegex(fill("Many HTTP {{ $labels.status }} errors"), "HTTP 50[03] errors")
+        self.assertRegex(fill("HTTP probe failed: the pod is in {{ $labels.phase }}"), "in (failed|degraded|unknown)$")
+        self.assertRegex(fill("HTTP probe failed because the backend is in {{ $labels.status }} state"), "in (failed|degraded|unknown) state$")
+        self.assertRegex(fill("HTTP {{ $labels.status }} errors, below 500 errors", "HTTP {{ $labels.status }} errors, below 500 errors"), "^HTTP 50[03] errors")
+        self.assertRegex(fill("HTTP check of a node with {{ $labels.condition }}"), "with (Disk|Memory)Pressure$")
+        self.assertRegex(fill("It answers {{ $labels.status_code }}"), r"\d+$")
+
     def test_numbers_in_python(self):
         self.assertEqual(message(ast.parse("10 % 3", mode="eval").body), "{{ value }}")
         many = gather.written(" ".join(["%d"] * 11), [f"some{number}" for number in range(11)])
@@ -487,6 +501,72 @@ for host in hosts:
     report.status_extended = "Not one"
 """
         self.assertEqual(failures(ast.parse(code).body), ["First", "Second", "Third", "Fourth"])
+
+
+    def test_each_source_is_there_once(self):
+        names = [source["name"] for source in SOURCES["repository"] + SOURCES["dataset"]]
+        self.assertEqual([name for name in names if names.count(name) > 1], [])
+
+    def test_text_that_helm_writes(self):
+        self.assertEqual(fill('{{ "{{ $value }} partitions of {{ $labels.topic }}" }}', None), fill("{{ $value }} partitions of {{ $labels.topic }}", None))
+        two = '{{ "first" }} and {{ "second" }}'
+        self.assertNotIn('first" }}', fill(two, None))
+        self.assertIn("x", fill('{{ with "a" | query }}x{{ end }} and {{ with "b" | query }}y{{ end }}', None))
+        usual = """above {{ with printf "limit{name='%s'}" .Labels.name | query }}{{ . | first | value }}{{ else }}{{ "80" }}{{ end }}% now"""
+        self.assertEqual(fill(usual, "x"), "above 80% now")
+        self.assertEqual(fill(usual.replace('{{ "80" }}', "80"), "x"), "above 80% now")
+        self.assertEqual(fill(usual.replace('{{ "80" }}', ' {{- "80" -}} '), "x"), "above 80% now")
+        self.assertEqual(fill(r'{{ "say \"hi\" to {{ $labels.pod }}" }}', None), f'say "hi" to {values("pod")[0]}')
+        asks = """running for {{ with printf "query{hostname='%s'}" .Labels.hostname | query }}{{ . | first | value | printf "%.2f" }} seconds{{ end }}"""
+        self.assertFalse(unfilled(fill(asks, None)), fill(asks, None))
+        self.assertTrue(fill(asks, None).endswith(" seconds"))
+
+    def test_fields_of_falco(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "rules.yaml").write_text("- a text\n- list: some\n- rule: Namespace\n  output: Namespace change (setns) by a program (user=%user.name)\n- rule: Backdoor\n  output: SSHD loaded %fd.name with parent %proc.pname below %proc.aname[2] of %user.name | file=%fd.name\n")
+            self.assertEqual(list(falco(Path(folder))), [("Namespace", "Namespace change (setns) by a program"), ("Backdoor", "SSHD loaded {{ file }} with parent {{ process }} below {{ process }} of {{ value }}")])
+        for text in ("more than [[ .threshold ]]%", "loaded %fd.name", "%sIsDown"):
+            self.assertTrue(unfilled(text), text)
+
+    def test_one_branch(self):
+        channel = "Channel: {{ with $labels.channel }}{{ . }}{{ else }}{{ with $labels.job }}{{ . }}{{ else }}(default){{ end }}{{ end }}"
+        for text, wanted in {channel: "Channel: {{ $labels.channel }}", "{{ if a }}x{{ else if b }}y{{ else }}z{{ end }} now": "x now", "{{- if a -}}{{- else -}}y{{- end }}": "y", "{{ if a }}{{ else if b }}y{{ else }}z{{ end }}": "y", "{{ if a }}{{ else if b }} {{ else }}z{{ end }}": "z", "{{ if a }}x{{ end }}": "{{ if a }}x{{ end }}"}.items():
+            self.assertEqual(one_branch(text), wanted)
+        self.assertEqual(fill('{{ with "a" | query }}{{ if . }}OK{{ else }}{{ "fallback" }}{{ end }}{{ end }}', "x"), "OK")
+        self.assertRegex(fill("parent {{ process }} running {{ cmdline }}", "x"), "^parent (nginx|postgres|bash|python3) running (curl|cat|ls) ")
+
+    def test_protection_from_ddos(self):
+        for title, wanted in {"DDoS Protection is blocking a lot of requests": "attack", "DDoS Protection has started kicking in": "attack", "DDoS protection is not enabled for shop": "misconfiguration", "Network issue of the DDoS Protection Services": "unreachable"}.items():
+            self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
+
+    def test_templates_of_percona(self):
+        template = """
+templates:
+  - name: pmm_mysql_down
+    summary: MySQL down
+    params:
+      - name: threshold
+        value: 80
+    annotations:
+      summary: MySQL down ({{ $labels.service_name }})
+      description: |-
+        MySQL {{ $labels.service_name }} is down, more than [[ .threshold ]]%.
+
+        Remediation steps:
+          1. Look at the log.
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "mysql_down.yml").write_text(template)
+            down = "MySQL {{ $labels.service_name }} is down, more than 80%."
+            self.assertEqual(list(percona(Path(folder))), [("MySQL down", down), ("MySQL down ({{ $labels.service_name }})", down)])
+            (Path(folder) / "mysql_down.yml").write_text(template.replace("value: 80", "value: 600").replace("is down, more than [[ .threshold ]]%.", "is above the defined threshold of [[ .threshold ]]secs. Current value is {{ $value }}secs."))
+            lag = next(percona(Path(folder)))[1]
+            (Path(folder) / "mysql_down.yml").write_text(template.replace("[[ .threshold ]]%.", "[[.threshold]]%. VALUE = {{ $value }}").replace("    params:", "    expr: mysql_up == bool 0\n    params:"))
+            self.assertEqual(next(percona(Path(folder)))[1], "MySQL {{ $labels.service_name }} is down, more than 80%. VALUE = 1")
+            for without in ("", "        value: null\n"):
+                (Path(folder) / "mysql_down.yml").write_text(template.replace("        value: 80\n", without))
+                self.assertIn("more than [[ .threshold ]]%", next(percona(Path(folder)))[1])
+            self.assertGreater(int(re.search(r"is (\d+)secs", fill(lag, lag))[1]), 600)
 
 
 if __name__ == "__main__":
