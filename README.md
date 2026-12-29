@@ -13,7 +13,7 @@ The image has the model in it, for `amd64` and `arm64`. It needs no volume and n
 ```yaml
 services:
   classifier:
-    image: ghcr.io/alertfold/alertfold-classifier:0.1.0   # [TBD: final release tag]
+    image: ghcr.io/alertfold/alertfold-classifier:0.0.2
     restart: unless-stopped
     networks: [classifier]    # only shared with AlertFold, and `internal: true`
     read_only: true
@@ -33,16 +33,14 @@ curl localhost:8090/v1/classify -H 'content-type: application/json' \
   -d '{"title": "Nightly backup failed on db-1", "summary": "exit code 1"}'
 ```
 
-Example response shape *(replace values from `ettin17m_v2` once built)*:
-
 ```json
 {
   "nature": "task",
-  "probability": 0.0,
+  "probability": 0.953,
   "model": "ettin17m_v2",
   "kind": "job-failed",
-  "kind_probability": 0.0,
-  "temperature": 1.0
+  "kind_probability": 0.779,
+  "temperature": 0.9334
 }
 ```
 
@@ -95,11 +93,11 @@ In a single forward pass, it outputs:
 | Model | Nature Acc (6-nat non-`none`, n = 4,810) | Macro F1 | `acc@0.80` (cov) | ECE |
 |---|---|---|---|---|
 | `0.0.1` (`LEAF-MT`) | 65.9% | 0.627 | 83.6% (50.5%) | 0.080 |
-| `ettin17m_v2` (6-nat renorm) | `[TBD]%` | `[TBD]` | `[TBD]% ([TBD]%)` | `[TBD]` |
-| `ettin17m_v2` (full 7-nat, n = 5,104) | `[TBD]%` | `[TBD]` | `[TBD]% ([TBD]%)` | `[TBD]` |
+| `ettin17m_v2` (6-nat renorm) | 88.7% | 0.849 | 95.8% (81.2%) | 0.009 |
+| `ettin17m_v2` (full 7-nat, n = 5,104) | 86.9% | 0.823 | 95.4% (78.0%) | 0.016 |
 
-`ettin17m_v2` full-head metrics on `test_templates.jsonl`: Kind Macro F1 `[TBD]`, Dedup AUC
-`[TBD]`, Issue AUC `[TBD]`, `kind_temperature = [TBD]`.
+`ettin17m_v2` full-head metrics on `test_templates.jsonl`: Kind Macro F1 `0.688`, Dedup AUC
+`0.713` (F1 `0.904`), Issue AUC `0.732`, `kind_temperature = 0.9334`.
 
 ### Original 292-alert test set (`dist/dataset/test.jsonl`)
 
@@ -107,8 +105,8 @@ In a single forward pass, it outputs:
 |---|---|---|---|
 | Rules with keywords | 57% | — | — |
 | `0.0.1` (`LEAF-MT`) | 88.7% / 90.8% | 0.880 | 96.3% / 97.5% (82.9%) |
-| `ettin17m_v2` (6-nat renorm) | `[TBD]% / [TBD]%` | `[TBD]` | `[TBD]% ([TBD]%)` |
-| `ettin17m_v2` (clean slice: 292 − 24 overlap = 268) | `[TBD]% / [TBD]%` | `[TBD]` | `[TBD]% ([TBD]%)` |
+| `ettin17m_v2` (6-nat renorm) | 81.8% / 84.6% | 0.804 | 92.7% / 94.2% (70.5%) |
+| `ettin17m_v2` (clean slice: 292 − 25 overlap = 267) | 81.6% / 84.6% | 0.802 | 94.0% / 95.7% (68.9%) |
 
 Training templates were labeled into the 22-kind taxonomy (`data/KINDS.md`) using a multi-family
 jury (8 annotator families + 3-way frontier arbitration on splits) with strict template-hash
@@ -124,7 +122,7 @@ scripts/image.sh        # builds and tests the container image; `publish` pushes
 ```
 
 *(Note: `tests/service.rs` tests the legacy `0.0.1` `card.json` bundle in `models/small`, which is
-not committed. Before running `scripts/image.sh` for a `0.1.0` release, copy the `ettin17m_v2`
+not committed. Before running `scripts/image.sh` for a `0.0.2` release, copy the `ettin17m_v2`
 bundle into `models/small` or update `Dockerfile`'s `COPY models/small /models/small`.)*
 
 ## Train it again
