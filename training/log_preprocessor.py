@@ -244,14 +244,19 @@ class LogPreprocessor:
             raw_ids = self._head_tail(raw_ids, budget)
             input_ids = list(tokenizer.build_inputs_with_special_tokens(raw_ids))
         else:
-            tokenizer.no_truncation()
-            full_ids = list(tokenizer.encode(text, add_special_tokens=True).ids)
+            if hasattr(tokenizer, "no_truncation"):
+                tokenizer.no_truncation()
+            enc_full = tokenizer.encode(text, add_special_tokens=True)
+            full_ids = list(enc_full.ids if hasattr(enc_full, "ids") else enc_full)
             if len(full_ids) <= self.max_length:
                 input_ids = full_ids
             else:
-                raw_ids = list(tokenizer.encode(text, add_special_tokens=False).ids)
-                probe_full = list(tokenizer.encode("a", add_special_tokens=True).ids)
-                probe_raw = list(tokenizer.encode("a", add_special_tokens=False).ids)
+                enc_raw = tokenizer.encode(text, add_special_tokens=False)
+                enc_pf = tokenizer.encode("a", add_special_tokens=True)
+                enc_pr = tokenizer.encode("a", add_special_tokens=False)
+                raw_ids = list(enc_raw.ids if hasattr(enc_raw, "ids") else enc_raw)
+                probe_full = list(enc_pf.ids if hasattr(enc_pf, "ids") else enc_pf)
+                probe_raw = list(enc_pr.ids if hasattr(enc_pr, "ids") else enc_pr)
                 num_special = max(len(probe_full) - len(probe_raw), 0)
                 budget = max(self.max_length - num_special, 1)
                 prefix_len = (
