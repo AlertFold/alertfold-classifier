@@ -320,6 +320,11 @@ func run() {
             self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
         for code, wanted in (('var message string = "Typed one"', "Typed one"), ('message := "first part " +\n\t"second part"', "first part second part"), ('message := "first part " +\n\tdisk.Name + " is full"\nother := 1', "first part {{ disk }} is full")):
             self.assertEqual(assigned(f"{code}\n", {})["message"], wanted, code)
+        # The braces of a value are no block.
+        for code, wanted in (('if message := fmt.Sprintf("Pod %s failed", Pod{}.Name); bad {', "Pod {{ Pod }} failed"), ('if message := "Inner one"; x == (T{a: U{}}) {', "Inner one"), ('if message := "Inner one"; same([]string{"a"}, struct{}{}) {', "Inner one"),
+                             ('x := []T{\n\t{A: 1},\n\t{B: 2},\n}', "Outer one"), ('if bad {\n\tmessage := "Inner one"\n\tx := T{a: U{}}', "Inner one"), ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"', "Inner one"),
+                             ('x := Funcs{Add: func(pod any) {\n\tmessage := "Inner one"\n}, Other: 1}', "Outer one"), ('message = "Second one"; if y == 2 {', "Second one")):
+            self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
         # What an if declares before its condition is there in its else, too.
         for code, wanted in (('if message := "Inner one"; bad {\n} else {', "Inner one"), ('if message := "Inner one"; bad {\n} else if worse {\n} else {', "Inner one"), ('if bad {\n\tmessage := "Inner one"\n} else {', "Outer one"), ('if message := "Inner one"; bad {\n} else {\n}', "Outer one")):
             self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
