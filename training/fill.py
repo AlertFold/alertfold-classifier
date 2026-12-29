@@ -71,9 +71,31 @@ def values(name: str) -> list[str]:
     return APPS
 
 
+HIGH = re.compile(r"\b(high|above|exceed\w*|more than|over(?! ?(?:\d|the\b))|full|filling|too (much|many)|greater)\b", re.I)
+LOW = re.compile(r"\b(low|below|less|fewer|free|remaining|left)\b", re.I)
+
+
+def percents(key: str, rest: str, of_a_limit: bool) -> list[str] | None:
+    """Percentages that fit what the alert says: a high usage isn't 3%. None if it says nothing, or both."""
+    said = re.match(r"\s?%?\s(?:of \w+ )?(?:is |are )?(?:(free|left|remaining|available|idle)|full|used|usage|in use)\b", rest)
+    alert = re.sub(r"([a-z])([A-Z])", r"\1 \2", re.sub(r"\{[^{}]*\}", " ", key))
+    high, low = (not said[1], bool(said[1])) if said else (bool(HIGH.search(alert)), bool(LOW.search(alert)))
+    if high == low:
+        return None
+    return (["80", "75"] if of_a_limit else ["96", "98"]) if high else (["10", "15"] if of_a_limit else ["3", "4"])
+
+
+def positional(text: str) -> str:
+    """The %s of Jsonnet, whose values are in another place: a limit or a time. After a word, it is something optional."""
+    text = re.sub(r"(?<![^\s(])%[sd](?=%%)", "80", text)
+    text = re.sub(r"((?:for|in) (?:at least|more than|less than) |period of time \()%s", r"\g<1>15m", text)
+    return re.sub(r"((?:than|above|below|last|threshold (?:of|is)|[(>]) ?)%[sd](?!\w{3})", r"\g<1>10", text)
+
+
 def fill(text: str, key: str | None = "") -> str:
     """The same text and key always give the same values, and a name has the same value in all of it.
 
+    The key is the source, the title and the summary, so that a percentage fits what they say.
     Without a key (None), it is the first value of each kind, to compare templates.
     """
 
@@ -81,21 +103,30 @@ def fill(text: str, key: str | None = "") -> str:
         inside = match["n"].strip(" -`'\"")
         if LOGIC.match(inside):
             return ""
+        rest = match.string[match.end():]
         if "humanizepercentage" in inside.lower():
-            return "93%"
+            return (percents(key or "", rest, False) or ["93"])[0] + "%"
         if "humanizeduration" in inside.lower():
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
         some = values(name)
         if limit(match[0], name) and some in (APPS, *(WORDS[w] for w in ("error", "database", "device", "node", "volume", "interface", "topic"))):
             some = WORDS["value"]
-        if match.string[match.end():match.end() + 1] == "%" and not some[0].isdigit():
+        percent = re.match(r"%(?![sdv]\b|\()", rest)     # not %s, which is another placeholder
+        if percent and not some[0].isdigit():
             some = WORDS["percent"]
         if key is None:
             return some[0]
-        return some[int(hashlib.sha256(f"{key}{name.lower()}".encode()).hexdigest(), 16) % len(some)]
+        if some is WORDS["percent"] or (some is WORDS["value"] and (percent or rest.startswith(" %"))):
+            some = percents(key, rest, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
+        # The labels of an alert are of the same server as its instance, and count2 is another number than count.
+        start, of, which = ("instance=", WORDS["instance"], "instance") if some is WORDS["labels"] else ("", some, name.lower())
+        again = re.fullmatch(r"count(\d)", which)
+        number = int(hashlib.sha256(f"{key}{'count' if again else which}".encode()).hexdigest(), 16) + (int(again[1]) - 1 if again else 0)
+        return start + of[number % len(of)]
 
     text = re.sub(r"\{\{-?\s*`|`\s*-?\}\}", "", text)     # Helm around the placeholders of Prometheus
+    text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
     return " ".join(re.sub(r"%%|%[sdv]\b", lambda m: "%" if m[0] == "%%" else "", text).replace("ENV_LABELS_ENV", "acme").split())

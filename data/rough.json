@@ -1,12 +1,12 @@
 {
  "sources": "b3c5aef73fdc",
- "texts": 47638,
- "taken": 17869,
+ "texts": 47635,
+ "taken": 17865,
  "formats": 235,
  "variations": 2676,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8469,
+ "unknown": 8463,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -100,19 +100,19 @@
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 1811,
+   "texts": 1812,
    "variations": 42,
    "sources": 41
   },
   "software-flaw": {
    "nature": "vulnerability",
-   "texts": 2106,
+   "texts": 2107,
    "variations": 0,
-   "sources": 5
+   "sources": 6
   },
   "down": {
    "nature": "outage",
-   "texts": 3170,
+   "texts": 3171,
    "variations": 51,
    "sources": 38
   },
@@ -124,7 +124,7 @@
   },
   "intrusion": {
    "nature": "security",
-   "texts": 4456,
+   "texts": 4454,
    "variations": 0,
    "sources": 15
   },
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10120,
+   "texts": 10122,
    "variations": 165,
    "sources": 57
   }

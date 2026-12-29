@@ -442,27 +442,61 @@ def go_text(node: str, names: dict[str, str]) -> str:
     pieces = [piece for piece in re.split(rf"({GO})|\+", node) if piece and piece.strip()]
     # A text that another function gets, like in errors.New("full"), isn't a part of ours.
     if any(piece[0] in '"`' for piece in pieces) and all(piece[0] in '"`' or piece.count("(") == piece.count(")") for piece in pieces):
-        return "".join(piece[1:-1].replace('\\"', '"') if piece[0] in '"`' else placeholder(piece) for piece in pieces)
+        text = "".join(piece[1:-1].replace('\\"', '"') if piece[0] in '"`' else placeholder(piece) for piece in pieces)
+        # The start of a word after a value: the value is a text that we don't know, with a space at its end.
+        return "" if re.search(r"\}\}[A-Za-z]", text) else text
     return names.get(node, "") if re.fullmatch(r"[\w.]+", node) else ""
+
+
+# What the last word of an expression gives, when its name doesn't say it.
+MEANS = {"cerr": "error", "lerr": "error", "rerr": "error", "Format": "timestamp", "Round": "duration", "dur": "duration", "delay": "duration", "len": "count", "int64": "count"}
 
 
 def placeholder(node: str) -> str:
     """pod.Name is a pod, and err.Error() an error."""
     words = [word for word in re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^()]*\)", "", node)) if word not in ("Name", "Namespace", "String", "Error", "GetName", "Spec", "Status", "ObjectMeta")]
+    words[-1:] = [MEANS.get(word, word) for word in words[-1:]]
     return "{{ " + (words[-1] if words else "error" if "Error" in node else "value") + " }}"
 
 
 def written(text: str, values: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
-    left = iter(values)
+    left, counts = iter(values), 0
 
     def one(sign):
+        nonlocal counts
         if not sign[1]:
             return "%"
         value = next(left, "value")
-        return "{{ count }}" if sign[1] == "d" else placeholder(value)
+        name = "{{ count }}" if sign[1] == "d" else placeholder(value)
+        if name != "{{ count }}":
+            return name
+        counts += 1     # "from 3 to 12", and not the same number twice
+        return name if counts == 1 else f"{{{{ count{counts} }}}}"
 
-    return re.sub(r"%%|%[-+#0-9.]*([a-zA-Z])", one, text)
+    # In "%v%s", the second is a detail that can be empty.
+    return re.sub(r"(\{\{ \w+ \}\})\{\{ \w+ \}\}", r"\1", re.sub(r"%%|%[-+#0-9.]*([a-zA-Z])", one, text))
+
+
+def calls(names: str, code: str):
+    """The calls of these functions in a code of Go, but not the ones inside of a text."""
+    return (found for found in re.finditer(rf"{GO}|{names}\(", code) if found[0][0] not in '"`')
+
+
+def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
+    """The last text of each variable in a piece of Go. Empty if the code doesn't say it."""
+    names = {}
+    for found in re.finditer(r"^[ \t]*([\w, ]+)([+:]?)=(?!=)[ \t]*(.*)", before, re.M):
+        value = found[3]
+        if value.startswith("fmt.Sprintf("):     # its values can be in the next lines
+            rest = before[found.start(3):]
+            value = rest[:closes(rest)]
+        left = [part.split()[-1] for part in found[1].split(",") if part.strip()]     # without var or if
+        text = go_text(value, shared) if len(left) == 1 else ""
+        for name in left:
+            if name[0].islower():
+                names[name] = text if not found[2] == "+" else names[name] + text if text and names.get(name) else ""
+    return names
 
 
 def events(folder):
@@ -480,20 +514,13 @@ def events(folder):
         for alias, path in re.findall(r'^\s*(?:(\w+)\s+)?"([\w./-]+)"', imports, re.M):
             if package := max((name for name in packages if f"/{path}".endswith(f"/{name}")), key=len, default=None):
                 shared |= {f"{alias or path.rsplit('/', 1)[-1]}.{name}": text for name, text in packages[package].items()}
-        for call in re.finditer(r"\.(?:Annotated)?(?:Event|Warn|Normal)f?\(", code):
+        for call in calls(r"\.(?:Annotated)?(?:Event|Warn|Normal)f?", code):
             given = arguments(code[call.end() - 1:])
             kind = next((n for n, part in enumerate(given) if re.search(r'EventType(Normal|Warning)|EventOptions\{|^"(Normal|Warning)"$', part)), None)
             if kind is None:
                 continue
             # A message can be a variable: its last value before the call, in the same function.
-            names = dict(shared)
-            before = code[max(code.rfind("\nfunc ", 0, call.start()), 0):call.start()]
-            for given_name in re.finditer(rf"^\s*([a-z]\w*)\s*:?=\s*(fmt\.Sprintf\(|(?={GO}).*)", before, re.M):
-                value = given_name[2]
-                if value == "fmt.Sprintf(":     # its values can be in the next lines
-                    rest = before[given_name.start(2):]
-                    value = rest[:closes(rest)]
-                names[given_name[1]] = go_text(value, shared)
+            names = shared | assigned(code[max(code.rfind("\nfunc ", 0, call.start()), 0):call.start()], shared)
             option = re.search(r"EventReason:\s*([^,}]+)", given[kind])
             texts = [go_text(part, names) for part in given[kind + 1:]]
             message = next((n for n, text in enumerate(texts) if " " in text or "%" in text), None)
@@ -526,7 +553,7 @@ def sonarr(folder):
 
 
 # Values that only make sense together.
-TOGETHER = {"ipversion": "4", "free": "12 GB", "free_percent": "8", "total": "150 GB", "available": "0.3 GB", "available_percent": "8", "recommended": "512 MB", "this_ver": "v74", "latest_ver": "v75"}
+TOGETHER = {"ipversion": "4", "free": "12 GB", "free_percent": "8", "total": "150 GB", "available": "0.3 GB", "available_percent": "8", "recommended": "512 MB", "this_ver": "v74", "latest_ver": "v75", "status": "down"}
 
 
 # The totals of the memory: the one above is of a disk.
@@ -643,10 +670,19 @@ ABOUT = re.compile(r"^'?(The following analytic|This (rule|detection|query|alert
                    r"| (detects?|identifies|monitors for|looks for|alerts (on|when)|generically detects)|^(Detects?|Identifies|Finds))( when)? ", re.I)
 
 
+# What a file says when its rule is in another one now.
+MOVED = re.compile(r"\W*As part of content migration", re.I)
+
+
 def clean(text: str, key: str | None, template: bool = True) -> str:
-    text = text.replace("\\n", " ")
-    text = re.sub(r"<[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
-    text = re.sub(r"https?://\S+", "", fill(text, key) if template else " ".join(text.split())).replace("`", "").replace("**", "").strip(" -:|")
+    text = re.sub(r"</[^>]*>(?=[.,;:!?)])", "", text.replace("\\n", " "))
+    text = re.sub(r"<(?!https?:)[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
+    if MOVED.match(text):
+        return ""
+    text = fill(text, key) if template else " ".join(text.split())
+    # Without the links, and without a sentence that only says where the link is: "Check https://…"
+    text = re.sub(r"(?:(?<=[.!?] )[^.!?]*\b(?:check|see|at|in|the|here) )?<?https?://\S+?>?(?=\.?(?:\s|$))", "", text, flags=re.I)
+    text = re.sub(r"(?<=[\w)]):? ([.,])(?=\s|$)", r"\1", re.sub(r"(?<=[.!?]) \.(?=\s|$)", "", " ".join(text.split()))).replace("`", "").replace("**", "").strip(" -:|")
     if about := ABOUT.match(text.lstrip("'")):
         text = text.lstrip("'")[about.end():]
         text = text[:1].upper() + text[1:]
