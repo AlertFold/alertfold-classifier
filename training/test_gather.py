@@ -6,7 +6,7 @@ import unittest
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import clean, english, failures, message, parameters, rule_texts, same, says, value
+from gather import WANTED, clean, english, failures, message, parameters, rule_texts, same, says, value
 from rough import ALL, KINDS, kind
 
 YAML_AFTER = """
@@ -223,6 +223,33 @@ class Formats(unittest.TestCase):
         self.assertEqual(message(ast.parse("'%s failed' % host", mode="eval").body), "{{ value }}")
         self.assertRegex(fill("Open: {{ ports }}"), r"^Open: \d+$")
 
+    def test_failures_in_nested_blocks(self):
+        for code, wanted in (
+            ("r.status_extended = 'Before'\nif bad:\n    r.status = 'FAIL'", ["Before"]),
+            ("if bad:\n    r.status = 'FAIL'\nr.status_extended = 'After'", ["After"]),
+            ("for p in ports:\n    if p.open:\n        r.status = 'FAIL'\n        break\nr.status_extended = 'After the loop'", ["After the loop"]),
+            # What it says about a PASS isn't about the FAIL that comes later.
+            ("r.status = 'PASS'\nr.status_extended = 'Fine'\nif bad:\n    r.status = 'FAIL'\nif bad:\n    r.status_extended = 'Bad'", ["Bad"]),
+            ("r.status = 'PASS'\nif bad:\n    r.status = 'FAIL'\nif names:\n    r.status_extended = 'Bad'\nelse:\n    r.status_extended = 'Fine'", ["Bad"]),
+            ("r.status = 'FAIL'\nif virtual:\n    r.status_extended = 'Virtual'\nelse:\n    r.status_extended = 'None'", ["Virtual", "None"]),
+            ("r.status = 'PASS'\nr.status_extended = 'Fine'\nif bad:\n    r.status_extended = 'Bad'\n    r.status = 'FAIL'", ["Bad"]),
+            ("r.status = 'PASS'\nif bad:\n    r.status = 'FAIL'\nif r.status == 'FAIL':\n    r.status_extended = 'Bad'\nelse:\n    r.status_extended = 'Fine'", ["Bad"]),
+            # Nobody gets a message that another one replaces.
+            ("r.status = 'FAIL'\nr.status_extended = 'Old'\nif few:\n    r.status_extended = 'Few'\nelse:\n    r.status_extended = 'Many'", ["Few", "Many"]),
+        ):
+            self.assertEqual(failures(ast.parse(code).body), wanted, code)
+
+    def test_titles_of_wanted_settings(self):
+        for title in ("Enable at-rest encryption for EMR clusters.", "Disable serial port connectivity", "Send notification emails", "Ensure that logs are kept", "Buckets should be private"):
+            self.assertTrue(WANTED.search(title), title)
+        for title in ("Legacy metadata endpoints enabled.", "Email Alerts Disabled", "No HEALTHCHECK defined", "Unencrypted S3 bucket."):
+            self.assertFalse(WANTED.search(title), title)
+
+    def test_old_expressions_of_zabbix(self):
+        self.assertTrue(unfilled('Disk {7:"7"} full'))
+        for text in ("Retry {1..5} times", "Queue {0,3} items"):
+            self.assertFalse(unfilled(text), text)
+
     def test_a_message_needs_words(self):
         for text in ("{{ value }}", "{{ value }}.", "{{ user.name }}: {{ value }}"):
             self.assertFalse(says(text), text)
@@ -253,7 +280,7 @@ for host in hosts:
     report = Report()
     report.status_extended = "Not one"
 """
-        self.assertEqual(list(failures(ast.parse(code).body)), ["First", "Second", "Third", "Fourth"])
+        self.assertEqual(failures(ast.parse(code).body), ["First", "Second", "Third", "Fourth"])
 
 
 if __name__ == "__main__":

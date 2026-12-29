@@ -284,7 +284,7 @@ after = [
   ["{product} {version} is no longer supported", "It reached end of life on {date}."],
   ["{host} runs {product} {version}, which reached end of life on {date}", ""],
   ["{product} {version} has reached end of life", "{host} doesn't get security fixes since {date}."],
-  ["Unsupported version of {product} on {host}", "Version {version} had its last update on {date}."],
+  ["Unsupported version of {product} on {host}", "Support for version {version} ended on {date}."],
 ]
 
 # The invented network of the other files.

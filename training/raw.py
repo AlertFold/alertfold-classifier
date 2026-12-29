@@ -166,11 +166,11 @@ def page(sources: list[dict]) -> str:
     if rough["sources"] != sources_version():
         raise SystemExit("data/sources.toml or data/formats.toml changed: run gather.py and rough.py before --page")
     out += ["", "## Kinds", "",
-            f"`training/gather.py` turns these sources into {rough['texts']:,} alerts, without what repeats. `training/rough.py` counts the kinds",
+            f"`training/gather.py` turns these sources into {rough['texts'] - rough['formats']:,} alerts, without what repeats. With them and the {rough['formats']} messages below, `training/rough.py` counts the kinds",
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
             f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want at least {ENOUGH} of each kind, from several sources.",
             "", f"[formats.toml](formats.toml) has {rough['formats']} messages. Tools really send them, and their text is copied from the code of each one, except",
-            "for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Each message counts as one text, and its other",
+            "for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other",
             f"{rough['variations']:,} variations apart, because they say almost the same. {rough['unknown variations']:,} of them fit no words. They must never be used to test a model.",
             "", "| Kind | Nature | Texts, roughly | Variations | Sources | |", "|---|---|---|---|---|---|"]
     for name, kind in rough["kinds"].items():

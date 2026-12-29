@@ -295,28 +295,61 @@ def says(text: str) -> bool:
     return len(re.findall(r"[A-Za-z]{2,}", re.sub(r"\{\{.*?\}\}", " ", text))) > 1
 
 
-def failures(body: list[ast.stmt], failed: bool = False):
-    """The messages of the reports of Prowler with the status FAIL, in the order of the code."""
-    early = None     # a message that comes before its status
-    for step in body:
-        target = step.targets[0] if isinstance(step, ast.Assign) else None
-        if isinstance(target, ast.Name) and target.id.endswith("report"):
-            failed, early = False, None
-        elif isinstance(target, ast.Attribute) and target.attr == "status":
-            failed = isinstance(step.value, ast.Constant) and step.value.value == "FAIL"
-            if failed and early:
-                yield message(early)
-            early = None
-        elif isinstance(target, ast.Attribute) and target.attr == "status_extended":
-            if failed:
-                yield message(step.value)
-            else:
-                early = step.value
-        # What is inside of an if starts with the status from outside.
-        for inside in ("body", "orelse", "finalbody"):
-            yield from failures(getattr(step, inside, []), failed)
-        for handler in getattr(step, "handlers", []):
-            yield from failures(handler.body, failed)
+def failures(body: list[ast.stmt]) -> list[str]:
+    """The message of each report of Prowler that ends with the status FAIL, in the order of the code.
+
+    It follows each way through the code. A way is the status and the last message. What it says with
+    the status PASS isn't the message of a later FAIL.
+    """
+    start, found = {(None, None)}, {}
+
+    def end(ways):
+        found.update({(said.lineno, said.col_offset): said for status, said in ways if status == "FAIL" and said})
+
+    def follow(body, ways, jumps):
+        here = None     # the message of this block that still waits for its status
+        for step in body:
+            target = step.targets[0] if isinstance(step, ast.Assign) else None
+            if isinstance(target, ast.Name) and target.id.endswith("report"):
+                end(ways)
+                ways = start
+            elif isinstance(target, ast.Attribute) and target.attr == "status":
+                status = step.value.value if isinstance(step.value, ast.Constant) else "?"
+                ways = {(status, said if before in (None, status) or (said and said is here) else False) for before, said in ways}
+                here = None
+            elif isinstance(target, ast.Attribute) and target.attr == "status_extended":
+                ways, here = {(status, step.value) for status, _ in ways}, step.value
+            elif isinstance(step, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                end(follow(step.body, start, set()))
+            elif isinstance(step, ast.If):
+                # A PASS that became a FAIL: after "if failed_containers:", the else is for the ones that didn't.
+                other = ways - {("FAIL", False)} if isinstance(step.test, ast.Name) else ways
+                if ast.unparse(step.test).endswith(".status == 'FAIL'"):
+                    other = {way for way in ways if way[0] != "FAIL"}
+                    ways = ways - other
+                ways = follow(step.body, ways, jumps) | follow(step.orelse, other, jumps)
+            elif isinstance(step, (ast.For, ast.While)):
+                left = set()     # with break or continue
+                ways = ways | follow(step.body, ways, left) | left
+                ways = follow(step.orelse, ways, jumps) | left
+            elif isinstance(step, ast.With):
+                ways = follow(step.body, ways, jumps)
+            elif isinstance(step, ast.Try):
+                before, ways = ways, follow(step.body, ways, jumps)
+                ways = follow(step.orelse, ways, jumps).union(*(follow(h.body, before, jumps) for h in step.handlers))
+                ways = follow(step.finalbody, ways, jumps)
+            elif isinstance(step, ast.Match):
+                ways = ways.union(*(follow(case.body, ways, jumps) for case in step.cases))
+            elif isinstance(step, (ast.Break, ast.Continue)):
+                jumps |= ways
+                return set()
+            elif isinstance(step, (ast.Return, ast.Raise)):
+                end(ways)
+                return set()
+        return ways
+
+    end(follow(body, start, set()))
+    return [message(found[place]) for place in sorted(found)]
 
 
 def prowler(folder):
@@ -338,6 +371,11 @@ def kics(folder):
         yield about.get("queryName", ""), about.get("descriptionText", "")
 
 
+# Words of a title that is how a setting should be. That isn't an alert.
+WANTED = re.compile(r"^(ensure|enable|disabl(e|ing)|disallow|do not|delete|manage|prevent|protecting|reduce|restrict|send|verify)\b|^no (plaintext|sensitive|unauthorized|wildcard)\b"
+                    r"|\b(should|must|ensure|validate)\b|\buses (the )?latest\b", re.I)
+
+
 def trivy(folder):
     for file in files(folder, ".rego"):
         lines = [line[2:] for line in file.read_text().split("# METADATA\n", 1)[-1].split("\npackage ")[0].split("\n") if line.startswith("# ")]
@@ -345,8 +383,7 @@ def trivy(folder):
             about = yaml.load("\n".join(lines), LOADER)
         except yaml.YAMLError:
             continue
-        # A title like "Ensure that..." is how it should be, and that isn't an alert.
-        if isinstance(about, dict) and not re.search(r"(^ensure)|\b(should|must)\b", str(about.get("title")), re.I):
+        if isinstance(about, dict) and not WANTED.search(str(about.get("title"))):
             yield str(about.get("title") or ""), str(about.get("description") or "")
 
 
@@ -452,7 +489,7 @@ def main():
             shapes.add(same(title, summary))
             whole = f"{title} {summary}"
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
-            why = ("no title" if not re.search(r"[^\W\d_]{2}", title) else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
+            why = ("no title" if not re.search(r"[^\W\d_]", title) else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
                    else "not English" if not english(whole) else "repeated" if shapes & seen else None)
             if why:
                 reasons[why] += 1

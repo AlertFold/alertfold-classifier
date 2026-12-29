@@ -1,7 +1,7 @@
 {
- "sources": "476e4cec332a",
- "texts": 46099,
- "taken": 16334,
+ "sources": "5c050cc38615",
+ "texts": 46051,
+ "taken": 16282,
  "formats": 151,
  "variations": 2044,
  "unknown variations": 214,
@@ -118,7 +118,7 @@
   },
   "misconfiguration": {
    "nature": "vulnerability",
-   "texts": 3713,
+   "texts": 3665,
    "variations": 0,
    "sources": 22
   },
