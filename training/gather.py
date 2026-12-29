@@ -278,8 +278,14 @@ def message(node: ast.expr) -> str:
         given = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
         return written(str(node.left.value), [ast.unparse(part) for part in given])
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format" and isinstance(node.func.value, ast.Constant):
-        given = iter(ast.unparse(part) for part in node.args)
-        return re.sub(r"\{([^{}]*)\}", lambda name: placeholder(re.split(r"[:!]", name[1])[0] or next(given, "value")), node.func.value.value)
+        given = [ast.unparse(part) for part in node.args]
+        left = iter(given)
+
+        def field(match):
+            name = re.split(r"[:!]", match[1])[0] or next(left, "value")
+            return placeholder(given[int(name)] if name.isdigit() and int(name) < len(given) else name)
+
+        return re.sub(r"\{([^{}]*)\}", field, node.func.value.value)
     if not isinstance(node, ast.JoinedStr):
         return "{{ value }}"
     text = ""
@@ -423,7 +429,7 @@ def go_text(node: str, names: dict[str, str]) -> str:
     pieces = [piece for piece in re.split(rf"({GO})|\+", node) if piece and piece.strip()]
     if any(piece[0] in '"`' for piece in pieces):
         return "".join(piece[1:-1].replace('\\"', '"') if piece[0] in '"`' else placeholder(piece) for piece in pieces)
-    return names.get(node.split(".")[-1], "") if re.fullmatch(r"[\w.]+", node) else ""
+    return names.get(node, "") if re.fullmatch(r"[\w.]+", node) else ""
 
 
 def placeholder(node: str) -> str:
@@ -440,10 +446,18 @@ def written(text: str, values: list[str]) -> str:
 
 def events(folder):
     """What a program reports to Kubernetes, from the calls in its code: a reason and a message."""
-    found = [file.read_text() for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts]
-    # The names of the reasons are the same in the whole program, and start with a capital.
-    shared = {name: text for code in found for name, text in re.findall(r'^\s*([A-Z]\w*)(?:\s+[\w.]+)?\s*=\s*"([^"\n]+)"', code, re.M)}
-    for code in found:
+    # Without the comments, but not what looks like one inside of a text.
+    found = {file: re.sub(rf"({GO}|'(?:\\.|[^'\\\n])+')|//[^\n]*|/\*.*?\*/", lambda part: part[1] or " ", file.read_text(), flags=re.S)
+             for file in files(folder, ".go") if not file.name.endswith("_test.go") and "vendor" not in file.parts}
+    # The names of the reasons start with a capital, and belong to a package: the files of one folder.
+    packages = {}
+    for file, code in found.items():
+        packages.setdefault(file.parent.relative_to(folder).as_posix(), {}).update(re.findall(r'^\s*([A-Z]\w*)(?:\s+[\w.]+)?\s*=\s*"([^"\n]+)"', code, re.M))
+    for file, code in found.items():
+        shared = dict(packages[file.parent.relative_to(folder).as_posix()])
+        for alias, path in re.findall(r'^\s*(?:import\s+)?(?:(\w+)\s+)?"([\w./-]+)"\s*$', code, re.M):
+            if package := max((name for name in packages if f"/{path}".endswith(f"/{name}")), key=len, default=None):
+                shared |= {f"{alias or path.rsplit('/', 1)[-1]}.{name}": text for name, text in packages[package].items()}
         for call in re.finditer(r"\.(?:Annotated)?(?:Event|Warn|Normal)f?\(", code):
             given = arguments(code[call.end() - 1:])
             kind = next((n for n, part in enumerate(given) if re.search(r'EventType(Normal|Warning)|EventOptions\{|^"(Normal|Warning)"$', part)), None)
@@ -618,7 +632,7 @@ def clean(text: str, key: str | None, template: bool = True) -> str:
     quotes = len(re.findall(r"(?<!\w)'|'(?!\w)", text))
     if quotes == 2 and text[0] == text[-1] == "'":
         text = text[1:-1]
-    elif quotes % 2 and text[-1] == "'" and (text[0] != "'" or text[-2] in ".:!?"):
+    elif quotes % 2 and text[-1] == "'" and (text[0] != "'" or text[-2:-1] in ".:!?"):
         text = text[:-1]
     elif quotes % 2 and text[0] == "'":
         text = text[1:]

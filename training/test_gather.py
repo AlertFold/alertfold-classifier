@@ -231,28 +231,46 @@ class Formats(unittest.TestCase):
 
     def test_events_of_kubernetes(self):
         code = '''package x
-const (
-	FailedMount = "FailedMountVolume"
+import (
+	"example.com/shop/pkg/events"
+	other "example.com/shop/pkg/names"
 )
+// r.Event(pod, "Warning", "Hidden", "Nobody sends this one")
+/* r.Event(pod, "Warning", "Hidden",
+   "Nor this one") */
 func other() { message := "Not this one here" }
 func mount(pod *Pod) {
 	r.Eventf(pod, v1.EventTypeWarning, events.FailedMount, "Unable to mount %q of %s, retry %d: %v", volume, pod.Name, tries, err)
 	message := fmt.Sprintf("Backup of %s completed", cluster.Name)
 	r.Event(cluster, "Normal", "Completed", message)
+	r.Event(cluster, corev1.EventTypeWarning, other.FailedMount, "Look at https://example.com/mount for more")
 	r.Event(cluster, corev1.EventTypeWarning, "Unknown", err.Error())
 	log.Warnf("Not an event %s", pod)
 }
 '''
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "a.go").write_text(code)
+            for package, reason in (("events", "FailedMountVolume"), ("names", "SomethingElse")):
+                (Path(folder) / "pkg" / package).mkdir(parents=True)
+                (Path(folder) / "pkg" / package / "a.go").write_text(f'package {package}\nconst FailedMount = "{reason}"\n'.replace("const ", "const (\n\t") + ")\n")
             (Path(folder) / "a_test.go").write_text(code)
             self.assertEqual(list(events(Path(folder))), [
                 ("FailedMountVolume", "Unable to mount {{ volume }} of {{ pod }}, retry {{ count }}: {{ err }}"),
-                ("Completed", "Backup of {{ cluster }} completed")])
+                ("Completed", "Backup of {{ cluster }} completed"),
+                ("SomethingElse", "Look at https://example.com/mount for more")])
+
+    def test_numbered_fields(self):
+        for code, wanted in (("'{1} of {0}'.format(host, disk)", "{{ disk }} of {{ host }}"), ("'{} of {}'.format(disk, host)", "{{ disk }} of {{ host }}"), ("'{disk:>4}'.format(disk=x)", "{{ disk }}")):
+            self.assertEqual(message(ast.parse(code, mode="eval").body), wanted)
+
+    def test_words_that_look_like_a_success(self):
+        for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+            self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_quotes_at_the_end(self):
         for text, wanted in (("Unable to stop the service 'wiki'", "Unable to stop the service 'wiki'"), ("'apt-get' missing", "'apt-get' missing"),
-                             ("'All of it'", "All of it"), ("'Identifies when 'x' reads the disk.'", "'x' reads the disk."), ("desired weight 12'", "desired weight 12"), ("Don't use the users' folder", "Don't use the users' folder")):
+                             ("'All of it'", "All of it"), ("'", ""), ("'Identifies when 'x' reads the disk.'", "'x' reads the disk."), ("desired weight 12'", "desired weight 12"), ("Don't use the users' folder", "Don't use the users' folder")):
             self.assertEqual(clean(text, None), wanted)
 
     def test_failures_in_nested_blocks(self):

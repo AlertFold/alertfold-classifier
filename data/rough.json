@@ -1,7 +1,7 @@
 {
  "sources": "eeeff79609d5",
- "texts": 49367,
- "taken": 19598,
+ "texts": 49365,
+ "taken": 19596,
  "formats": 242,
  "variations": 2809,
  "unknown variations": 208,
@@ -46,27 +46,27 @@
   },
   "success": {
    "nature": "none",
-   "texts": 418,
+   "texts": 415,
    "variations": 451,
    "sources": 47
   },
   "no-data": {
    "nature": "outage",
-   "texts": 441,
+   "texts": 442,
    "variations": 15,
    "sources": 38
   },
   "other": {
    "nature": "none",
-   "texts": 466,
+   "texts": 463,
    "variations": 66,
    "sources": 23
   },
   "job-failed": {
    "nature": "task",
-   "texts": 515,
+   "texts": 518,
    "variations": 420,
-   "sources": 58
+   "sources": 59
   },
   "deploy-failed": {
    "nature": "task",
@@ -100,7 +100,7 @@
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 2103,
+   "texts": 2102,
    "variations": 42,
    "sources": 61
   },
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10469,
+   "texts": 10470,
    "variations": 165,
    "sources": 80
   }

@@ -29,7 +29,7 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 49,125 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 49,123 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
 alerts labeled by hand, and 8,757 texts fit no words. We want at least 500 of each kind, from several sources.
 
@@ -45,22 +45,22 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `action-needed` | task | 197 | 51 | 40 | **Look for more** |
 | `deadline` | task | 330 | 93 | 33 | **Look for more** |
 | `redundancy` | degradation | 377 | 89 | 41 | **Look for more** |
-| `success` | none | 418 | 451 | 47 | Enough with variations |
-| `no-data` | outage | 441 | 15 | 38 | **Look for more** |
-| `other` | none | 466 | 66 | 23 | Enough with variations |
-| `job-failed` | task | 515 | 420 | 58 | Enough |
+| `success` | none | 415 | 451 | 47 | Enough with variations |
+| `no-data` | outage | 442 | 15 | 38 | **Look for more** |
+| `other` | none | 463 | 66 | 23 | Enough with variations |
+| `job-failed` | task | 518 | 420 | 59 | Enough |
 | `deploy-failed` | task | 537 | 221 | 49 | Enough |
 | `attack` | security | 715 | 95 | 16 | Enough |
 | `unreachable` | outage | 1,361 | 5 | 34 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
 | `hardware` | degradation | 1,774 | 0 | 27 | Enough |
-| `capacity` | degradation | 2,103 | 42 | 61 | Enough |
+| `capacity` | degradation | 2,102 | 42 | 61 | Enough |
 | `software-flaw` | vulnerability | 2,108 | 0 | 6 | Enough |
 | `down` | outage | 3,330 | 53 | 60 | Enough |
 | `misconfiguration` | vulnerability | 3,671 | 0 | 27 | Enough |
 | `intrusion` | security | 4,535 | 0 | 16 | Enough |
 | `slow` | degradation | 5,396 | 0 | 54 | Enough |
-| `errors` | degradation | 10,469 | 165 | 80 | Enough |
+| `errors` | degradation | 10,470 | 165 | 80 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
