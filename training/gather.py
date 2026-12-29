@@ -481,10 +481,15 @@ def pigsty(folder):
             yield title, summary
 
 
+def calls(names: str, code: str):
+    """The calls of these functions in a code of Go, but not the ones inside of a text."""
+    return (found for found in re.finditer(rf"{GO}|{names}\(", code) if found[0][0] not in '"`')
+
+
 def logs(folder):
     """What a server warns about in its log: a format with its values, or a text and the error."""
     for code in go_files(folder).values():
-        for call in re.finditer(r"(?<!fmt)(?<!errors)\.(?:\w*Warnf|\w*Errorf|Warn|Error|warn|error)\(", code):
+        for call in calls(r"(?<!fmt)(?<!errors)\.(?:\w*Warnf|\w*Errorf|Warn|Error|warn|error)", code):
             given = arguments(code[call.end() - 1:])
             if not given or not re.match(GO, given[0]):
                 continue
@@ -524,7 +529,7 @@ def events(folder):
         for alias, path in re.findall(r'^\s*(?:(\w+)\s+)?"([\w./-]+)"', imports, re.M):
             if package := max((name for name in packages if f"/{path}".endswith(f"/{name}")), key=len, default=None):
                 shared |= {f"{alias or path.rsplit('/', 1)[-1]}.{name}": text for name, text in packages[package].items()}
-        for call in re.finditer(r"\.(?:Annotated)?(?:Event|Warn|Normal)f?\(", code):
+        for call in calls(r"\.(?:Annotated)?(?:Event|Warn|Normal)f?", code):
             given = arguments(code[call.end() - 1:])
             kind = next((n for n, part in enumerate(given) if re.search(r'EventType(Normal|Warning)|EventOptions\{|^"(Normal|Warning)"$', part)), None)
             if kind is None:
@@ -532,7 +537,7 @@ def events(folder):
             # A message can be a variable: its last value before the call, in the same function.
             names = dict(shared)
             before = code[max(code.rfind("\nfunc ", 0, call.start()), 0):call.start()]
-            for given_name in re.finditer(rf"^\s*([a-z]\w*)\s*:?=\s*(fmt\.Sprintf\(|(?={GO}).*)", before, re.M):
+            for given_name in re.finditer(r"^\s*([a-z]\w*)\s*:?=(?!=)\s*(fmt\.Sprintf\(|.*)", before, re.M):
                 value = given_name[2]
                 if value == "fmt.Sprintf(":     # its values can be in the next lines
                     rest = before[given_name.start(2):]

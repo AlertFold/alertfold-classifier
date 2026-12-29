@@ -1,12 +1,12 @@
 {
  "sources": "dd2482fccb24",
- "texts": 50569,
- "taken": 20800,
+ "texts": 50568,
+ "taken": 20799,
  "formats": 266,
  "variations": 3098,
  "unknown variations": 206,
  "right": 0.58,
- "unknown": 8634,
+ "unknown": 8631,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -106,7 +106,7 @@
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 2257,
+   "texts": 2258,
    "variations": 61,
    "sources": 69
   },
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 11417,
+   "texts": 11418,
    "variations": 211,
    "sources": 89
   }

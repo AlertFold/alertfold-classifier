@@ -301,6 +301,10 @@ var all = []string{
 }
 func mount() {
 	r.Event(pod, "Warning", other.Reason, "The disk is 80%full already")
+	help := `r.Event(pod, "Warning", "Help", "Only an example of one")`
+	text := "The first message here"
+	text = describe(pod)
+	r.Event(pod, "Warning", "Later", text)
 	r.Event(pod, "Warning", names.Reason, "The disk is 100%done")
 }
 '''
@@ -317,7 +321,7 @@ func mount() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):
