@@ -38,6 +38,7 @@ def _load_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
 
 def cmd_check(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
+    apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
     sys_prompt = cfg.task.resolved_system_prompt(cfg.config_dir)
     print(f"Config OK: task={cfg.task.name} choices={len(cfg.task.choices)} prompt_tag={cfg.task.prompt_tag} ({len(sys_prompt)} chars)")
 
@@ -289,6 +290,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     pc = sub.add_parser("check", help="Validate config and check adapter readiness.")
     pc.add_argument("--config", required=True)
+    pc.add_argument("--annotators", default=None, help="Comma-separated annotators or OpenRouter org/model[@provider] specs.")
+    pc.add_argument("--arbiter", default=None, help="Override arbiter name, org/model[@provider], or 'none'.")
     pc.add_argument("--probe", action="store_true")
     pc.add_argument("--probe-text", default="Service api-gateway returned HTTP 503 for 2 minutes.")
     pc.set_defaults(func=cmd_check)

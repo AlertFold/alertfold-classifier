@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tomllib
 from pathlib import Path
 from typing import Any, Literal
@@ -162,38 +163,83 @@ class LabelerConfig(BaseModel):
         return self
 
 
+def _resolve_annotator_spec(cfg: LabelerConfig, raw_spec: str) -> str:
+    """Resolve a TOML annotator name, optional `@provider` pin, or dynamic OpenRouter `org/model[@provider]`."""
+    spec = raw_spec.strip()
+    provider: str | None = None
+    if "@" in spec:
+        base_spec, prov_str = spec.rsplit("@", 1)
+        base_spec = base_spec.strip()
+        provider = prov_str.strip() or None
+    else:
+        base_spec = spec
+
+    # 1. Existing TOML entry (with optional @provider override)
+    if base_spec in cfg.annotators:
+        if provider is None:
+            return base_spec
+        cloned = cfg.annotators[base_spec].model_copy(deep=True)
+        extra = dict(cloned.extra_body)
+        extra["provider"] = {"only": [provider], "allow_fallbacks": False}
+        cloned.extra_body = extra
+        key = f"{base_spec}@{provider}"
+        cfg.annotators[key] = cloned
+        return key
+
+    # 2. Dynamic OpenRouter model ID (contains `/`, e.g. `moonshotai/kimi-k3.2-flash` or `org/model@baidu`)
+    if "/" in base_spec:
+        extra_body: dict[str, Any] = {}
+        if provider is not None:
+            extra_body["provider"] = {"only": [provider], "allow_fallbacks": False}
+        cfg.annotators[spec] = AnnotatorConfig(
+            adapter="openai_compat",
+            model=base_spec,
+            base_url="https://openrouter.ai/api/v1",
+            api_key_env="OPENROUTER_API_KEY",
+            pricing_id=base_spec,
+            headers={"HTTP-Referer": "https://alertfold.local", "X-Title": "panel-labeler"},
+            extra_body=extra_body,
+            weight=1.0,
+            parallel=8,
+        )
+        return spec
+
+    available = sorted(cfg.annotators)
+    raise SystemExit(
+        f"Unknown annotator {raw_spec!r}; available annotators: {available} "
+        f"(or pass an OpenRouter model ID like 'org/model' or 'org/model@provider')"
+    )
+
+
 def apply_panel_overrides(
     cfg: LabelerConfig,
     *,
     annotators: str | None = None,
     arbiter: str | None = None,
 ) -> LabelerConfig:
-    """Filter `cfg.panel.annotators` and optionally override `cfg.panel.arbiter` in place.
+    """Filter/resolve `cfg.panel.annotators` and `cfg.panel.arbiter` from CLI flags or env vars.
 
-    Raises `SystemExit` with a clear message listing available annotator names on invalid input.
+    Env fallbacks when flags are omitted: `PANEL_ANNOTATORS`, `PANEL_ARBITER`.
+    Supports `@provider` pinning (OpenRouter `provider: {only: [provider], allow_fallbacks: false}`)
+    and dynamic OpenRouter `org/model[@provider]` IDs.
     """
-    available = sorted(cfg.annotators)
-    if annotators is not None:
-        picked = list(dict.fromkeys(a.strip() for a in annotators.split(",") if a.strip()))
-        if not picked:
+    eff_annotators = annotators if annotators is not None else os.environ.get("PANEL_ANNOTATORS")
+    if eff_annotators is not None:
+        raw_items = list(dict.fromkeys(a.strip() for a in eff_annotators.split(",") if a.strip()))
+        if not raw_items:
+            available = sorted(cfg.annotators)
             raise SystemExit(
-                f"--annotators resolved to an empty list; available annotators: {available}"
+                f"--annotators / PANEL_ANNOTATORS resolved to an empty list; available annotators: {available}"
             )
-        bad = [a for a in picked if a not in cfg.annotators]
-        if bad:
-            raise SystemExit(
-                f"Unknown annotator(s) in --annotators: {bad}; available annotators: {available}"
-            )
-        cfg.panel.annotators = picked
+        cfg.panel.annotators = [_resolve_annotator_spec(cfg, item) for item in raw_items]
 
-    if arbiter is not None:
-        arb = arbiter.strip()
+    eff_arbiter = arbiter if arbiter is not None else os.environ.get("PANEL_ARBITER")
+    if eff_arbiter is not None:
+        arb = eff_arbiter.strip()
         if arb.lower() in ("none", "off", ""):
             cfg.panel.arbiter = None
-        elif arb not in cfg.annotators:
-            raise SystemExit(f"Unknown arbiter: {arb!r}; available annotators: {available}")
         else:
-            cfg.panel.arbiter = arb
+            cfg.panel.arbiter = _resolve_annotator_spec(cfg, arb)
 
     return cfg
 

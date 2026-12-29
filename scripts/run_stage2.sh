@@ -25,7 +25,8 @@ DRY_RUN=0
 LIST_STEPS=0
 TOP_K=2500
 RARE_QUOTA=400
-ANNOTATORS=""
+ANNOTATORS="${PANEL_ANNOTATORS:-}"
+ARBITER="${PANEL_ARBITER:-}"
 REVIEWER="${USER:-human}"
 REVIEW_FILTER="priority"
 SKIP_REVIEW=0
@@ -137,6 +138,9 @@ while [ "$#" -gt 0 ]; do
     --annotators)
       [ "$#" -ge 2 ] || die "Missing value for --annotators"
       ANNOTATORS="$2"; shift 2 ;;
+    --arbiter)
+      [ "$#" -ge 2 ] || die "Missing value for --arbiter"
+      ARBITER="$2"; shift 2 ;;
     --reviewer)
       [ "$#" -ge 2 ] || die "Missing value for --reviewer"
       REVIEWER="$2"; shift 2 ;;
@@ -420,6 +424,9 @@ exec_step() {
       if [ -n "$ANNOTATORS" ]; then
         args+=(--annotators "$ANNOTATORS")
       fi
+      if [ -n "$ARBITER" ]; then
+        args+=(--arbiter "$ARBITER")
+      fi
       run_cmd "${args[@]}"
       ;;
     2)
@@ -433,6 +440,9 @@ exec_step() {
       )
       if [ -n "$ANNOTATORS" ]; then
         args+=(--annotators "$ANNOTATORS")
+      fi
+      if [ -n "$ARBITER" ]; then
+        args+=(--arbiter "$ARBITER")
       fi
       run_cmd "${args[@]}"
       run_cmd uv run --directory tools/panel_labeler panel-labeler stats \
@@ -470,6 +480,9 @@ exec_step() {
           )
           if [ -n "$ANNOTATORS" ]; then
             args+=(--annotators "$ANNOTATORS")
+          fi
+          if [ -n "$ARBITER" ]; then
+            args+=(--arbiter "$ARBITER")
           fi
           run_cmd "${args[@]}"
         fi

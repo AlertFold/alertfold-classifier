@@ -793,3 +793,65 @@ pricing_id = "local/free"
     assert est_full.value.code == 0
     out_full = capsys.readouterr().out
     assert "unused" in out_full and "p/expensive" in out_full
+
+
+def test_env_var_dynamic_models_and_provider_pin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from panel_labeler.config import apply_panel_overrides, load_config
+
+    cfg_path = tmp_path / "panel.toml"
+    cfg_path.write_text(
+        """
+[task]
+name = "t"
+choices = ["a", "b"]
+system_prompt = "pick"
+prompt_tag = "v1"
+
+[panel]
+annotators = ["base"]
+arbiter = "base"
+
+[annotators.base]
+adapter = "openai_compat"
+model = "deepseek/deepseek-v4.1-flash-1214"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+extra_body = { reasoning = { enabled = false } }
+""",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv(
+        "PANEL_ANNOTATORS",
+        "base@baidu,moonshotai/kimi-k3.2-flash,deepseek/deepseek-v4.1-flash-1214@baidu",
+    )
+    monkeypatch.setenv("PANEL_ARBITER", "google/gemini-helium")
+
+    cfg = apply_panel_overrides(load_config(cfg_path))
+    assert cfg.panel.annotators == [
+        "base@baidu",
+        "moonshotai/kimi-k3.2-flash",
+        "deepseek/deepseek-v4.1-flash-1214@baidu",
+    ]
+    assert cfg.panel.arbiter == "google/gemini-helium"
+
+    # Cloned TOML entry preserves existing extra_body and pins provider strictly
+    assert cfg.annotators["base@baidu"].extra_body["reasoning"] == {"enabled": False}
+    assert cfg.annotators["base@baidu"].extra_body["provider"] == {"only": ["baidu"], "allow_fallbacks": False}
+    assert "provider" not in cfg.annotators["base"].extra_body  # original unmutated
+
+    # Dynamic OpenRouter entries route through OpenRouter with exact model + optional provider pin
+    kimi = cfg.annotators["moonshotai/kimi-k3.2-flash"]
+    assert kimi.model == "moonshotai/kimi-k3.2-flash"
+    assert kimi.base_url == "https://openrouter.ai/api/v1"
+    assert kimi.api_key_env == "OPENROUTER_API_KEY"
+    assert kimi.extra_body == {}
+
+    ds = cfg.annotators["deepseek/deepseek-v4.1-flash-1214@baidu"]
+    assert ds.model == "deepseek/deepseek-v4.1-flash-1214"
+    assert ds.extra_body == {"provider": {"only": ["baidu"], "allow_fallbacks": False}}
+
+    # Bare unknown name still fails fast
+    monkeypatch.setenv("PANEL_ANNOTATORS", "nonexistent-name")
+    with pytest.raises(SystemExit):
+        apply_panel_overrides(load_config(cfg_path))
