@@ -461,7 +461,7 @@ def placeholder(node: str) -> str:
 
 def written(text: str, values: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
-    left, counts = iter(values), {}
+    left, known = iter(values), {}
 
     def one(sign):
         if sign[0] == "%%":
@@ -472,10 +472,10 @@ def written(text: str, values: list[str]) -> str:
             return placeholder(value)
         value = next(left, "value")
         name = "{{ count }}" if sign[1] == "d" else placeholder(value)
-        if name != "{{ count }}":
-            return name
-        number = counts.setdefault(value, len(counts) + 1)     # "from 3 to 12", and not the same number twice
-        return name if number == 1 else f"{{{{ count{number} }}}}"
+        # "from 3 to 12", and not the same value for two different ones.
+        same = known.setdefault(name, {})
+        number = same.setdefault(value, len(same) + 1)
+        return name if number == 1 else name.replace(" }}", f"_again{number} }}}}")
 
     return re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text).replace("}}{{", "}} {{")
 
@@ -493,7 +493,7 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     # In one line, what a long text says doesn't look like code.
     before = re.sub(GO, lambda text: text[0].replace("\n", " "), before)
     scopes, following = [{}], {}
-    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=\}}))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
+    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=[{{}}]))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
         if found[0] == "{":
             scopes.append(following)
             following = {}
@@ -501,8 +501,8 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
             scopes = scopes[:-1] or [{}]
         elif found[1] and found[1].strip():
             rest = before[found.end():].lstrip(" \t")
-            # The values of Sprintf can be in the next lines. An if has its condition after the value.
-            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|[^;\"`\n])*", rest)[0]
+            # The values of Sprintf can be in the next lines. An if has its condition after the value, and a block in one line its end.
+            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|\{{[^{{}}\n]*\}}|[^;\"`{{}}\n])*", rest)[0]
             left = [part.split() for part in found[1].split(",") if part.strip()]
             text = go_text(value, shared) if len(left) == 1 else ""
             new = found[2] == ":" or left[0][0] == "var"
