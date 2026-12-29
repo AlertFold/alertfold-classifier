@@ -1,10 +1,10 @@
 # AlertFold classifier
 
 A small service that finds the nature (`outage`, `degradation`, `security`, `vulnerability`,
-`update`, `task`, or `none`) and specific kind (22 kinds) of an alert when its source doesn't say
-it, and emits `dedup` and `issue` embeddings for grouping related alerts — all in one pass. It
-runs next to [AlertFold](https://github.com/AlertFold/alertfold), on the CPU, and sends nothing
-anywhere.
+`update`, `task`, or `none`) and specific kind ([22 kinds](data/KINDS.md)) of an alert when its
+source doesn't say it. In the Rust library (`Classifier::infer_full`), the same forward pass also
+emits L2-normalized `dedup` and `issue` embeddings for grouping related alerts. It runs next to
+[AlertFold](https://github.com/AlertFold/alertfold), on the CPU, and sends nothing anywhere.
 
 ## Next to AlertFold
 
@@ -33,20 +33,27 @@ curl localhost:8090/v1/classify -H 'content-type: application/json' \
   -d '{"title": "Nightly backup failed on db-1", "summary": "exit code 1"}'
 ```
 
+Example response shape *(replace values from `ettin17m_v2` once built)*:
+
 ```json
 {
   "nature": "task",
-  "probability": 0.979,
+  "probability": 0.0,
   "model": "ettin17m_v2",
   "kind": "job-failed",
-  "kind_probability": 0.941,
-  "temperature": 0.835
+  "kind_probability": 0.0,
+  "temperature": 1.0
 }
 ```
 
-`kind`, `kind_probability`, and `temperature` are additive — existing clients that only read
-`nature`, `probability`, and `model` continue to work unchanged. Use the answer when `probability`
-is at least `0.8`, and your own default otherwise.
+`kind`, `kind_probability`, and `temperature` are additive (omitted for legacy `card.json`
+models). Two notes for `0.0.1` upgraders:
+- `nature` can now return `"none"` (the rollup of `success` and `other`), in addition to the 6
+  original natures.
+- The 128-dim `dedup_emb` / `issue_emb` vectors are exposed via the Rust library API
+  (`Classifier::infer_full` + `CorrelatorConfig::from_manifest`), not in `/v1/classify`.
+
+Use the answer when `probability` is at least `0.8`, and your own default otherwise.
 
 | Variable | Default | |
 |---|---|---|
@@ -57,18 +64,18 @@ is at least `0.8`, and your own default otherwise.
 `GET /healthz` answers when the model is ready. With too much to do the service answers `503`
 within a moment, so that nobody waits for it.
 
-Tied to one core (`intra_op_num_threads=1`) and 512 MB:
+Tied to one core (`intra_op_num_threads=1`) and 512 MB (`0.0.1` figures shown for reference):
 
 | | One alert (p50) | 99% under (p99) | Peak RSS |
 |---|---|---|---|
-| Intel Core i7-8700 | `[TBD] ms` | `[TBD] ms` | `[TBD] MB` |
-| Small VPS (AMD EPYC Rome) | `[TBD] ms` | `[TBD] ms` | `[TBD] MB` |
-| Raspberry Pi 5 (Cortex-A76) | `[TBD] ms` | `[TBD] ms` | `[TBD] MB` |
+| Intel Core i7-8700 | `[TBD] ms` *(0.0.1: 12 ms)* | `[TBD] ms` *(0.0.1: 29 ms)* | `[TBD] MB` *(0.0.1: 135 MB)* |
+| Small VPS (AMD EPYC Rome) | `[TBD] ms` *(0.0.1: 16 ms)* | `[TBD] ms` *(0.0.1: 42 ms)* | `[TBD] MB` *(0.0.1: 126 MB)* |
+| Raspberry Pi 5 (Cortex-A76) | `[TBD] ms` *(0.0.1: 35 ms)* | `[TBD] ms` *(0.0.1: 104 ms)* | `[TBD] MB` *(0.0.1: 104 MB)* |
 
-More cores don't make it faster. Compared to `0.0.1` (`LEAF-MT`, 52.15 MB), the INT8 `ettin17m`
-model is ~47% smaller (~28 MB) and ~1.66× faster on a single CPU thread while doubling the context
-window to 256 tokens. [bench/](bench/README.md) has every result, how we measured, and how to run
-it on your machine.
+More cores don't make it faster. In batched single-thread ORT evaluation (`batch=64`, 5,104 rows),
+the INT8 `ettin17m` bundle (`29.05 MB` / `27.70 MiB`) is ~47% smaller than `0.0.1` (`LEAF-MT`,
+`52.15 MB`) and ~1.66× faster (`13.78s` vs `22.93s`) while doubling context length to 256 tokens.
+[bench/](bench/README.md) covers the HTTP benchmark methodology and how to run it on your machine.
 
 ## The model
 
@@ -77,10 +84,11 @@ INT8 ONNX), reading up to 256 tokens (with secret/PII masking and head-tail trun
 messages).
 
 In a single forward pass, it outputs:
-- **22 kinds** (temperature-calibrated via `manifest.json`), rolled up into **7 natures**
-  (`outage`, `degradation`, `security`, `vulnerability`, `update`, `task`, `none`).
+- **22 kinds** ([`data/KINDS.md`](data/KINDS.md)), temperature-calibrated via `manifest.json`
+  (`kind_temperature`), rolled up into **7 natures** (`outage`, `degradation`, `security`,
+  `vulnerability`, `update`, `task`, `none`).
 - **`dedup` and `issue` embeddings** with calibrated cosine thresholds (`dedup_threshold`,
-  `issue_threshold`) loaded directly from `manifest.json`.
+  `issue_threshold`) loaded directly from `manifest.json` via `CorrelatorConfig::from_manifest`.
 
 ### Held-out templates (`test_templates.jsonl`, n = 5,104)
 
@@ -100,7 +108,7 @@ In a single forward pass, it outputs:
 | Rules with keywords | 57% | — | — |
 | `0.0.1` (`LEAF-MT`) | 88.7% / 90.8% | 0.880 | 96.3% / 97.5% (82.9%) |
 | `ettin17m_v2` (6-nat renorm) | `[TBD]% / [TBD]%` | `[TBD]` | `[TBD]% ([TBD]%)` |
-| `ettin17m_v2` (clean 268 non-overlapping slice) | `[TBD]% / [TBD]%` | `[TBD]` | `[TBD]% ([TBD]%)` |
+| `ettin17m_v2` (clean slice: 292 − 24 overlap = 268) | `[TBD]% / [TBD]%` | `[TBD]` | `[TBD]% ([TBD]%)` |
 
 Training templates were labeled into the 22-kind taxonomy (`data/KINDS.md`) using a multi-family
 jury (8 annotator families + 3-way frontier arbitration on splits) with strict template-hash
@@ -109,16 +117,20 @@ deduplication so held-out `val` and `test` sets have zero overlap with training 
 ## Build it
 
 ```sh
-cargo test --release
-cargo run --release
+cargo test --lib
+cargo test --test manifest_service
+CLASSIFIER_MODEL=onnx_artifacts/ettin17m_v2 cargo run --release
 scripts/image.sh        # builds and tests the container image; `publish` pushes to ghcr.io
 ```
 
+*(Note: `tests/service.rs` tests the legacy `0.0.1` `card.json` bundle in `models/small`, which is
+not committed. Before running `scripts/image.sh` for a `0.1.0` release, copy the `ettin17m_v2`
+bundle into `models/small` or update `Dockerfile`'s `COPY models/small /models/small`.)*
+
 ## Train it again
 
-You need [uv](https://docs.astral.sh/uv/). The full Stage 2 pipeline (mining, multi-family panel
-labeling, frozen-split audit, Spark training, INT8 ONNX export, and Rust parity verification) is
-resumable via `scripts/run_stage2.sh`:
+You need [uv](https://docs.astral.sh/uv/). Stage 2 builds on Stage 1 artifacts and runs Steps 5–7
+(training, ONNX export, and eval) on a Spark GPU host via `scripts/run_stage2.sh`:
 
 ```sh
 ./scripts/run_stage2.sh --from-step 1 --to-step 8
@@ -126,6 +138,9 @@ resumable via `scripts/run_stage2.sh`:
 
 - **Panel configuration:** `configs/panel_alertfold_v3.toml` (all per-annotator proposals and
   arbiter decisions are cached in `data/labels/v2_panel_cache.jsonl` for `$0` re-weighting).
+- **Offline CLI arbitration:** `training/arb_packets.py` exports compact split packets for
+  `claude -p` / `codex exec` / `agy` and validates responses back into `panel_labeler` cache
+  format.
 - **Taxonomy definitions:** `data/KINDS.md`.
 
 ## License
