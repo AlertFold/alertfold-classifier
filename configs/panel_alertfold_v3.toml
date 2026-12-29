@@ -131,7 +131,7 @@ pricing_id = "z-ai/glm-5.3-flash"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 logprobs = true
 max_tokens = 1024
-extra_body = { reasoning = { effort = "low" } }
+extra_body = { reasoning = { effort = "low" }, provider = { only = ["wafer"], allow_fallbacks = false } }
 weight = 1.0
 parallel = 8
 
@@ -189,6 +189,7 @@ api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "anthropic/claude-haiku-5.5"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 omit_temperature = true
+extra_body = { reasoning = { enabled = false } }
 weight = 1.0
 parallel = 8
 
