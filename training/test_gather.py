@@ -202,6 +202,10 @@ class Formats(unittest.TestCase):
         self.assertFalse(written("Coolify: Backup finished for {database}", code))
         self.assertTrue(written("Job ID: {job} Pruning failed: {error}", "Job ID:   {{jobname}}\nDatastore: {{store}}\n\nPruning failed: {{error}}"))
 
+    def test_certificates_of_the_same_server(self):
+        for title, _ in variations(["", "[{url}] certificate {domain} will expire", ""][1:]):
+            self.assertRegex(title, r"^\[https://([\w.]+)\] certificate \1 will")
+
     def test_variations(self):
         for *_, format in tools():
             made = variations(format)
@@ -406,6 +410,15 @@ func run() {
         for text, wanted in {"Fewer than 3 nodes: {{ $value }} nodes": "2 nodes", "CPU above 99%: {{ $value | humanizePercentage }}": "99.5%", "Only {{ $value | humanizePercentage }} free, less than 1%": "0.8% free", "Only {{ $value | humanizePercentage }} free; CPU usage is above 90%.": "3% free"}.items():
             for key in (f"example/{text}/", f"example/Alert/{text}"):
                 self.assertIn(f" {wanted}", fill(text, key), key)
+        for turn in range(20):
+            # A limit is about its own measurement, and a second value is another number.
+            for text, low in {"Disk space low: {{ $value }}%; CPU usage is above 90%": True, "CPU usage is above 90%. Free disk space is low: {{ $value }}%": True,
+                              "CPU usage is high: {{ $value }}%, memory is below 20%": False, "DiskFull: usage is {{ $value }}%, above 90%": False}.items():
+                self.assertEqual(int(re.search(r": (?:usage is )?(\d+)%", fill(text, f"{turn}/{text}/"))[1]) < 50, low, text)
+            for text in ("Scaled from {{ count }} nodes to {{ count_again2 }} nodes; both below 4 nodes", "Scaled from {{ count }} nodes to {{ count_again2 }} nodes; both above 100 nodes"):
+                one, two = re.findall(r"(\d+) nodes", fill(text, f"{turn}/{text}/"))[:2]
+                self.assertNotEqual(one, two)
+            self.assertRegex(fill("{{ count }} to {{ count_again2 }}, so {{ count_again2 }}", str(turn)), r"^(\d+) to (?!\1,)(\d+), so \2$")
         text = "Fewer than 3 nodes: {{ count }}, {{ count_again2 }} and {{ count_again3 }} nodes"
         self.assertTrue(all(int(number) < 3 for number in re.findall(r"\d+", fill(text, f"src/{text}/"))[1:]))
         query = '{{ with printf "%s" .Labels.a | query }}{{ . | first | value }}{{ end }}'

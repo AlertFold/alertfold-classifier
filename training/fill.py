@@ -106,6 +106,31 @@ def percents(key: str, rests: list[str], of_a_limit: bool) -> list[str] | None:
     return (["80", "75"] if of_a_limit else ["96", "98"]) if high else (["10", "15"] if of_a_limit else ["3", "4"])
 
 
+# What a percentage can be of. A limit of one of them says nothing about another one.
+MEASURES = {"cpu": r"cpu|processor|load", "memory": r"memory|ram|heap|swap", "disk": r"disk|space|storage|filesystem|volume|inodes?", "network": r"network|bandwidth|traffic", "heat": r"temperature"}
+
+
+def measures(text: str) -> set[str]:
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+    return {name for name, words in MEASURES.items() if re.search(rf"\b(?:{words})\b", text, re.I)}
+
+
+def concerning(key: str, name: str) -> str:
+    """An alert without the parts that measure something else: in "Disk space low: {{ $value }}%; CPU usage is above 90%", the CPU."""
+    if len(measures(key)) < 2:
+        return key
+    key = HELM.sub("", key)
+    places = [found.start() for form in FORMS for found in re.finditer(form, key, re.S) if named(found["n"].strip(" -`'\"")).lower() == name.lower()]
+    # What is inside of a placeholder doesn't end a part.
+    said = re.sub(r"\{\{.*?\}\}", lambda inside: " " * len(inside[0]), key, flags=re.S)
+    parts = [(found.start(), found.end(), measures(found[0])) for found in re.finditer(r"(?:[^;,/.!?\n]|[.,/](?=\S))+", said)]
+    own = set().union(*(what for start, end, what in parts if any(start <= place < end for place in places)))
+    others = [(start, end) for start, end, what in parts if own and what and not own & what]
+    for start, end in others:
+        said = said[:start] + " " * (end - start) + said[end:]
+    return said if others else key
+
+
 MORE = r"above|over|exceed\w*|(?:more|greater|higher|larger|longer|older) than|>=?"
 LESS = r"below|under|(?:less|fewer|lower|smaller|shorter) than|<=?"
 
@@ -279,6 +304,15 @@ def fill(text: str, key: str | None = "") -> str:
     Without a key (None), it is the first value of each kind, to compare templates.
     """
 
+    chosen = {}     # the numbers of each name and of what is there again, to never say "from 3 to 3"
+
+    def apart(which, family, choose):
+        """The number that choose gives, or the next one that no other value of the same name has."""
+        taken = chosen.setdefault(family, {})
+        if which not in taken:
+            taken[which] = next((number for number in map(choose, range(5)) if number not in taken.values()), choose(0))
+        return taken[which]
+
     def one(match):
         inside = match["n"].strip(" -`'\"")
         if LOGIC.match(inside):
@@ -286,8 +320,9 @@ def fill(text: str, key: str | None = "") -> str:
         rest = match.string[match.end():]
         if "humanizepercentage" in inside.lower():
             rests = [f"%{text}" for text in [*after(key or "", named(inside)), rest]]
-            number = (percents(key or "", rests, False) or ["93"])[0]
-            return (number if limit(match[0], named(inside)) else beyond(number, key or "", rests)) + "%"
+            about = concerning(key or "", named(inside))
+            number = (percents(about, rests, False) or ["93"])[0]
+            return (number if limit(match[0], named(inside)) else beyond(number, about, rests)) + "%"
         if "humanizeduration" in inside.lower():
             return "12m 4s"
         name = "timestamp" if "humanizetimestamp" in inside.lower() else named(inside)
@@ -306,13 +341,20 @@ def fill(text: str, key: str | None = "") -> str:
             return some[0]
         rests = [*after(key, name), *(re.sub(r"^ of \{\{ greater\w* \}\}", "", part) for part in after(template, name)), rest]     # a name has one value, so all of its places decide
         if some is WORDS["percent"] or (some is WORDS["value"] and any(re.match(r" ?%(?![sdv]\b|\()", rest) for rest in rests)):
-            some = percents(key, rests, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
+            some = percents(concerning(key, name), rests, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
         # The labels of an alert are of the same server as its instance, and what is there again is another value.
         start, of, which = ("instance=", WORDS["instance"], "instance") if some is WORDS["labels"] else ("", some, name.lower())
         again = re.fullmatch(r"([a-z]\w*?)_again(\d+)", which)
         number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
-        value = start + of[number % len(of)]
-        return beyond(value, f"{key} {template}", rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and of is not STATES["http"] and not limit(match[0], name) and "threshold" not in which and not (template and which.startswith("greater")) else value     # a limit is about the part, not about all of them
+        if not of[0].isdigit() or of is STATES["http"] or limit(match[0], name) or "threshold" in which or (template and which.startswith("greater")):     # a limit is about the part, not about all of them
+            return start + of[number % len(of)]
+        about = f"{concerning(key, name)} {concerning(template, name)}"
+
+        def choose(turn):
+            return beyond(of[(number + turn) % len(of)], about, rests, (int(again[2]) - 1 if again else 0) + turn)
+
+        family = again[1] if again else which
+        return apart(which, family, choose) if f"{family}_again" in match.string.lower() or family in chosen else choose(0)
 
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)

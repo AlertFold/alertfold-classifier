@@ -43,6 +43,8 @@ def variations(format: list[str]) -> list[list[str]]:
     for turn in range(MOST * 8):
         def one(match, turn=turn):
             group, _, part = match[1].partition(".")
+            if group == "domain" and "url" in names:     # a certificate is of the server in the same text
+                return re.sub(r"^\w+://|[:/].*", "", one(re.match(r"\{(url)\}", "{url}")))
             # The parts of a group go together: a package with its own versions.
             some = values[group][part] if part else values[group]
             return some[number(f"{format}{group}{turn}") % len(some)]
