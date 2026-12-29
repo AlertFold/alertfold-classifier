@@ -498,10 +498,15 @@ def in_order(text: str) -> str:
     if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
         numbers = [name for name in found.groups() if values(name)[0].isdigit()]
         others = [name for name in found.groups() if name not in numbers]
+        # Only here: what comes later can be a number of attempts.
+        old, new = "", ""
         if numbers and others and values(others[0]) is APPS:
-            text = text.replace(f"{{{{ {others[0]} }}}}", "{{ count_again2 }}")
+            old, new = others[0], "count_again2"
         elif numbers and others and values(others[0]) is not WORDS["error"]:
-            text = text.replace(f"{{{{ {numbers[0]} }}}}", f"{{{{ {others[0]}_again2 }}}}")
+            old, new = numbers[0], f"{others[0]}_again2"
+        if old:
+            text = text[:found.start()] + found[0].replace(f"{{{{ {old} }}}}", f"{{{{ {new} }}}}") + text[found.end():]
+    text = re.sub(rf"{ONE}(?= is (?:less(?: than)? zero|negative)\b)", "-1", text)
     return text
 
 
@@ -519,8 +524,9 @@ def written(text: str, given: list[str]) -> str:
         value = next(left, "value")
         name = "{{ count }}" if sign[1] == "d" else placeholder(value)
         # "took %.3fs" has its unit, and "after %s" can be an error or a number of attempts.
-        if sign[1] != "d" and re.search(r"\b(took|after) $", text[:sign.start()]) and not re.search(r"\b(err(or)?s?|\w+Err(or)?|reason|msg|message|ctx|cause)\b", name + value, re.I):
-            name = "{{ count }}" if re.match(r"s\b| (attempt|retr|tri|block|failure|error)", text[sign.end():]) or re.search(r"count|attempts|retries|tries\b", name, re.I) else "{{ duration }}"
+        words = f"{name} {value}".replace("_", " ")
+        if sign[1] != "d" and re.search(r"\b(took|after) $", text[:sign.start()]) and not re.search(r"\b(err(or)?s?|\w+Err(or)?|reason|msg|message|ctx|cause)\b", words, re.I):
+            name = "{{ count }}" if re.match(r" ?([mnuµ]?s|sec(ond)?s?|min(ute)?s?|hours?|days?|[kmgt]?i?b|bytes)\b| (attempt|retr|tri|block|failure|error|message|request)", text[sign.end():], re.I) or re.search(r"count|attempts|retries|tries\b", name, re.I) else "{{ duration }}"
         # "from 3 to 12", and not the same value for two different ones.
         same = known.setdefault(name, {})
         number = same.setdefault(value, len(same) + 1)
@@ -556,12 +562,13 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
             rest = before[found.end():].lstrip(" \t")
             # The values of Sprintf can be in the next lines. An if has its condition after the value, and a block in one line its end.
             whole = closes(rest) if rest.startswith("fmt.Sprintf(") else 0
-            value = rest[:whole] if whole and not rest[whole:].lstrip().startswith("+") else re.match(rf"(?:{LETTER}|\{{[^{{}}\n]*\}}|[^;\"`{{}}\n])*", rest)[0]
+            value = rest[:whole] if whole and not rest[whole:].lstrip().startswith("+") else re.match(rf"(?:{LETTER}|\{{[^{{}}\n]*\}}|\+\s*\n\s*|[^;\"`{{}}\n])*", rest)[0]
             left = [part.split() for part in found[1].split(",") if part.strip()]
             text = go_text(value, shared) if len(left) == 1 else ""
             new = found[2] == ":" or left[0][0] == "var"
             inside = following if left[0][0] in ("if", "for", "switch", "else") else scopes[-1]
-            for name in (words[-1] for words in left if words[-1][0].islower()):
+            # "var message string" has its type at the end.
+            for name in (name for words in left if (name := words[1] if words[0] == "var" and len(words) > 1 else words[-1])[0].islower()):
                 scope = inside if new else next((scope for scope in reversed(scopes) if name in scope), inside)
                 scope[name] = text if found[2] != "+" else scope[name] + text if text and scope.get(name) else ""
     return {name: text for scope in scopes for name, text in scope.items()}
@@ -615,8 +622,8 @@ def strimzi(folder):
             message = next((n for n, text in enumerate(texts) if text and (n or not state)), None)
             if message is None or not says(texts[message]):
                 continue
-            # The log has only {}, so there a %s is text: it stays one after written() and fill().
-            text = re.sub(r"%(?![sd])", "%%", texts[message]) if state else re.sub(r"%([sdv]\b)?", lambda sign: "%%%%" + sign[1] if sign[1] else "%%", texts[message])
+            # Both have only {}, so a %s is text: it stays one after written() and fill().
+            text = re.sub(r"%([sdv]\b)?", lambda sign: "%%%%" + sign[1] if sign[1] else "%%", texts[message])
             text = written(text.replace("{}", "%s"), given[message + 1:])
             yield (texts[0], text) if state and texts[0] else (text, "")
 
@@ -627,7 +634,7 @@ def events(folder):
     # The names of the reasons start with a capital, and belong to a package: the files of one folder.
     packages = {}
     for file, code in found.items():
-        packages.setdefault(file.parent.relative_to(folder).as_posix(), {}).update(re.findall(r'^\s*([A-Z]\w*)(?:\s+[\w.]+)?\s*=\s*"([^"\n]+)"', code, re.M))
+        packages.setdefault(file.parent.relative_to(folder).as_posix(), {}).update(re.findall(r'^\s*(?:const\s+|var\s+)?([A-Z]\w*)(?:\s+[\w.]+)?\s*=\s*"([^"\n]+)"', code, re.M))
     for file, code in found.items():
         shared = dict(packages[file.parent.relative_to(folder).as_posix()])
         imports = "\n".join(one or many for one, many in re.findall(r"^import\s+(?:([^(\n]+)|\(([^)]*)\))", code, re.M))
@@ -670,7 +677,7 @@ def falco(folder):
     for file in files(folder, ".yaml"):
         for rule in yaml.load(file.read_text(), LOADER):
             if isinstance(rule, dict) and "rule" in rule and "output" in rule:
-                yield rule["rule"], re.sub(r"(%[a-z]+\.[\w.]*\w)(?:\[\d+\])?", lambda field: FIELDS.get(field[1], "{{ value }}"), rule["output"].split(" | ")[0].split(" (")[0])
+                yield rule["rule"], re.sub(r"(%[a-z]+\.[\w.]*\w)(?:\[\d+\])?", lambda field: FIELDS.get(field[1], "{{ value }}"), re.split(r" \((?=[^()]*%[a-z]+\.)", rule["output"].split(" | ")[0])[0])
 
 
 def percona(folder):
@@ -678,7 +685,7 @@ def percona(folder):
     for file in files(folder, ".yml"):
         for template in yaml.load(file.read_text(), LOADER)["templates"]:
             notes = template["annotations"]
-            usual = {given["name"].strip(): str(given["value"]) for given in template.get("params") or []}
+            usual = {given["name"].strip(): str(given["value"]) for given in template.get("params") or [] if given.get("value") is not None}
             summary, description = (re.sub(r"\[\[-?\s*\.(\w+)\s*-?\]\]", lambda name: usual.get(name[1], name[0]), notes.get(name, "")) for name in ("summary", "description"))
             description = description.split("\n\n")[0]
             # Whether something is so: the alert always comes with a 1.
@@ -700,7 +707,7 @@ def sonarr(folder):
 
 
 # Values that only make sense together.
-TOGETHER = {"ipversion": "4", "free": "12 GB", "free_percent": "8", "total": "150 GB", "available": "0.3 GB", "available_percent": "8", "recommended": "512 MB", "this_ver": "v74", "latest_ver": "v75", "status": "down"}
+TOGETHER = {"space": "10 GB", "ipversion": "4", "free": "12 GB", "free_percent": "8", "total": "150 GB", "available": "0.3 GB", "available_percent": "8", "recommended": "512 MB", "this_ver": "v74", "latest_ver": "v75", "status": "down"}
 
 
 # The totals of the memory: the one above is of a disk.
@@ -738,7 +745,7 @@ MAIL = {"PRIMARY_HOSTNAME": "box.example.com", "PUBLIC_IP": "203.0.113.10", "my_
 
 def mail_server(folder):
     for node in ast.walk(ast.parse((folder / "management/status_checks.py").read_text())):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("print_ok", "print_warning", "print_error") and says(text := message(node.args[0])):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("print_ok", "print_warning", "print_error") and node.args and says(text := message(node.args[0])):
             yield re.sub(r"\{\{ (\w+) \}\}", lambda name: (TOGETHER | MAIL).get(name[1], name[0]), text), ""
 
 

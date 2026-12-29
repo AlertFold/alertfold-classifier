@@ -6,7 +6,7 @@
  "variations": 3180,
  "unknown variations": 214,
  "right": 0.58,
- "unknown": 8610,
+ "unknown": 8619,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -34,9 +34,9 @@
   },
   "success": {
    "nature": "none",
-   "texts": 259,
+   "texts": 239,
    "variations": 483,
-   "sources": 48
+   "sources": 43
   },
   "deadline": {
    "nature": "task",
@@ -46,9 +46,9 @@
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 397,
+   "texts": 392,
    "variations": 157,
-   "sources": 49
+   "sources": 48
   },
   "other": {
    "nature": "none",
@@ -70,7 +70,7 @@
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 577,
+   "texts": 580,
    "variations": 221,
    "sources": 51
   },
@@ -82,9 +82,9 @@
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1361,
+   "texts": 1362,
    "variations": 5,
-   "sources": 35
+   "sources": 36
   },
   "sensitive-change": {
    "nature": "security",
@@ -136,7 +136,7 @@
   },
   "errors": {
    "nature": "degradation",
-   "texts": 11585,
+   "texts": 11597,
    "variations": 250,
    "sources": 89
   }

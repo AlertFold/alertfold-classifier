@@ -31,7 +31,7 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 `training/gather.py` turns these sources into 50,277 alerts, without what repeats. With them and the 282 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
-alerts labeled by hand, and 8,610 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,619 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 282 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -43,15 +43,15 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `available` | update | 139 | 213 | 35 | **Look for more** |
 | `end-of-support` | update | 194 | 429 | 24 | Enough with variations |
 | `action-needed` | task | 215 | 51 | 44 | **Look for more** |
-| `success` | none | 259 | 483 | 48 | Enough with variations |
+| `success` | none | 239 | 483 | 43 | Enough with variations |
 | `deadline` | task | 330 | 99 | 35 | **Look for more** |
-| `redundancy` | degradation | 397 | 157 | 49 | Enough with variations |
+| `redundancy` | degradation | 392 | 157 | 48 | Enough with variations |
 | `other` | none | 466 | 128 | 24 | Enough with variations |
 | `no-data` | outage | 471 | 45 | 42 | Enough with variations |
 | `job-failed` | task | 483 | 388 | 59 | Enough with variations |
-| `deploy-failed` | task | 577 | 221 | 51 | Enough |
+| `deploy-failed` | task | 580 | 221 | 51 | Enough |
 | `attack` | security | 719 | 95 | 17 | Enough |
-| `unreachable` | outage | 1,361 | 5 | 35 | Enough |
+| `unreachable` | outage | 1,362 | 5 | 36 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
 | `hardware` | degradation | 1,779 | 0 | 28 | Enough |
 | `software-flaw` | vulnerability | 2,109 | 0 | 7 | Enough |
@@ -60,7 +60,7 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `misconfiguration` | vulnerability | 3,673 | 7 | 28 | Enough |
 | `intrusion` | security | 4,533 | 0 | 16 | Enough |
 | `slow` | degradation | 5,457 | 57 | 62 | Enough |
-| `errors` | degradation | 11,585 | 250 | 89 | Enough |
+| `errors` | degradation | 11,597 | 250 | 89 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
