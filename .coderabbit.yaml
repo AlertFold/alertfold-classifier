@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Reviews only when asked, with the comment "@coderabbitai review" in a pull request.
+reviews:
+  auto_review:
+    enabled: false
