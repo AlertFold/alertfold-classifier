@@ -111,12 +111,12 @@ parallel = 8
 
 [annotators."pplx-decider-v1.3"]
 adapter = "decider"
-model = "perplexity/pplx-decider-v1.3"
+model = "~perplexity/pplx-decider-latest"
 base_url = "https://openrouter.ai/api"
 endpoint_path = "/v1/decisions"
 api_key_env = "OPENROUTER_API_KEY"
 choice_key = "kind"
-pricing_id = "perplexity/pplx-decider-v1.3"
+pricing_id = "perplexity/pplx-decider-v1.2"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 weight = 0.75
 parallel = 8
@@ -130,7 +130,8 @@ api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "z-ai/glm-5.3-flash"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 logprobs = true
-extra_body = { reasoning = { enabled = false } }
+max_tokens = 1024
+extra_body = { reasoning = { effort = "low" } }
 weight = 1.0
 parallel = 8
 
@@ -142,7 +143,8 @@ api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "moonshotai/kimi-k3.2-flash"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 logprobs = true
-extra_body = { reasoning = { enabled = false } }
+max_tokens = 1024
+extra_body = { reasoning = { effort = "low" } }
 weight = 1.25
 parallel = 8
 
@@ -174,6 +176,8 @@ base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "google/gemini-helium"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+max_tokens = 2048
+extra_body = { reasoning = { effort = "low" } }
 weight = 1.5
 parallel = 4
 
