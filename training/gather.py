@@ -520,13 +520,17 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     """
     # In one line, what a long text says doesn't look like code.
     before = re.sub(GO, lambda text: text[0].replace("\n", " "), before)
-    scopes, following = [{}], {}
+    # What an if declares before its condition is there in its else too, but not what its blocks declare.
+    scopes, following, chain = [{}], {}, []
     for found in re.finditer(rf"{LETTER}|[{{}}]|(?:^|(?<=[{{}};]))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
         if found[0] == "{":
-            scopes.append(following)
+            chain.append(following)
+            scopes += [dict(following), {}]
             following = {}
         elif found[0] == "}":
-            scopes = scopes[:-1] or [{}]
+            scopes = scopes[:-2] or [{}]
+            declared = chain.pop() if chain else {}
+            following = declared if re.match(r"\s*else\b", before[found.end():]) else {}
         elif found[1] and found[1].strip():
             rest = before[found.end():].lstrip(" \t")
             # The values of Sprintf can be in the next lines. An if has its condition after the value, and a block in one line its end.
