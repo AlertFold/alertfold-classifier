@@ -51,14 +51,16 @@ Scrape/collector failures and stopped data feeds are no-data, not down or other;
 
 [panel]
 annotators = [
-    "perplexity-decider-v1.3",
-    "qwen4-35b-a3b",
     "deepseek-flash",
-    "gemini-flash",
+    "qwen4-35b-a3b",
+    "pplx-decider-v1.3",
+    "glm-5.3-flash",
     "claude-haiku",
+    "kimi-k3.2-flash",
+    "gpt-5.6-luna",
 ]
 arbiter = "gemini-helium"
-min_consensus_ratio = 0.8
+min_consensus_ratio = 0.65
 arbitrate_splits = true
 arbitrate_3_2 = false
 blend_mode = "weighted"
@@ -102,7 +104,55 @@ base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "openrouter/deepseek/deepseek-v4.1-flash-1214"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+logprobs = true
+extra_body = { reasoning = { enabled = false }, provider = { only = ["baidu"], allow_fallbacks = false } }
+weight = 1.0
+parallel = 8
+
+[annotators."pplx-decider-v1.3"]
+adapter = "decider"
+model = "perplexity/pplx-decider-v1.3"
+base_url = "https://openrouter.ai/api"
+endpoint_path = "/v1/decisions"
+api_key_env = "OPENROUTER_API_KEY"
+choice_key = "kind"
+pricing_id = "perplexity/pplx-decider-v1.3"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+weight = 0.75
+parallel = 8
+timeout_s = 60.0
+
+[annotators."glm-5.3-flash"]
+adapter = "openai_compat"
+model = "z-ai/glm-5.3-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "z-ai/glm-5.3-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+logprobs = true
 extra_body = { reasoning = { enabled = false } }
+weight = 1.0
+parallel = 8
+
+[annotators."kimi-k3.2-flash"]
+adapter = "openai_compat"
+model = "moonshotai/kimi-k3.2-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "moonshotai/kimi-k3.2-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+logprobs = true
+extra_body = { reasoning = { enabled = false } }
+weight = 1.25
+parallel = 8
+
+[annotators."gpt-5.6-luna"]
+adapter = "openai_compat"
+model = "openai/gpt-5.6-luna"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "openai/gpt-5.6-luna"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
 weight = 1.0
 parallel = 8
 
@@ -134,6 +184,7 @@ base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
 pricing_id = "anthropic/claude-haiku-5.5"
 headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+omit_temperature = true
 weight = 1.0
 parallel = 8
 

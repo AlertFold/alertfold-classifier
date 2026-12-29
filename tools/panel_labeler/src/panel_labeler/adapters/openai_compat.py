@@ -43,13 +43,14 @@ class OpenAICompatAdapter(BaseAdapter):
 
         body: dict[str, Any] = {
             "model": self.cfg.model,
-            "temperature": self.cfg.temperature,
             "max_tokens": self.cfg.max_tokens,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         }
+        if not self.cfg.omit_temperature and self.cfg.temperature is not None:
+            body["temperature"] = self.cfg.temperature
         if self.cfg.response_format == "json_schema":
             body["response_format"] = {
                 "type": "json_schema",

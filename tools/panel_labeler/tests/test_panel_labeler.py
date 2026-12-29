@@ -359,7 +359,7 @@ def test_alertfold_profile_loads_and_stats_cli(tmp_path: Path, capsys: pytest.Ca
     profile = Path(__file__).resolve().parents[3] / "configs/panel_alertfold_v3.toml"
     cfg = load_config(profile)
     assert len(cfg.task.choices) == 22
-    assert len(cfg.panel.annotators) == 5
+    assert len(cfg.panel.annotators) == 7
     assert cfg.task.prompt_tag == "kinds-v3"
     assert "misconfiguration, end-of-support, hardware, and errors are never other." in cfg.task.resolved_system_prompt(cfg.config_dir)
 

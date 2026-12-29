@@ -98,7 +98,8 @@ class AnnotatorConfig(BaseModel):
     rpm_limit: float | None = Field(default=None, gt=0.0)
     timeout_s: float = Field(default=60.0, gt=0.0)
     retries: int = Field(default=3, ge=0)
-    temperature: float = Field(default=0.0, ge=0.0)
+    temperature: float | None = Field(default=0.0, ge=0.0)
+    omit_temperature: bool = False
     max_tokens: int = Field(default=512, ge=16)
     logprobs: bool = False
     top_logprobs: int = Field(default=10, ge=1, le=20)
