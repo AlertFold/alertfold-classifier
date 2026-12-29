@@ -31,7 +31,7 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 `training/gather.py` turns these sources into 49,081 alerts, without what repeats. With them and the 242 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 57% of the
-alerts labeled by hand, and 8,728 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,730 texts fit no words. We want at least 500 of each kind, from several sources.
 
 [formats.toml](formats.toml) has 242 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -41,8 +41,8 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 |---|---|---|---|---|---|
 | `installed` | update | 105 | 162 | 21 | **Look for more** |
 | `available` | update | 130 | 213 | 32 | **Look for more** |
+| `end-of-support` | update | 194 | 429 | 23 | Enough with variations |
 | `action-needed` | task | 196 | 51 | 40 | **Look for more** |
-| `end-of-support` | update | 196 | 429 | 24 | Enough with variations |
 | `success` | none | 257 | 451 | 45 | Enough with variations |
 | `deadline` | task | 330 | 93 | 33 | **Look for more** |
 | `redundancy` | degradation | 379 | 125 | 41 | Enough with variations |

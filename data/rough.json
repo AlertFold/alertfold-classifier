@@ -6,7 +6,7 @@
  "variations": 2809,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8728,
+ "unknown": 8730,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -20,17 +20,17 @@
    "variations": 213,
    "sources": 32
   },
+  "end-of-support": {
+   "nature": "update",
+   "texts": 194,
+   "variations": 429,
+   "sources": 23
+  },
   "action-needed": {
    "nature": "task",
    "texts": 196,
    "variations": 51,
    "sources": 40
-  },
-  "end-of-support": {
-   "nature": "update",
-   "texts": 196,
-   "variations": 429,
-   "sources": 24
   },
   "success": {
    "nature": "none",

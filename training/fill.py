@@ -24,6 +24,10 @@ VALUES = {
     "percent percentage ratio utilization utilisation usage pct": ["93", "87"],
     "value lastvalue count number num total size threshold limit code index idx port slot minutes hours seconds days average avg rate"
     " max min sum current warning critical warn crit snmpvalue snmpindex latency ms length status state": ["3", "7", "12", "93"],
+    "process": ["nginx", "postgres", "bash", "python3"],
+    "cmdline": ["curl -s example.com", "cat /etc/shadow", "ls -la /root"],
+    "lesser": ["3", "4"],
+    "greater": ["7", "12"],
     "cluster": ["prod", "acme"],
     "volume persistentvolumeclaim pvc pool datastore bucket": ["data", "backups"],
     "type method action mode": ["default"],
@@ -117,7 +121,7 @@ def beyond(number: str, key: str, rests: list[str]) -> str:
     if more and not less and float(number) <= max(more):
         limit = max(more)
         # A part of something isn't more than all of it, and there are no 2.4 nodes.
-        part = unit in ("%", "percent") and limit < 100
+        part = unit.lower() in ("%", "percent") and limit < 100
         return f"{(limit + 100) / 2 if part else max(limit + 1, round(limit * 1.2)) if limit.is_integer() else limit * 1.2:.6g}"
     if less and not more and float(number) >= min(less) > 0:
         limit = min(less)
@@ -130,6 +134,22 @@ def positional(text: str) -> str:
     text = re.sub(r"(?<![^\s(])%[sd](?=%%)", "80", text)
     text = re.sub(r"((?:for|in) (?:at least|more than|less than) |period of time \()%s", r"\g<1>15m", text)
     return re.sub(r"((?:than|above|below|last|threshold (?:of|is)|[(>]) ?)%[sd](?!\w{3})", r"\g<1>10", text)
+
+
+def one_branch(text: str) -> str:
+    """What a template says when its first condition holds: {{ if a }}x{{ else }}y{{ end }} never says both."""
+    tag = r"\{\{-?\s*(?:end|else|if|with|range)\b"
+    block = re.compile(rf"\{{\{{-?\s*(if|with|range)\s+((?:(?!\}}\}}).)*?)\s*-?\}}\}}((?:(?!{tag}).)*)\{{\{{-?\s*else\b(?:(?!\}}\}}).)*\}}\}}"
+                       r"((?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*)\{\{-?\s*end\s*-?\}\}", re.S)
+
+    def one(found):
+        # Inside of "with", the dot is its value.
+        first = re.sub(r"\{\{-?\s*\.\s*-?\}\}", lambda _: f"{{{{ {found[2]} }}}}", found[3]) if found[1] == "with" else found[3]
+        return first if first.strip() else found[4]
+
+    while (less := block.sub(one, text)) != text:     # from the inside to the outside
+        text = less
+    return text
 
 
 def fill(text: str, key: str | None = "") -> str:
@@ -165,7 +185,7 @@ def fill(text: str, key: str | None = "") -> str:
             some = percents(key, rests, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
         # The labels of an alert are of the same server as its instance, and what is there again is another value.
         start, of, which = ("instance=", WORDS["instance"], "instance") if some is WORDS["labels"] else ("", some, name.lower())
-        again = re.fullmatch(r"([a-z]\w*?)_again(\d)", which)
+        again = re.fullmatch(r"([a-z]\w*?)_again(\d+)", which)
         number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
         value = start + of[number % len(of)]
         return beyond(value, key, rests) if of[0].isdigit() and not limit(match[0], name) and "threshold" not in which else value
@@ -173,8 +193,9 @@ def fill(text: str, key: str | None = "") -> str:
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)
     # What it asks for can have a usual value, after an else.
-    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*end\b).)*\{\{-?\s*else\s*-?\}\}\s*\{\{-?\s*"([^"]*)"\s*-?\}\}\s*\{\{-?\s*end\s*-?\}\}', r"\1", text, flags=re.S)
+    text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}\s*\{\{-?\s*"([^"]*)"\s*-?\}\}\s*\{\{-?\s*end\s*-?\}\}', r"\1", text, flags=re.S)
     text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
+    text = one_branch(text)
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
