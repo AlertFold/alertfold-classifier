@@ -487,12 +487,16 @@ def firewall(folder):
                 yield text, ""
 
 
+# Fields of an event that Falco puts inside of a sentence.
+FIELDS = {"%fd.name": "{{ file }}", "%proc.name": "{{ process }}", "%proc.pname": "{{ process }}", "%proc.cmdline": "{{ command }}"}
+
+
 def falco(folder):
     """The name of each rule, and the start of its message: the rest are the fields of the event."""
     for file in files(folder, ".yaml"):
         for rule in yaml.load(file.read_text(), LOADER):
             if "rule" in rule and "output" in rule:
-                yield rule["rule"], rule["output"].split(" | ")[0].split(" (")[0]
+                yield rule["rule"], re.sub(r"%[a-z]+\.[\w.]*\w", lambda field: FIELDS.get(field[0], "{{ value }}"), rule["output"].split(" | ")[0].split(" (")[0])
 
 
 def percona(folder):
@@ -500,9 +504,11 @@ def percona(folder):
     for file in files(folder, ".yml"):
         for template in yaml.load(file.read_text(), LOADER)["templates"]:
             notes = template["annotations"]
-            description = notes.get("description", "").split("\n\n")[0]
+            usual = {f"[[ .{given['name'].strip()} ]]": str(given["value"]) for given in template.get("params") or []}
+            summary, description = (re.sub(r"\[\[ \.\w+ \]\]", lambda name: usual.get(name[0], name[0]), notes.get(name, "")) for name in ("summary", "description"))
+            description = description.split("\n\n")[0]
             yield template["summary"], description
-            yield notes.get("summary", ""), description
+            yield summary, description
 
 
 def librenms(folder):
@@ -659,7 +665,7 @@ def main():
         if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
         # Detections and incidents have no placeholders: what looks like one is part of the text.
-        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities"), []
+        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco, []
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
             key = f"{source['name']}/{title}/{summary}"

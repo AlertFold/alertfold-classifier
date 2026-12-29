@@ -57,7 +57,7 @@ def kind(row: dict) -> tuple[str, str]:
         return "sensitive-change", "security"
     if re.search(r"^\[Fail2Ban\] \S+ (started|stopped)", text.replace(":", "")):
         return "other", "none"
-    if re.search(r"\bbanned by Fail2Ban|will get (ban|captcha) for|\bddos protection", text, re.I):
+    if re.search(r"\bbanned by Fail2Ban|will get (ban|captcha) for", text, re.I):
         return "attack", "security"
     if row["source"] in SETTINGS:
         return "misconfiguration", "vulnerability"
@@ -69,6 +69,9 @@ def kind(row: dict) -> tuple[str, str]:
         return name, "security"
     if WEAK.search(text):
         return "misconfiguration", "vulnerability"
+    # As it is, because DDoS isn't two words.
+    if re.search(r"\bddos protection (is blocking|has started)", f"{row['title']} | {row['summary']}", re.I):
+        return "attack", "security"
     # The title says best what happened.
     for part in (text.split(" | ")[0], text):
         for name, nature, words in KINDS:

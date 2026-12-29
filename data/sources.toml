@@ -310,15 +310,6 @@ commit = "9a3f13ad6ee264e2b8de54e7b8dc7592d404a703"
 files = ["/src/prometheus_alert_rules/pa*_rules.yaml", "/src/prometheus_alert_rules/pg*_rules.yaml"]
 
 [[repository]]
-name = "oliver006/redis_exporter"
-group = "Prometheus rules"
-use = "alerts"
-what = "Redis"
-license = "MIT"
-commit = "c594ed1dde9e5b6afe64d62b603a2a27c2081214"
-files = ["/contrib/redis-mixin/alerts/*.libsonnet"]
-
-[[repository]]
 name = "rabbitmq/cluster-operator"
 group = "Prometheus rules"
 use = "alerts"
@@ -726,11 +717,11 @@ files = ["/homeassistant/components/*/strings.json"]
 name = "fail2ban/fail2ban"
 group = "Messages about attacks"
 use = "alerts"
-what = "What fail2ban sends when it bans an address, and the services that it protects"
+what = "What fail2ban sends when it bans an address"
 license = "GPL-2.0-or-later"
 license-file = "README.md"
 commit = "749cbebcebb42457b0049b528e27721b779d70ac"
-files = ["/config/action.d/apprise.conf", "/config/action.d/*mail*.conf", "/config/jail.conf"]
+files = ["/config/action.d/apprise.conf", "/config/action.d/*mail*.conf"]
 
 [[repository]]
 name = "crowdsecurity/crowdsec"

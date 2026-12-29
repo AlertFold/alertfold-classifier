@@ -6,7 +6,7 @@
  "variations": 2809,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8757,
+ "unknown": 8753,
  "kinds": {
   "installed": {
    "nature": "update",
@@ -76,9 +76,9 @@
   },
   "attack": {
    "nature": "security",
-   "texts": 715,
+   "texts": 719,
    "variations": 95,
-   "sources": 16
+   "sources": 17
   },
   "unreachable": {
    "nature": "outage",

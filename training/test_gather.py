@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
-from gather import WANTED, clean, english, events, failures, message, parameters, percona, rule_texts, same, says, value
+from gather import WANTED, clean, english, events, failures, falco, message, parameters, percona, rule_texts, same, says, value
 from raw import SOURCES
 from rough import ALL, KINDS, kind
 
@@ -339,26 +339,43 @@ for host in hosts:
 
     def test_text_that_helm_writes(self):
         self.assertEqual(fill('{{ "{{ $value }} partitions of {{ $labels.topic }}" }}', None), fill("{{ $value }} partitions of {{ $labels.topic }}", None))
+        two = '{{ "first" }} and {{ "second" }}'
+        self.assertNotIn('first" }}', fill(two, None))
+        self.assertIn("x", fill('{{ with "a" | query }}x{{ end }} and {{ with "b" | query }}y{{ end }}', None))
         asks = """running for {{ with printf "query{hostname='%s'}" .Labels.hostname | query }}{{ . | first | value | printf "%.2f" }} seconds{{ end }}"""
         self.assertFalse(unfilled(fill(asks, None)), fill(asks, None))
         self.assertTrue(fill(asks, None).endswith(" seconds"))
+
+    def test_fields_of_falco(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "rules.yaml").write_text("- list: some\n- rule: Backdoor\n  output: SSHD loaded %fd.name with parent %proc.pname of %user.name | file=%fd.name\n")
+            self.assertEqual(list(falco(Path(folder))), [("Backdoor", "SSHD loaded {{ file }} with parent {{ process }} of {{ value }}")])
+        for text in ("more than [[ .threshold ]]%", "loaded %fd.name", "%sIsDown"):
+            self.assertTrue(unfilled(text), text)
+
+    def test_protection_from_ddos(self):
+        for title, wanted in {"DDoS Protection is blocking a lot of requests": "attack", "DDoS Protection has started kicking in": "attack", "DDoS protection is not enabled for shop": "misconfiguration", "Network issue of the DDoS Protection Services": "unreachable"}.items():
+            self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_templates_of_percona(self):
         template = """
 templates:
   - name: pmm_mysql_down
     summary: MySQL down
+    params:
+      - name: threshold
+        value: 80
     annotations:
       summary: MySQL down ({{ $labels.service_name }})
       description: |-
-        MySQL {{ $labels.service_name }} is down.
+        MySQL {{ $labels.service_name }} is down, more than [[ .threshold ]]%.
 
         Remediation steps:
           1. Look at the log.
 """
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "mysql_down.yml").write_text(template)
-            down = "MySQL {{ $labels.service_name }} is down."
+            down = "MySQL {{ $labels.service_name }} is down, more than 80%."
             self.assertEqual(list(percona(Path(folder))), [("MySQL down", down), ("MySQL down ({{ $labels.service_name }})", down)])
 
 
