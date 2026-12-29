@@ -689,18 +689,47 @@ def assemble_issue_records(
 # ---------------------------------------------------------------------------
 # 7. Conditional Rare-Kind Backfill Gap Calculator
 # ---------------------------------------------------------------------------
-def compute_rare_backfill_gaps(
+def compute_rare_backfill_stats(
     labeled_jsonl: list[Path],
     matched_counts_json: Path | None = None,
     *,
     floor: int = 500,
-) -> dict[str, int]:
-    """Count current totals and return exact remaining deficits under `floor` for the 8 rare kinds."""
-    counts: Counter[str] = Counter()
+) -> tuple[dict[str, int], dict[str, Any]]:
+    """Compute rare-8 backfill deficits gated on unique templates, logging row_count skew alongside.
+
+    Uses `matched_unique_by_kind` when present in `matched_counts_json`; otherwise falls back to
+    `matched_by_kind` and emits a clear unit warning so row_count vs. unique-template mismatches
+    are never silent.
+    """
+    unique_counts: Counter[str] = Counter()
+    row_counts: Counter[str] = Counter()
+    matched_unit = "none"
+    warn_matched_unit: str | None = None
+
     if matched_counts_json and matched_counts_json.exists():
         data = json.loads(matched_counts_json.read_text(encoding="utf-8"))
-        for k, v in (data.get("matched_by_kind") or {}).items():
-            counts[str(k)] += int(v)
+        if isinstance(data.get("matched_unique_by_kind"), dict):
+            matched_unit = "matched_unique_by_kind"
+            for k, v in data["matched_unique_by_kind"].items():
+                unique_counts[str(k)] += int(v)
+            for k, v in (data.get("matched_by_kind") or data["matched_unique_by_kind"]).items():
+                row_counts[str(k)] += int(v)
+        elif isinstance(data.get("matched_by_kind"), dict):
+            matched_unit = "matched_by_kind_rows_fallback"
+            warn_matched_unit = (
+                "matched_counts.json lacks 'matched_unique_by_kind'; using 'matched_by_kind' "
+                "(row-level counts) as baseline while deduplicating --labeled by template_hash."
+            )
+            for k, v in data["matched_by_kind"].items():
+                unique_counts[str(k)] += int(v)
+                row_counts[str(k)] += int(v)
+
+    # Deduplicate overlapping hashes across all --labeled files (later file wins on conflict).
+    hash_to_kind: dict[str, str] = {}
+    hash_to_rc: dict[str, int] = {}
+    unhashed_unique: Counter[str] = Counter()
+    unhashed_rows: Counter[str] = Counter()
+    overlaps = 0
 
     for path in labeled_jsonl:
         if not path.exists():
@@ -711,10 +740,57 @@ def compute_rare_backfill_gaps(
                     continue
                 r = json.loads(line)
                 k = r.get("kind") or r.get("label")
-                if k:
-                    counts[str(k)] += int(r.get("row_count", 1))
+                if not k:
+                    continue
+                ks = str(k)
+                rc = int(r.get("row_count", 1))
+                th = r.get("template_hash") or r.get("item_hash") or r.get("hash")
+                if th:
+                    ths = str(th)
+                    if ths in hash_to_kind:
+                        overlaps += 1
+                    hash_to_kind[ths] = ks
+                    hash_to_rc[ths] = rc
+                else:
+                    unhashed_unique[ks] += 1
+                    unhashed_rows[ks] += rc
 
-    return {k: max(0, floor - counts[k]) for k in RARE_8_KINDS}
+    for ths, ks in hash_to_kind.items():
+        unique_counts[ks] += 1
+        row_counts[ks] += hash_to_rc[ths]
+    for ks, n in unhashed_unique.items():
+        unique_counts[ks] += n
+    for ks, n in unhashed_rows.items():
+        row_counts[ks] += n
+
+    gaps = {k: max(0, floor - unique_counts[k]) for k in RARE_8_KINDS}
+    per_kind = {
+        k: {
+            "unique_templates": unique_counts[k],
+            "row_count": row_counts[k],
+            "deficit": gaps[k],
+        }
+        for k in RARE_8_KINDS
+    }
+    stats: dict[str, Any] = {
+        "matched_unit": matched_unit,
+        "overlap_hashes_deduped": overlaps,
+        "per_kind": per_kind,
+    }
+    if warn_matched_unit:
+        stats["warning"] = warn_matched_unit
+    return gaps, stats
+
+
+def compute_rare_backfill_gaps(
+    labeled_jsonl: list[Path],
+    matched_counts_json: Path | None = None,
+    *,
+    floor: int = 500,
+) -> dict[str, int]:
+    """Count unique templates per rare kind and return remaining deficits under `floor`."""
+    gaps, _ = compute_rare_backfill_stats(labeled_jsonl, matched_counts_json, floor=floor)
+    return gaps
 
 
 # ---------------------------------------------------------------------------
@@ -1054,13 +1130,27 @@ def main() -> None:
 
     pp = LogPreprocessor()
     if args.mode == "backfill":
-        gaps = compute_rare_backfill_gaps(
+        gaps, gap_stats = compute_rare_backfill_stats(
             [Path(x) for x in args.labeled],
             Path(args.matched_counts) if args.matched_counts else None,
             floor=args.floor,
         )
         total_gap = sum(gaps.values())
-        print(json.dumps({"floor": args.floor, "gaps": gaps, "total_gap": total_gap}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "floor": args.floor,
+                    "gate_metric": "unique_templates",
+                    "matched_unit": gap_stats["matched_unit"],
+                    "overlap_hashes_deduped": gap_stats["overlap_hashes_deduped"],
+                    "gaps": gaps,
+                    "total_gap": total_gap,
+                    "per_kind": gap_stats["per_kind"],
+                    **({"warning": gap_stats["warning"]} if "warning" in gap_stats else {}),
+                },
+                indent=2,
+            )
+        )
         if args.check_gaps_only or total_gap == 0:
             return
         cache_path = Path(args.cache or "data/labels/synth_backfill_cache.jsonl")

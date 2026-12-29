@@ -224,7 +224,7 @@ class TestSynthesizePairs(unittest.TestCase):
             )
             labeled = Path(tmp) / "labeled.jsonl"
             labeled.write_text(
-                "\n".join(json.dumps({"kind": "no-data", "row_count": 25}) for _ in range(1)) + "\n"
+                "\n".join(json.dumps({"template_hash": f"nd_{i}", "kind": "no-data", "row_count": 2}) for i in range(25)) + "\n"
             )
             gaps = sp.compute_rare_backfill_gaps([labeled], matched, floor=500)
             self.assertEqual(gaps["success"], 100)
@@ -233,8 +233,32 @@ class TestSynthesizePairs(unittest.TestCase):
             self.assertEqual(gaps["installed"], 0)
             self.assertEqual(gaps["action-needed"], 200)
             self.assertEqual(gaps["redundancy"], 0)
-            self.assertEqual(gaps["no-data"], 0)  # 480 + 25 = 505 >= 500
+            self.assertEqual(gaps["no-data"], 0)  # 480 + 25 unique = 505 >= 500
             self.assertEqual(gaps["deadline"], 5)
+
+            # High row_count on <500 unique templates MUST still trigger backfill!
+            lbl_a = Path(tmp) / "lbl_a.jsonl"
+            lbl_b = Path(tmp) / "lbl_b.jsonl"
+            lbl_a.write_text(
+                "\n".join(json.dumps({"template_hash": f"dl_{i}", "kind": "deadline", "row_count": 2}) for i in range(400)) + "\n"
+            )
+            # Overlap first 50 hashes across a second file -> MUST count once, not twice (total unique still 400).
+            lbl_b.write_text(
+                "\n".join(json.dumps({"template_hash": f"dl_{i}", "kind": "deadline", "row_count": 2}) for i in range(50)) + "\n"
+            )
+            g2, st2 = sp.compute_rare_backfill_stats([lbl_a, lbl_b], None, floor=500)
+            self.assertEqual(g2["deadline"], 100)  # 400 unique (800 rows) -> deficit 100!
+            self.assertEqual(st2["per_kind"]["deadline"]["unique_templates"], 400)
+            self.assertEqual(st2["per_kind"]["deadline"]["row_count"], 800)
+            self.assertEqual(st2["overlap_hashes_deduped"], 50)
+
+            # Reaching 500 unique templates -> deficit 0 (no backfill)
+            lbl_c = Path(tmp) / "lbl_c.jsonl"
+            lbl_c.write_text(
+                "\n".join(json.dumps({"template_hash": f"dl_{i}", "kind": "deadline", "row_count": 1}) for i in range(500)) + "\n"
+            )
+            g3, _ = sp.compute_rare_backfill_stats([lbl_c], None, floor=500)
+            self.assertEqual(g3["deadline"], 0)
 
     def test_qwen4_non_thinking_and_low_thinking_payload(self) -> None:
         top_off, ext_off = sp.build_qwen4_sampling_body(None, thinking="off", temperature=0.7, max_tokens=512)
