@@ -141,15 +141,11 @@ def fill(text: str, key: str | None = "") -> str:
         number = int(hashlib.sha256(f"{key}{'count' if again else which}".encode()).hexdigest(), 16) + (int(again[1]) - 1 if again else 0)
         return start + of[number % len(of)]
 
-<<<<<<< HEAD
-    text = HELM.sub("", text)
+    text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', r"\1", text.strip(), flags=re.S)
     # What it asks for can have a usual value, after an else.
     text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*end\b).)*\{\{-?\s*else\s*-?\}\}\{\{\s*"([^"]*)"\s*\}\}\{\{-?\s*end\s*-?\}\}', r"\1", text, flags=re.S)
     text = re.sub(r"\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}", "", text)     # what it asks: the value comes after it
-=======
-    text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
->>>>>>> feat/short-kinds
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)

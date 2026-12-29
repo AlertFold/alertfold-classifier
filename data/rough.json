@@ -1,144 +1,144 @@
 {
- "sources": "b3c5aef73fdc",
- "texts": 47635,
- "taken": 17865,
- "formats": 235,
- "variations": 2676,
+ "sources": "51c92bf65669",
+ "texts": 49323,
+ "taken": 19553,
+ "formats": 242,
+ "variations": 2809,
  "unknown variations": 208,
  "right": 0.57,
- "unknown": 8464,
+ "unknown": 8728,
  "kinds": {
   "installed": {
    "nature": "update",
-   "texts": 103,
+   "texts": 105,
    "variations": 162,
-   "sources": 20
+   "sources": 21
   },
   "available": {
    "nature": "update",
-   "texts": 124,
+   "texts": 130,
    "variations": 213,
-   "sources": 29
-  },
-  "end-of-support": {
-   "nature": "update",
-   "texts": 184,
-   "variations": 429,
-   "sources": 19
+   "sources": 32
   },
   "action-needed": {
    "nature": "task",
-   "texts": 186,
+   "texts": 196,
    "variations": 51,
-   "sources": 33
+   "sources": 40
+  },
+  "end-of-support": {
+   "nature": "update",
+   "texts": 196,
+   "variations": 429,
+   "sources": 24
   },
   "success": {
    "nature": "none",
-   "texts": 252,
+   "texts": 257,
    "variations": 451,
-   "sources": 42
+   "sources": 45
   },
   "deadline": {
    "nature": "task",
-   "texts": 316,
+   "texts": 330,
    "variations": 93,
-   "sources": 27
+   "sources": 33
   },
   "redundancy": {
    "nature": "degradation",
-   "texts": 343,
+   "texts": 379,
    "variations": 125,
-   "sources": 31
-  },
-  "job-failed": {
-   "nature": "task",
-   "texts": 407,
-   "variations": 384,
-   "sources": 44
+   "sources": 41
   },
   "no-data": {
    "nature": "outage",
-   "texts": 413,
+   "texts": 451,
    "variations": 15,
-   "sources": 25
+   "sources": 38
+  },
+  "job-failed": {
+   "nature": "task",
+   "texts": 456,
+   "variations": 384,
+   "sources": 55
   },
   "other": {
    "nature": "none",
-   "texts": 453,
-   "variations": 28,
-   "sources": 18
+   "texts": 463,
+   "variations": 66,
+   "sources": 23
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 518,
+   "texts": 533,
    "variations": 221,
-   "sources": 41
+   "sources": 48
   },
   "attack": {
    "nature": "security",
-   "texts": 707,
-   "variations": 0,
-   "sources": 13
+   "texts": 719,
+   "variations": 95,
+   "sources": 17
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1347,
+   "texts": 1362,
    "variations": 5,
-   "sources": 26
+   "sources": 33
   },
   "sensitive-change": {
    "nature": "security",
-   "texts": 1424,
+   "texts": 1438,
    "variations": 33,
-   "sources": 11
+   "sources": 12
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1731,
+   "texts": 1780,
    "variations": 0,
-   "sources": 21
+   "sources": 27
   },
   "capacity": {
    "nature": "degradation",
-   "texts": 1812,
+   "texts": 2103,
    "variations": 42,
-   "sources": 41
+   "sources": 62
   },
   "software-flaw": {
    "nature": "vulnerability",
-   "texts": 2107,
+   "texts": 2109,
    "variations": 0,
-   "sources": 6
+   "sources": 7
   },
   "down": {
    "nature": "outage",
-   "texts": 3171,
+   "texts": 3332,
    "variations": 51,
-   "sources": 38
+   "sources": 58
   },
   "misconfiguration": {
    "nature": "vulnerability",
-   "texts": 3669,
+   "texts": 3671,
    "variations": 0,
-   "sources": 25
+   "sources": 27
   },
   "intrusion": {
    "nature": "security",
-   "texts": 4454,
+   "texts": 4533,
    "variations": 0,
-   "sources": 15
+   "sources": 16
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5172,
+   "texts": 5391,
    "variations": 0,
-   "sources": 37
+   "sources": 53
   },
   "errors": {
    "nature": "degradation",
-   "texts": 10278,
+   "texts": 10661,
    "variations": 165,
-   "sources": 57
+   "sources": 79
   }
  }
 }
