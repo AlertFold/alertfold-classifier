@@ -412,6 +412,25 @@ func run() {
             part, one, all_of = map(int, re.findall(r"\d+", fill("{{ $value | humanize }}% or " + query.replace("%s", "down") + " of " + query.replace("%s", "all") + " OSDs", str(turn))))
             self.assertEqual((part, one < all_of), (round(100 * one / all_of), True))
             self.assertRegex(fill(f"{query} and {query}", str(turn)), r"^(\d+) and \1$")
+        ask = lambda name, how="": f'{{{{ with printf "{name}" .Labels.a | query }}}}{{{{ . | first | value{how} }}}}{{{{ end }}}}'
+        for turn in range(9):
+            # No division by zero, and a limit is about the part.
+            self.assertRegex(fill(f"Fewer than 1 nodes: {{{{ $value }}}}% or {ask('a')} of {ask('b')} nodes", f"{turn}/Fewer than 1 nodes/"), r": 0% or 0 of (7|12) nodes$")
+            self.assertRegex(fill(f"Fewer than 3 nodes: {ask('a')} of {ask('b')} nodes", f"{turn}/Fewer than 3 nodes/"), r": 2 of (7|12) nodes$")
+            self.assertRegex(fill(f"{ask('a')} of {ask('b')} pods down; {ask('a')} failed, {ask('b')} in all", str(turn)), r"^(\d+) of (\d+) pods down; \1 failed, \2 in all$")
+            # The value can be in the query itself, and what is used, free and all of it fits the percentage.
+            some, limit = map(int, re.findall(r"\d+", fill(f"wants {{{{ $value }}}} shards, more than the max of {ask('a')}", str(turn))))
+            self.assertLess(limit, some)
+            some, limit = map(int, re.findall(r"\d+", fill(f"has {{{{ $value }}}} nodes, fewer than the minimum of {ask('a')}", str(turn))))
+            self.assertGreater(limit, some)
+            some, limit = map(int, re.findall(r"\d+", fill('It is {{ .Value }}c, above the threshold of {{ with printf "x" | query }}{{ . | first | value }}{{ else }}{{ "104" }}{{ end }}c', str(turn))))
+            self.assertGreater(some, limit)
+            whole = lambda name: f"{{{{ with printf `{name}\nor\n{name}_old` $labels.a | query | first | value | humanize }}}}{{{{ . }}}}{{{{ end }}}}"
+            used, free, total = map(int, re.findall(r"\d+", fill(f"{{{{ $value }}}}% of total memory used. Memory free:\n  {whole('a')}. Total memory: {whole('b')}.", f"{turn}/High memory/")))
+            self.assertEqual((free, total), (200 - 2 * used, 200))
+            used, some, total = map(int, re.findall(r"\d+", fill(f"Using {ask('a / b')}% of available files. Open FDs: {ask('a')} Max FDs: {ask('b')}", f"{turn}/High files/")))
+            self.assertEqual((some, total), (2 * used, 200))
+        self.assertEqual(fill('{{ range query "x" }}{{ . | value | humanizeDuration }}{{ end }}', "k"), "12m 4s")
         self.assertEqual(fill('up for {{ with "x" | query }}{{ . | first | value | humanizeDuration }}{{ end }}', "k"), "up for 12m 4s")
         self.assertRegex(fill('{{ with printf "x" | query }}{{ . | first | value }}{{ else }}{{ $labels.limit }}{{ end }}%', "k"), r"^\d\d?%$")
         for turn in range(9):

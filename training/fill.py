@@ -177,17 +177,96 @@ def one_branch(text: str) -> str:
     return text
 
 
+def asked(inside: str) -> str:
+    """What a placeholder asks Prometheus, without what happens to the answer. Empty if it asks nothing."""
+    found = re.match(r"(?:with|range)?\b\s*(.*?\|\s*query\b|query\b[^|]*)", inside, re.S)
+    return " ".join(found[1].split()) if found else ""
+
+
+def answer(number: int, inside: str) -> str:
+    """The placeholder of what a query gives. A time and a percentage keep their form."""
+    if form := re.search("humanize(?:Percentage|Duration|Timestamp)", inside):
+        return f"{{{{ value | {form[0]} }}}}"
+    return f"{{{{ value_again{number} }}}}" + "%" * ("%%" in inside)
+
+
 def queries(text: str) -> str:
-    """The value of each query is another one: "3 of 7 OSDs are down". The same query always gives the same value."""
-    known = {}
+    """The value of each query is another one, and the same query always gives the same: "3 of 7 pods are down, 3 failed"."""
+    known, blocks = {}, []
 
-    def one(block):
-        number = known.setdefault(block[2], len(known) + 2)     # the first is the value of the alert itself
-        return block[1] + re.sub(r"\{\{-?\s*\.\s*\|\s*first\s*\|\s*value\b((?:(?!\}\}).)*)\}\}", lambda value: value[0] if re.search("humanize(Percentage|Duration|Timestamp)", value[1]) else f"{{{{ value_again{number} }}}}" + "%" * ("%%" in value[1]), block[3])
+    def one(tag):
+        inside = tag[0].strip("{} \n\t-")
+        word = re.match(r"\w*", inside)[0]
+        if word == "end":
+            blocks[-1:] = []
+        elif word == "else":     # there, the dot is not the answer anymore
+            blocks[-1:] = [("", "")] * len(blocks[-1:])
+        elif word in ("with", "range"):
+            blocks.append((asked(inside), inside))
+        elif word == "if":
+            blocks.append(blocks[-1] if blocks else ("", ""))
+        else:
+            query, how = blocks[-1] if blocks else ("", "")
+            if inside == "." and re.search(r"\|\s*value\b", how):
+                inside = how
+            elif not re.match(r"\.\s*(\|\s*first\s*)?\|\s*value\b", inside):
+                query = asked(inside) if ":=" not in inside and re.search(r"\|\s*value\b", inside) else ""
+            if query:     # the first is the value of the alert itself
+                return answer(known.setdefault(query, len(known) + 2), inside.rsplit("query", 1)[-1])
+        return tag[0]
 
-    text = re.sub(r"(\{\{-?\s*(?:with|range)\b((?:(?!\}\}).)*)\|\s*query\s*-?\}\})((?:(?!\{\{-?\s*end\b).)*)", one, text, flags=re.S)
-    text = re.sub(r"\{\{-?\s*(?:with|range)\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}|\{\{-?\s*end\s*-?\}\}", "", text)
-    return re.sub(r"\{\{ value_again\d+ \}\} of \{\{ value_again\d+ \}\}", "{{ lesser }} of {{ greater }}", text)
+    return re.sub(r"\{\{(?:(?!\}\}).)*\}\}", one, text, flags=re.S)
+
+
+QUERY = r"\{\{ (value_again\d+) \}\}"
+# What is used, what is free and all of it, when a text says them one by one: "disk free: 14, total disk size: 200".
+SHARES = {"used": r"\b(?:used|open|data size)\b", "free": r"\b(?:free|available)\b", "whole": r"\b(?:total|max|disk size)\b"}
+
+
+def related(text: str) -> str:
+    """The queries that belong together get names that say how: a part of all, or \0free\0 for shares()."""
+    names = {}
+    for part, whole in re.findall(f"{QUERY} of {QUERY}", text):
+        if part != whole and not {part, whole} & set(names):
+            number = len(names) // 2
+            names |= {part: "{{ lesser }}", whole: "{{ greater }}"} if not number else {part: f"{{{{ lesser_again{number + 1} }}}}", whole: f"{{{{ greater_again{number + 1} }}}}"}
+    said = {}
+    for before, name in re.findall(rf"([^{{}}.:]{{1,40}}):\s{{0,9}}{QUERY}", text):
+        if name not in names and (share := next((share for share in ("whole", "used", "free") if re.search(SHARES[share], before, re.I)), None)):
+            said.setdefault(share, name)
+    if "whole" in said and len(said) > 1:
+        names |= {name: f"\0{share}\0" for share, name in said.items()}
+    # "7 shards, which is more than the max of 4": a limit that is asked for fits the value before it.
+    for side, words in (("over", MORE), ("under", LESS)):
+        for name in re.findall(rf"\b(?:{words}) (?:[a-z]+ ){{0,4}}{QUERY}", text, re.I):
+            names.setdefault(name, f"\0{side}\0")
+    return re.sub(QUERY, lambda query: names.get(query[1], query[0]), text)
+
+
+def around(text: str) -> str:
+    """The limits that are asked for: a bit less than the last number before them, or a bit more."""
+    while found := re.search(r"\0(over|under)\0", text):
+        before = re.findall(r"(?<![\w.:-])\d{1,9}(?![\w.:-]*[a-z]{3})", text[:found.start()]) or ["12"]
+        number = int(before[-1])
+        text = text.replace(found[0], str(number * 4 // 5 if found[1] == "over" else number + number // 4 + 1))
+    return text
+
+
+def shares(text: str, parts: bool) -> str:
+    """Numbers that fit the percentage of the text: with 93% used, 14 of 200 are free. And "43% or 3 of 7"."""
+    if "\0" in text:
+        found = re.search(r"\b(\d{1,3}(?:\.\d{1,4})?) ?%( (?:is |are )?(?:free|left|remaining|available)\b)?", text)
+        used = min(float(found[1]), 100) if found else 93
+        used = round(2 * (100 - used if found and found[2] else used))
+        for share, number in (("used", used), ("free", 200 - used), ("whole", 200)):
+            text = text.replace(f"\0{share}\0", str(number))
+
+    def part(found):
+        some, every = int(found[3]), int(found[4])
+        every = every if every > some else some + some // 2 + 1     # "more than 100 pods" can be more than what we took for all of them
+        return (f"{round(100 * some / every)}%{found[2]}" if found[1] else "") + f"{some} of {every}"
+
+    return re.sub(r"(?:\b(\d{1,3}(?:\.\d{1,4})?)%( or | \())?\b(\d{1,9}) of (\d{1,9})\b", part, text) if parts else text
 
 
 def fill(text: str, key: str | None = "") -> str:
@@ -222,7 +301,7 @@ def fill(text: str, key: str | None = "") -> str:
             some = WORDS["percent"]
         if key is None:
             return some[0]
-        rests = [*after(key, name), rest]     # a name has one value, so all of its places decide
+        rests = [*after(key, name), *(re.sub(r"^ of \{\{ greater\w* \}\}", "", part) for part in after(template, name)), rest]     # a name has one value, so all of its places decide
         if some is WORDS["percent"] or (some is WORDS["value"] and any(re.match(r" ?%(?![sdv]\b|\()", rest) for rest in rests)):
             some = percents(key, rests, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
         # The labels of an alert are of the same server as its instance, and what is there again is another value.
@@ -230,20 +309,23 @@ def fill(text: str, key: str | None = "") -> str:
         again = re.fullmatch(r"([a-z]\w*?)_again(\d+)", which)
         number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
         value = start + of[number % len(of)]
-        return beyond(value, key, rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and of is not STATES["http"] and not limit(match[0], name) and "threshold" not in which else value
+        return beyond(value, f"{key} {template}", rests, int(again[2]) - 1 if again else 0) if of[0].isdigit() and of is not STATES["http"] and not limit(match[0], name) and "threshold" not in which and not (template and which.startswith("greater")) else value     # a limit is about the part, not about all of them
 
     text = re.sub(r"<%=\s*'([^']*)'\s*%>", r"\1", HELM.sub("", text))     # and a text inside of ERB
     text = re.sub(r'^\{\{-?\s*"((?:\\.|[^"\\])*)"\s*-?\}\}$', lambda whole: re.sub(r'\\(["\\])', r"\1", whole[1]), text.strip(), flags=re.S)
+    asks = bool(re.search(r"\|\s*query\b|\{\{-?\s*(?:with|range)\s+query\b", text))
     # What it asks for can have a usual value, after an else.
     text = re.sub(r'\{\{-?\s*with\b(?:(?!\}\}).)*\|\s*query\s*-?\}\}(?:(?!\{\{-?\s*(?:end|if|with|range)\b).)*\{\{-?\s*else\s*-?\}\}(?:\s*\{\{-?\s*"([^"]*)"\s*-?\}\}\s*|([^{}]*))\{\{-?\s*end\s*-?\}\}', r"\1\2", text, flags=re.S)
-    text = one_branch(text)
-    text = queries(text)
-    parts = "{{ lesser }} of {{ greater }}" in text
+    text = one_branch(queries(text) if asks else text)
+    if asks:
+        text = re.sub(r"\{\{-?\s*(?:with|range)\b(?:(?!\}\}).)*\|\s*query\b(?:(?!\}\}).)*\}\}|\{\{-?\s*end\s*-?\}\}", "", text, flags=re.S)
+        text = related(text)
+    template = text if asks else ""
     text = positional(re.sub(r"(\)[sdf])%%s\b", r"\1", text))     # some rules write %s once too often
     for form in FORMS:
         text = re.sub(form, one, text, flags=re.S)
-    if parts:     # and the percentage before them is theirs: "43% or 3 of 7"
-        text = re.sub(r"[\d.]+%( or | \()(\d+) of (\d+)\b", lambda found: f"{round(100 * int(found[2]) / int(found[3]))}%{found[1]}{found[2]} of {found[3]}", text)
+    if asks:
+        text = around(shares(text, "{{ lesser" in template))
     return " ".join(re.sub(r"%%|%[sdv]\b", lambda m: "%" if m[0] == "%%" else "", text).replace("ENV_LABELS_ENV", "acme").split())
 
 
