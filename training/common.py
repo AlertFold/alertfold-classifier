@@ -1,5 +1,6 @@
 import hashlib
 import json
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -37,6 +38,9 @@ def tokenizer(path, length: int | None = None):
     return lambda value, special=True: loaded.encode(value, add_special_tokens=special).ids
 
 
+TOOLS = {source["name"] for source in tomllib.loads((ROOT / "data/sources.toml").read_text())["repository"] if source["use"] == "test"}
+
+
 def only_to_test(project: str) -> bool:
-    """One of ten projects with releases, always the same ones: their notes test the model, and never train it."""
-    return int(hashlib.sha256(project.encode()).hexdigest(), 16) % 10 == 0
+    """Whether the notes of its releases test the model, and never train it: those of the tools that we test with, and of one in ten projects."""
+    return project in TOOLS or int(hashlib.sha256(project.encode()).hexdigest(), 16) % 10 == 0

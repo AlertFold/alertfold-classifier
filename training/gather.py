@@ -657,15 +657,19 @@ def logs(folder, names=r"\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)"):
 
 
 def renamed(before: str, words: str, name: str, text: str) -> str:
-    """With this name for the placeholders that have one of the words in theirs, and come after something."""
-    return re.sub(rf"(?i)({before})\{{\{{ (\w+) \}}\}}", lambda value: f"{value[1]}{{{{ {name} }}}}" if re.search(words, value[2]) else value[0], text)
+    """With this name for the placeholders that have one of these whole words in theirs, and come after something: "path" has no "at"."""
+    def one(value):
+        parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", value[2])
+        return f"{value[1]}{{{{ {name} }}}}" if any(re.fullmatch(words, part, re.I) for part in parts) else value[0]
+
+    return re.sub(rf"(?i)({before})\{{\{{ (\w+) \}}\}}", one, text)
 
 
 def fitting(text: str) -> str:
     """With names for the values that say what they are only by the words around them, like "expired at %s"."""
-    text = renamed(r"\b(?:at|until|since|on|expir\w+:?|now:) ", r"(?i)at|time|expir|until|now|value|unix", "timestamp", text)
-    text = renamed(r"\b(?:after|in|within|took|for) ", r"(?i)time|elapsed|interval|duration|delay|age|period", "duration", text)
-    return renamed("", r"count|num|total|size|redundancy|attempt|retries|code|port|index", "count", text)
+    text = renamed(r"\b(?:at|until|since|on|expir\w+:?|now:) ", r"\w*time(?:stamp)?|date|at|expir\w*|until|now|value|unix", "timestamp", text)
+    text = renamed(r"\b(?:after|in|within|took|for) ", r"\w*time(?:out)?|elapsed|interval|duration|delay|age|period", "duration", text)
+    return renamed("", r"(?!ac|dis)\w*counts?|num|numbers?|totals?|size|redundancy|attempts?|retries|\w*code|ports?|index", "count", text)
 
 
 def go(folder):
@@ -703,20 +707,44 @@ def cluster(folder):
             if which is None or re.sub(r'"(?:[^"\\]|\\.)*"|[\s+]' if file.suffix == ".java" else r'"(?:[^"\\]|\\.)*"|\s', "", given[which]):
                 continue
             text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', given[which])).replace('\\"', '"').replace("\\n", " ")
-            text = re.sub(r"%[-+ #\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", lambda sign: "%d" if sign[1] in "diuxX" else "%v", text.replace("{}", "%v"))
+            # In Java a % is only a sign, and in C two of them are one.
+            text = (text.replace("%", "%%").replace("{}", "%v") if file.suffix == ".java" else
+                    re.sub(r"%%|%[-+#\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", lambda sign: sign[0] if not sign[1] else "%d" if sign[1] in "diuxX" else "%v", text))
             text = " ".join(fitting(written(text, given[which + 1:])).split())
             if says(text) and HAPPENED.search(text) and not INSIDE.search(text):
                 yield re.sub(r"""['"`\[](\{\{ \w+ \}\})['"`\]]""", r"\1", text), ""
 
 
+# What the values of OpenBMC are, by what is before and after each one. The first that fits.
+BMC = [(re.compile(before + "$"), re.compile(after), value) for before, after, value in (
+    ("(?i)version ", "", "{{ version }}"), ("(?i)(user|account)\\w* ", "", "{{ user }}"), ("serial number ", "", "ACME0142"), ("DIMM=", "", "A1"), ("Mode=", "", "Mirroring"),
+    ("Error=", "", "0"), ("(?:Socket|Channel|Rank|Pair|Domain|Valid|Bus|Device|Function|Sensor Bus)[=:] ?", "", "1"), ("MUX Address: ", "", "0x70"),
+    ("Power supply ", "", "PSU1"), ("fan ", "", "Fan 1"), ("Service ", "", "bmcweb.service"), ("(?i)code ?=? ", "", "0x13"), ("password attempted on ", "", "SSH"), ("uploaded to ", "", "/images"),
+    ("(?:Power|Efficiency|power): ", "", "PSU"), ("asserted: ", "", "DIMM A1"), ("connected ", "", "over USB"), ("", " sensor crossed", "CPU1 Temp"), ("", " LAN", "eth0"), ("", " firmware", "BIOS"),
+    ("", " (?:over temperature|Voltage Regulator)", "CPU1"), ("", r" %\d with serial", "Power supply"), ("", " with serial", "PSU1"), ("^", " (?:inserted|removed)", "Fan 3"))]
+# How a sensor reads that crossed its threshold: which one, and to where.
+READS = {("high", "high"): ("93", "90"), ("high", "low"): ("88", "90"), ("low", "low"): ("4", "5"), ("low", "high"): ("6", "5")}
+REASONS = ["watchdog timeout", "image verification failed", "checksum mismatch", "authentication failure"]
+
+
 def openbmc(folder):
-    """The messages of the controller of a server: a name, and a text with its values by number."""
+    """The messages of the controller of a server: a name, and a text with its values by number. The registry says which are numbers."""
     code = (folder / "redfish-core/include/registries/openbmc_message_registry.hpp").read_text()
-    for name, text in re.findall(r'MessageEntry\{\s*"(\w+)",\s*\{\s*(?:"(?:[^"\\]|\\.)*"\s*)+,\s*((?:"(?:[^"\\]|\\.)*"\s*)+),', code):
+    part = r'"(?:[^"\\]|\\.)*"\s*'
+    for name, text, types in re.findall(rf'MessageEntry\{{\s*"(\w+)",\s*\{{\s*(?:{part})+,\s*((?:{part})+),\s*"\w+",\s*\d+,\s*\{{([^}}]*)\}}', code):
         text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', text))
-        text = re.sub(r"(?i)(version )%\d", r"\1{{ version }}", text)
-        text = re.sub(r"(?i)(\b(?:user|account)\w* )%\d", r"\1{{ user }}", text)
-        yield name, re.sub(r"%\d", "{{ count }}", text)
+        types = re.findall(r'"(\w+)"', types)
+        crossed = re.search(r"(high|low) threshold going (high|low)", text)
+
+        def one(sign, text=text, types=types, crossed=crossed, name=name):
+            before, after = text[:sign.start()], text[sign.end():]
+            if crossed and before.endswith(("Reading=", "Threshold=")):
+                return READS[crossed[1], crossed[2]][before.endswith("Threshold=")]
+            known = next((value for first, then, value in BMC if first.search(before) and then.match(after)), None)
+            text_value = int(sign[1]) > len(types) or types[int(sign[1]) - 1] == "string"
+            return known or (REASONS[len(name) % len(REASONS)] if text_value else "{{ count }}")
+
+        yield name, re.sub(r"%(\d)", one, text)
 
 
 # Of the thousands of messages of devices, the ones that other sources have few of.
@@ -772,6 +800,8 @@ def proxmox_ha(folder):
 def python_text(node, given: list) -> str:
     """The text of an expression of Python, with a placeholder for each value. Empty if it isn't in the code."""
     def name(value) -> str:
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id in ("len", "sum"):
+            return "{{ count }}"
         if isinstance(value, ast.Call):
             return name(value.args[0]) if value.args and isinstance(value.func, ast.Name) else name(value.func)
         word = getattr(value, "attr", None) or getattr(value, "id", None) or (value.slice.value if isinstance(value, ast.Subscript) and isinstance(getattr(value.slice, "value", None), str) else "value")
@@ -790,7 +820,14 @@ def python_text(node, given: list) -> str:
     if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
         return ""
     values = iter(given)
-    return re.sub(r"%(?:\((\w+)\))?[-+ #\d.]*([srdifxg%])", lambda m: "%" if m[2] == "%" else "{{ " + m[1] + " }}" if m[1] else name(next(values, None)), node.value)
+
+    def one(sign):
+        if sign[2] == "%":
+            return "%"
+        said = "{{ " + sign[1] + " }}" if sign[1] else name(next(values, None))
+        return "{{ count }}" if sign[2] in "di" else said
+
+    return re.sub(r"%(?:\((\w+)\))?[-+ #\d.]*([srdifxg%])", one, node.value)
 
 
 def python(folder):
@@ -914,7 +951,7 @@ def zeek(folder):
             given = arguments(code[call.end() - 1:])
             if re.fullmatch(r'"(?:[^"\\]|\\.)*"', given[0]):
                 text = re.sub(r"%[\d.]*([a-zA-Z])", lambda sign: "%d" if sign[1] in "dfx" else "%v", given[0][1:-1].replace('\\"', '"'))
-                text = renamed("", "src|orig|scanner|attacker", "attacker", fitting(written(text, given[1:]))).replace("{{ attacker }}", "198.51.100.77")
+                text = renamed("", r"src|orig|scanner|attacker\w*", "attacker", fitting(written(text, given[1:]))).replace("{{ attacker }}", "198.51.100.77")
                 if says(text):
                     yield text, ""
 
@@ -1231,8 +1268,11 @@ def same(title: str, summary: str) -> str:
 def tested(held: list[dict]):
     """Whether an alert says the same as one of the test."""
     # Without the empty ones: nearly half of the alerts have no summary, and they aren't the same because of that.
+    # As they are, and as they would be in the training texts: shorter, and without links.
+    held = held + [{"title": clean(row["title"], None, False), "summary": clean(row["summary"], None, False)} for row in held]
     whole = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held if row["summary"]}
     titles = {same(row["title"], "") for row in held}
+    whole.discard("")
 
     def check(title: str, summary: str) -> bool:
         shapes = {same(title, summary), same(title, "")} | ({same(summary, "")} if summary else set())
@@ -1247,13 +1287,13 @@ def main():
         raise SystemExit(f"Run raw.py first. Not what data/sources.toml asks for: {', '.join(old)}")
     # Without it, rough.py doesn't count: the texts aren't complete until the end.
     (ROOT / "data/texts.version").unlink(missing_ok=True)
-    reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
+    reasons, counts, kept, seen = Counter(), defaultdict(Counter), defaultdict(list), set()
     in_test = tested([json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()])
     for source in SOURCES["repository"] + SOURCES["dataset"] + release_sources():
         if source["use"] != "alerts" or not (read := source.get("read") or OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
         # Detections and incidents have no placeholders: what looks like one is part of the text.
-        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco, []
+        template = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
             key = f"{source['name']}/{title}/{summary}"
@@ -1270,11 +1310,13 @@ def main():
                 continue
             seen |= shapes
             digest = hashlib.sha256(key.encode()).hexdigest()
-            mine.append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
-        counts[source["name"]]["kept"] += len(mine)
+            kept[source["name"]].append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
+    rows = []
+    # By name, because the notes of releases are there once for each license.
+    for name, mine in kept.items():
         # By the digest: the same ones each time, from anywhere in the source.
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
-        counts[source["name"]]["taken"] += min(len(mine), LIMIT)
+        counts[name] |= {"kept": len(mine), "taken": min(len(mine), LIMIT)}
     made = formats()
     # What we wrote also passes the same checks.
     ours = our_own(lambda title, summary: not in_test(title, summary) and english(f"{title} {summary}") and same(title, summary) not in seen and not seen.add(same(title, summary)))

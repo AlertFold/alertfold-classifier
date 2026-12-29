@@ -55,8 +55,8 @@ def place(source: dict) -> Path:
 
 
 def sources_version() -> str:
-    """Of sources.toml, formats.toml, written.toml and the notes of releases. What is made from them says it, to notice when it is from other ones."""
-    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml", "written.toml", "raw/release-notes.jsonl"))).hexdigest()[:12]
+    """Of sources.toml, formats.toml, written.toml, the test and the notes of releases. What is made from them says it, to notice when it is from other ones."""
+    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml", "written.toml", "heldout.jsonl", "raw/release-notes.jsonl"))).hexdigest()[:12]
 
 
 def asked(source: dict) -> list:
@@ -168,7 +168,7 @@ def page(sources: list[dict]) -> str:
         out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
     rough = json.loads((ROOT / "data/rough.json").read_text())
     if rough["sources"] != sources_version():
-        raise SystemExit("data/sources.toml, data/formats.toml or data/written.toml changed: run gather.py and rough.py before --page")
+        raise SystemExit("data/sources.toml, data/formats.toml, data/written.toml or the test changed: run gather.py and rough.py before --page")
     out += ["", "## Kinds", "",
             f"`training/gather.py` turns these sources into {rough['texts'] - rough['formats']:,} alerts, without what repeats. With them and the {rough['formats']} messages below, `training/rough.py` counts the kinds",
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
@@ -191,7 +191,7 @@ def page(sources: list[dict]) -> str:
         out += ["", f"## {group}"]
         if group == "Only to test":
             out += ["", "`training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).",
-                    "The messages of most of these tools are in [heldout.toml](heldout.toml). The releases of one of ten projects are only to test too. There are also 25 messages, or fewer, of each of 12 classes of",
+                    "The messages of most of these tools are in [heldout.toml](heldout.toml). The releases of these tools and of one in ten projects are only to test too. There are also 25 messages, or fewer, of each of 12 classes of",
                     "[Emerging Threats](https://rules.emergingthreats.net/open/) (BSD-3-Clause), in [raw/emerging-threats.jsonl](raw/emerging-threats.jsonl) because its rules change every day.",
                     "Those don't say which kind of security it is.",
                     "`training/gather.py` leaves out of the training texts what says the same as one of these."]
@@ -203,7 +203,7 @@ def page(sources: list[dict]) -> str:
             out.append(f"| [{s['name']}]({link}) | {s['what']} | {s['license']} | {version} | {len(files):,} | {size(sum(f.stat().st_size for f in files))} |")
     out += ["", "## Add one", "", "1. Read its license, and check that it allows any use.",
             "2. Add it to `data/sources.toml`, with a commit or the checksum of each file.",
-            "3. Run `raw.py all`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote."]
+            "3. Run `raw.py all`, `heldout.py`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote."]
     return "\n".join(out) + "\n"
 
 

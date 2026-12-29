@@ -35,7 +35,7 @@ No model may learn from these.
 
 | Files | From | License |
 |---|---|---|
-| `heldout.jsonl` | The sources "only to test" of [RAW.md](RAW.md#only-to-test), Emerging Threats, and the releases of one of ten projects | In each line |
+| `heldout.jsonl` | The sources "only to test" of [RAW.md](RAW.md#only-to-test), Emerging Threats, and the releases of those tools and of one in ten projects | In each line |
 | `heldout.toml` | Messages copied from the code of the tool that each one names | That of the tool, in [RAW.md](RAW.md#only-to-test) |
 | `raw/emerging-threats.jsonl` | [Emerging Threats Open](https://rules.emergingthreats.net/open/), only the names of its own rules | [BSD-3-Clause](raw/emerging-threats.LICENSE) |
 

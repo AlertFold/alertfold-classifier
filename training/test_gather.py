@@ -556,6 +556,12 @@ func run() {
                 part, percent, total = (float(number) for number in re.findall(r"\d+(?:\.\d+)?", text))
                 self.assertAlmostEqual(100 * part / total, percent, delta=0.6, msg=text)
 
+    def test_what_ended_has_a_date_before_today(self):
+        found = [(date[1], texts) for *_, format in tools() for texts in variations(format)
+                 if (date := re.search(r"(?:\bexpired|was valid until|was due).{0,40}?(\d{4}-\d\d-\d\d)", " ".join(texts)))]
+        self.assertGreater(len(found), 50)
+        self.assertFalse([texts for date, texts in found if date >= TODAY.isoformat()])
+
     def test_a_format_is_one_kind(self):
         # rough.py counts all the variations of a format as the kind of the first.
         for name, file, index, format in tools():
@@ -703,12 +709,34 @@ for host in hosts:
         self.assertTrue(check("Some queries fail with errors", ""))
         self.assertFalse(check("Disk is full", ""))
         self.assertFalse(check("Google BigQuery", "All the tables were lost yesterday"))
+        # A long one is cut in the training texts, and has no links.
+        long = "The [server](https://example.com/a) reads files that it should not. " + "Somebody can send a request without any password. " * 9
+        self.assertTrue(gather.tested([{"title": "A flaw", "summary": long}])(gather.clean("A flaw", None, False), gather.clean(long, None, False)))
+
+    def test_words_of_a_value(self):
+        self.assertEqual(gather.fitting("Failed to read the file at {{ path }}, state {{ state }} on {{ database }}"), "Failed to read the file at {{ path }}, state {{ state }} on {{ database }}")
+        self.assertEqual(gather.fitting("Expired at {{ expiresAt }}, seen at {{ last_seen_time }}"), "Expired at {{ timestamp }}, seen at {{ timestamp }}")
+        self.assertEqual(gather.fitting("Failed in {{ storage }}, finished in {{ elapsedTime }}"), "Failed in {{ storage }}, finished in {{ duration }}")
+        self.assertEqual(gather.fitting("{{ account }} has {{ podCount }} pods, {{ hcount }} hosts and {{ report }}"), "{{ account }} has {{ count }} pods, {{ count }} hosts and {{ report }}")
+
+    def test_values_of_a_server(self):
+        entry = 'MessageEntry{ "%s", { "About it", "%s", "Critical", 1, { %s }, "None.", }},'
+        with tempfile.TemporaryDirectory() as name:
+            file = Path(name) / "redfish-core/include/registries/openbmc_message_registry.hpp"
+            file.parent.mkdir(parents=True)
+            file.write_text("\n".join((
+                entry % ("Low", "%1 sensor crossed a critical low threshold going low. Reading=%2 Threshold=%3.", '"string", "number", "number",'),
+                entry % ("Added", "%1 %2 with serial number %3 was installed.", '"string", "string", "string"'),
+                entry % ("Events", "%1 events were lost.", '"number"'))))
+            self.assertEqual([text for _, text in gather.openbmc(Path(name))], [
+                "CPU1 Temp sensor crossed a critical low threshold going low. Reading=4 Threshold=5.", "Power supply PSU1 with serial number ACME0142 was installed.", "{{ count }} events were lost."])
 
     def test_notes_of_the_ports(self):
         with tempfile.TemporaryDirectory() as name:
             (Path(name) / "UPDATING").write_text("Read this.\n\n20261224:\n  AFFECTS: users of security/openbao\n  AUTHOR: ana@example.com\n\n  Migrate the storage\n  first.\n\n    # bao migrate\n")
             (Path(name) / "MOVED").write_text("# comment\nwww/old|www/new|2026-01-02|Has expired: Unmaintained upstream, use www/new\nwww/a|www/b|2026-01-02|Moved to a new category\n")
             self.assertEqual(list(gather.ports(Path(name))), [("users of security/openbao", "Migrate the storage first."), ("www/old", "Has expired: Unmaintained upstream, use www/new")])
+        self.assertEqual(kind({"source": "freebsd/freebsd-ports", "title": "www/old", "summary": "Has expired: Upstream abandoned"})[0], "end-of-support")
 
     def test_notes_for_who_upgrades(self):
         with tempfile.TemporaryDirectory() as name:
@@ -751,10 +779,13 @@ LOG.warn("Broker {} is dead, last seen {}",
 LOG.info("Node " + id + " is dead");
 LOG.error("Failed to parse the quorum option, no quorum");
 // LOG.warn("This node lost the quorum");
+LOG.warn("Replica is lagging {}% behind the leader", lag);
 """)
             (Path(name) / "a.c").write_text("""serverLog(LL_NOTICE, "Failover election won: "
-    "I'm the new primary after %lld ms.", (long long) elapsed);""")
-            self.assertEqual(sorted(title for title, _ in gather.cluster(Path(name))), ["Broker {{ brokerId }} is dead, last seen {{ seen }}", "Failover election won: I'm the new primary after {{ count }} ms."])
+    "I'm the new primary after %lld ms.", (long long) elapsed);
+serverLog(LL_WARNING, "Replica %s is lagging %d%% of the limit", replica, lag);""")
+            self.assertEqual(sorted(title for title, _ in gather.cluster(Path(name))), ["Broker {{ brokerId }} is dead, last seen {{ seen }}", "Failover election won: I'm the new primary after {{ count }} ms.",
+                "Replica is lagging {{ lag }}% behind the leader", "Replica {{ replica }} is lagging {{ count }}% of the limit"])
 
     def test_changes_of_the_images(self):
         with tempfile.TemporaryDirectory() as name:
@@ -768,9 +799,11 @@ LOG.info("Backup %(name)s finished in %(elapsed)s", {"name": n, "elapsed": t})
 LOG.info("Starting the backup now")
 logger.error(f"Failed to restore {backup.name}: {e}")
 logger.error("Bad value of the option")
+logger.info("Pruned %d old backups", n)
+logger.info(f"Restored {len(files)} files")
 print("Backup finished well")
 """)
-            self.assertEqual([title for title, _ in gather.python(Path(name))], ["Backup {{ name }} finished in {{ duration }}", "Failed to restore {{ name }}: {{ error }}"])
+            self.assertEqual([title for title, _ in gather.python(Path(name))], ["Backup {{ name }} finished in {{ duration }}", "Failed to restore {{ name }}: {{ error }}", "Pruned {{ count }} old backups", "Restored {{ count }} files"])
 
     def test_first_words_of_a_release(self):
         self.assertEqual(first_words("## News\n\n![a](b.png)\n\n* a list of changes here now\n\nThis version fixes the login of **old** accounts. It is safe. More."), "This version fixes the login of old accounts. It is safe.")

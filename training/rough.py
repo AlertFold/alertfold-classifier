@@ -11,6 +11,7 @@ import sys
 from collections import Counter, defaultdict
 
 from common import ROOT, load
+from gather import ENDED
 from raw import sources_version
 
 SECURITY = {"falcosecurity/rules", "Azure/Azure-Sentinel", "splunk/security_content", "panther-labs/panther-analysis", "crowdsecurity/hub", "chainguard-dev/osquery-defense-kit"}
@@ -60,6 +61,9 @@ def kind(row: dict) -> tuple[str, str]:
         return "software-flaw", "vulnerability"
     if row["source"] == "endoflife-date/endoflife.date":
         return "end-of-support", "update"
+    # Why a program was removed. The notes start with who they are for.
+    if row["source"] == "freebsd/freebsd-ports" and re.fullmatch(r"[\w+.-]+/[\w+.-]+", row["title"]) and ENDED.search(row["summary"]):
+        return "end-of-support", "update"
     if row["source"] == "freebsd/freebsd-ports":     # notes for who updates: most say what to do then
         return ("action-needed", "task") if re.search(r"\b(must|needs?|should|have to|please|run|rebuil[dt]|reinstall|migrat\w*|manual\w*|require[sd]?)\b", text, re.I) else ("installed", "update") if re.search(r"(updated|upgraded) to", text) else ("other", "none")
     if row["source"] == "release-notes":     # what a feed sends when there is a new version
@@ -107,7 +111,7 @@ def kind(row: dict) -> tuple[str, str]:
 if __name__ == "__main__":
     made = ROOT / "data/texts.version"
     if not made.exists() or made.read_text().strip() != sources_version():
-        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml, data/formats.toml and data/written.toml: run gather.py first")
+        raise SystemExit("data/texts.jsonl isn't from this data/sources.toml, data/formats.toml, data/written.toml and test: run gather.py first")
     gold = load()
     guesses = [(kind(r)[1], r["nature"], r.get("also")) for r in gold]
     print(f"right nature on the {len(gold)} labeled by hand: {sum(g in (a, b) for g, a, b in guesses) / len(gold):.0%}")

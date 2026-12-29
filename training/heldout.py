@@ -22,6 +22,7 @@ from collections import Counter, defaultdict
 import yaml
 
 from common import ROOT, only_to_test
+from gather import english
 from formats import written
 from raw import SOURCES, is_there, place
 from rough import KINDS
@@ -69,7 +70,8 @@ def cloud(folder):
                 heading = re.search(r"<h3[^>]*>(.*?)</h3>", row["description"], re.S)
                 title = plain(re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else "")))
                 title = title.rsplit(" | ", 1)[-1]     # some say it in Korean too, before the English
-                yield (row["label_service_name"] if title in ("", "UNKNOWN") else title), symptom, said, [kind for word in said for kind in SYMPTOMS[word]]
+                title = next((name for name in (title, row["label_service_name"]) if name not in ("", "UNKNOWN")), "")
+                yield title or symptom[:1].upper() + symptom[1:], symptom if title else "", said, [kind for word in said for kind in SYMPTOMS[word]]
 
 
 def tool(name):
@@ -146,7 +148,8 @@ def home_assistant_apps(folder):
 def releases():
     """The notes of the projects that never train the model."""
     for row in map(json.loads, (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()):
-        if only_to_test(row["repo"]):
+        # The training texts are only in English too.
+        if only_to_test(row["repo"]) and english(row["text"]):
             name = row["repo"].split("/")[1]
             yield row["license"], (row["tag"] if name.lower() in row["tag"].lower() else f"{name} {row['tag']}", row["text"], ["release"], ["available"])
 

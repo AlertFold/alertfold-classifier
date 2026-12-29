@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 import heldout
-from common import ROOT
-from gather import OTHERS, release_sources, same
+from common import ROOT, only_to_test
+from gather import OTHERS, english, release_sources, same
 from raw import SOURCES
 
 TESTS = [json.loads(line) for line in heldout.OUT.read_text().splitlines()]
@@ -53,6 +53,14 @@ class Heldout(unittest.TestCase):
         test = {row["title"] for row in TESTS if row["source"] == "release-notes"}
         self.assertTrue(train and test)
         self.assertFalse(train & test)
+
+    def test_the_tools_to_test_never_train_with_their_releases(self):
+        self.assertTrue(only_to_test("go-gitea/gitea"))
+        names = {f"{name.split('/')[1]} ".lower() for name in heldout.READERS if "/" in name}
+        self.assertFalse([title for source in release_sources() for title, _ in source["read"](None) if title.lower().startswith(tuple(names))])
+
+    def test_only_real_titles_in_english(self):
+        self.assertFalse([row for row in TESTS if row["title"] == "UNKNOWN" or row["source"] == "release-notes" and not english(row["summary"])])
 
     def test_no_label_of_today_is_in_the_test(self):
         whole = {same(row["title"], row["summary"]) for row in TESTS}
