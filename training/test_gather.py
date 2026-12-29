@@ -331,6 +331,8 @@ func run() {
         self.assertEqual(len(set(re.findall(r"\d+", fill(text, text)))), 1)
         text = "Disk usage at {{`{{ $value }}`}}%, above 85%"
         self.assertRegex(fill(text, text), "at 9[68]%")
+        text = "used more than 75% for <%= p('time') %><% if_p('values') do | off | %> <% if !(off) %> <%= ': {{$value}}%' %> <% end %> <% end %>"
+        self.assertRegex(fill(text, text), r"^used more than 75% for (12m|3h|2 days) : 9[68]%$")
         text = "Usage is above {{ $threshold }}%: {{ $value }}%"
         limit, now = re.findall(r"\d+", fill(text, text))
         self.assertLess(int(limit), int(now))
