@@ -24,6 +24,8 @@ VALUES = {
     "percent percentage ratio utilization utilisation usage pct": ["93", "87"],
     "value lastvalue count number num total size threshold limit code index idx port slot minutes hours seconds days average avg rate"
     " max min sum current warning critical warn crit snmpvalue snmpindex latency ms length status state": ["3", "7", "12", "93"],
+    "lesser": ["3", "4"],
+    "greater": ["7", "12"],
     "cluster": ["prod", "acme"],
     "volume persistentvolumeclaim pvc pool datastore bucket": ["data", "backups"],
     "type method action mode": ["default"],
@@ -114,7 +116,7 @@ def beyond(number: str, key: str, rests: list[str]) -> str:
     if more and not less and float(number) <= max(more):
         limit = max(more)
         # A part of something isn't more than all of it, and there are no 2.4 nodes.
-        part = unit in ("%", "percent") and limit < 100
+        part = unit.lower() in ("%", "percent") and limit < 100
         return f"{(limit + 100) / 2 if part else max(limit + 1, round(limit * 1.2)) if limit.is_integer() else limit * 1.2:.6g}"
     if less and not more and float(number) >= min(less) > 0:
         limit = min(less)
@@ -159,7 +161,7 @@ def fill(text: str, key: str | None = "") -> str:
             some = percents(key, rests, limit(match[0], name) or bool(re.search("threshold|limit", name, re.I))) or some
         # The labels of an alert are of the same server as its instance, and what is there again is another value.
         start, of, which = ("instance=", WORDS["instance"], "instance") if some is WORDS["labels"] else ("", some, name.lower())
-        again = re.fullmatch(r"([a-z]\w*?)_again(\d)", which)
+        again = re.fullmatch(r"([a-z]\w*?)_again(\d+)", which)
         number = int(hashlib.sha256(f"{key}{again[1] if again else which}".encode()).hexdigest(), 16) + (int(again[2]) - 1 if again else 0)
         value = start + of[number % len(of)]
         return beyond(value, key, rests) if of[0].isdigit() and not limit(match[0], name) and "threshold" not in which else value

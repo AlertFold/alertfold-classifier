@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 import yaml
 
 from common import ROOT
-from fill import fill, unfilled
+from fill import APPS, WORDS, fill, unfilled, values
 from formats import rows as formats
 from raw import SOURCES, is_there, place, sources_version
 
@@ -274,10 +274,10 @@ def message(node: ast.expr) -> str:
         return str(node.value)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return message(node.left) + message(node.right)
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant):
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant) and isinstance(node.left.value, str):
         given = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
         return written(str(node.left.value), [ast.unparse(part) for part in given])
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format" and isinstance(node.func.value, ast.Constant):
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format" and isinstance(node.func.value, ast.Constant) and isinstance(node.func.value.value, str):
         given = [ast.unparse(part) for part in node.args]
         left = iter(given)
 
@@ -403,12 +403,14 @@ def trivy(folder):
 
 # A text of Go in quotes, or between `.
 GO = r'"(?:\\.|[^"\\\n])*"|`[^`]*`'
+# And a single letter, like '}': it opens and closes nothing.
+LETTER = rf"{GO}|'(?:\\[^\n][^'\n]*|[^'\\\n])'"
 
 
 def arguments(text: str) -> list[str]:
     """What is between the parentheses at the start of a text of Go, by its commas."""
     parts, depth, last = [], 0, 1
-    for found in re.finditer(rf"{GO}|//[^\n]*|[()\[\]{{}},]", text):
+    for found in re.finditer(rf"{LETTER}|//[^\n]*|[()\[\]{{}},]", text):
         sign = found[0]
         if sign in "([{":
             depth += 1
@@ -425,7 +427,7 @@ def arguments(text: str) -> list[str]:
 def closes(text: str) -> int:
     """Where the first parenthesis of a text of Go closes. 0 if it doesn't."""
     depth = 0
-    for found in re.finditer(rf"{GO}|[()]", text):
+    for found in re.finditer(rf"{LETTER}|[()]", text):
         depth += {"(": 1, ")": -1}.get(found[0], 0)
         if depth == 0 and found[0] == ")":
             return found.end()
@@ -459,9 +461,35 @@ def placeholder(node: str) -> str:
     return "{{ " + (words[-1] if words else "error" if "Error" in node else "value") + " }}"
 
 
-def written(text: str, values: list[str]) -> str:
+ONE = r"\{\{ (\w+) \}\}"
+# Two values, where the first has to be the smaller one or the larger one.
+SMALLER = re.compile(rf"\b(?:expand|increas|grow|scaled up|rais)[^{{}}]*(?:{ONE}[^{{}}]*?)??\bfrom {ONE} (?:to|->) {ONE}|{ONE}[^{{}}]{{0,25}}\b(?:less than|lower than|smaller than|behind)\b[^{{}}]{{0,45}}{ONE}"
+                     r"|\{\{ (count\w*) \}\}(?:/| of | out of )\{\{ (count\w*) \}\}", re.I)
+LARGER = re.compile(rf"\b(?:shrink|decreas|lowered|reduc|scaled down|deactivate)[^{{}}]*(?:{ONE}[^{{}}]*?){{0,3}}?{ONE} (?:to|->) {ONE}"
+                    rf"|{ONE}[^{{}}]{{0,25}}\b(?:larger than|greater than|higher than|exceeds|past|ahead of)\b[^{{}}]{{0,45}}{ONE}|\bexpected {ONE}[^{{}}]{{0,15}}\bonly\b[^{{}}]{{0,15}}{ONE}", re.I)
+
+
+def in_order(text: str) -> str:
+    """Names that keep two values in the order that the text says: "expanded from {{ lesser }} to {{ greater }}"."""
+    for order, names in ((SMALLER, ("lesser", "greater")), (LARGER, ("greater", "lesser"))):
+        found = [name for name in order.search(text).groups() if name][-2:] if order.search(text) else []
+        if all(values(name)[0].isdigit() for name in found):
+            for old, new in zip(found, names):
+                text = text.replace(f"{{{{ {old} }}}}", f"{{{{ {new} }}}}")
+    # From a number to a number, and from a pod to a pod.
+    if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
+        numbers = [name for name in found.groups() if values(name)[0].isdigit()]
+        others = [name for name in found.groups() if name not in numbers]
+        if numbers and others and values(others[0]) is APPS:
+            text = text.replace(f"{{{{ {others[0]} }}}}", "{{ count_again2 }}")
+        elif numbers and others and values(others[0]) is not WORDS["error"]:
+            text = text.replace(f"{{{{ {numbers[0]} }}}}", f"{{{{ {others[0]}_again2 }}}}")
+    return text
+
+
+def written(text: str, given: list[str]) -> str:
     """A format like "Created pod %s" with the names of its values."""
-    left, known = iter(values), {}
+    left, known = iter(given), {}
 
     def one(sign):
         if sign[0] == "%%":
@@ -477,12 +505,12 @@ def written(text: str, values: list[str]) -> str:
         number = same.setdefault(value, len(same) + 1)
         return name if number == 1 else name.replace(" }}", f"_again{number} }}}}")
 
-    return re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text).replace("}}{{", "}} {{")
+    return in_order(re.sub(r"%v%s|%%|%[-+#0-9.]*([a-zA-Z])", one, text).replace("}}{{", "}} {{"))
 
 
 def calls(names: str, code: str):
     """The calls of these functions in a code of Go, but not the ones inside of a text."""
-    return (found for found in re.finditer(rf"{GO}|{names}\(", code) if found[0][0] not in '"`')
+    return (found for found in re.finditer(rf"{LETTER}|{names}\(", code) if found[0][0] not in "\"`'")
 
 
 def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
@@ -493,7 +521,7 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
     # In one line, what a long text says doesn't look like code.
     before = re.sub(GO, lambda text: text[0].replace("\n", " "), before)
     scopes, following = [{}], {}
-    for found in re.finditer(rf"{GO}|[{{}}]|(?:^|(?<=[{{}}]))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
+    for found in re.finditer(rf"{LETTER}|[{{}}]|(?:^|(?<=[{{}};]))([\w, \t]+)([+:]?)=(?!=)", before, re.M):
         if found[0] == "{":
             scopes.append(following)
             following = {}
@@ -502,7 +530,8 @@ def assigned(before: str, shared: dict[str, str]) -> dict[str, str]:
         elif found[1] and found[1].strip():
             rest = before[found.end():].lstrip(" \t")
             # The values of Sprintf can be in the next lines. An if has its condition after the value, and a block in one line its end.
-            value = rest[:closes(rest)] if rest.startswith("fmt.Sprintf(") else re.match(rf"(?:{GO}|\{{[^{{}}\n]*\}}|[^;\"`{{}}\n])*", rest)[0]
+            whole = closes(rest) if rest.startswith("fmt.Sprintf(") else 0
+            value = rest[:whole] if whole and not rest[whole:].lstrip().startswith("+") else re.match(rf"(?:{LETTER}|\{{[^{{}}\n]*\}}|[^;\"`{{}}\n])*", rest)[0]
             left = [part.split() for part in found[1].split(",") if part.strip()]
             text = go_text(value, shared) if len(left) == 1 else ""
             new = found[2] == ":" or left[0][0] == "var"
@@ -690,7 +719,9 @@ POINTS = re.compile(r"\b(check|see|find|found|look|refer|visit|read|more|details
 def without_links(text: str) -> str:
     """Without the links, and without a sentence that only says where the link is, like "Check https://…"."""
     # What closes the sentence or the parenthesis isn't part of the link.
-    text = re.sub(r"<?https?://\S+", lambda link: "\0" + "".join(sign for sign in link[0][len(link[0].rstrip(").,>")):] if sign in ")."), text)
+    text = re.sub(r"<?https?://\S+", lambda link: "\0" + "".join(sign for sign in link[0][len(link[0].rstrip(").,>")):] if sign in ").,"), text)
+    # A comma stays only after a word.
+    text = re.sub(r"(?<=[-–—.!?:(,\0])( ?)\0,", r"\1\0", text)
     text = re.sub(r" ?\([^()]*\0\)", "", text)
     first, *others = re.split(r"(?<=[.!?\0]) ", text)
     others = [part for part in others if not (re.search(r"\b(check|see|at|in|the|here) \0\.?$", part, re.I) and POINTS.search(part))]

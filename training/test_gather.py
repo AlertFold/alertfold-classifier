@@ -298,7 +298,7 @@ func mount() {
 """
         names = assigned(code, {})
         self.assertEqual({name: names[name] for name in ("one", "two", "three", "four", "five", "six")},
-                         {"one": "", "two": "", "three": "Rollout is not healthy: {{ count }} of {{ count_again2 }} pods, {{ error }}", "four": "", "five": "", "six": "It is down"})
+                         {"one": "", "two": "", "three": "Rollout is not healthy: {{ lesser }} of {{ greater }} pods, {{ error }}", "four": "", "five": "", "six": "It is down"})
         self.assertEqual(len(list(calls(r"\.Event", code))), 2)
         code = """
 func run() {
@@ -315,7 +315,8 @@ func run() {
 """
         names = assigned(code, {})
         self.assertEqual((names["message"], names["other"]), ("The disk is low", "This one stays"))
-        for code, wanted in (('if bad { message = "Inner one" }', "Inner one"), ('if bad { message := "Inner one" }', "Outer one"), ('if bad { message = "Inner one"; stop() }', "Inner one"), ('message = join([]string{"a", "b"})', "")):
+        for code, wanted in (('if bad { message = "Inner one" }', "Inner one"), ('if bad { message := "Inner one" }', "Outer one"), ('if bad { x := 1; message = "Inner one" }', "Inner one"), ("if sign == '}' {\n\tmessage := \"Inner one\"\n}", "Outer one"),
+                             ('message = fmt.Sprintf("Failed on %s", host) + " after a timeout"', ""), ("message = fmt.Sprintf(\"Failed on %s, %c\", host, ')')", "Failed on {{ host }}, {{ value }}"), ('if bad { message = "Inner one"; stop() }', "Inner one"), ('message = join([]string{"a", "b"})', "")):
             self.assertEqual(assigned(f'message := "Outer one"\n{code}\n', {})["message"], wanted, code)
         for given, wanted in ((["tries", "tries"], "{{ count }} and {{ count }}"), (["old", "new"], "{{ count }} and {{ count_again2 }}")):
             self.assertEqual(gather.written("%d and %d", given), wanted)
@@ -332,7 +333,7 @@ func run() {
         text = "used more than 75% for <%= p('time') %><% if_p('values') do | off | %> <% if !(off) %> <%= ': {{$value}}%' %> <% end %> <% end %>"
         self.assertRegex(fill(text, text), r"^used more than 75% for (12m|3h|2 days) : 9[68]%$")
         for text, wanted in {"Requests are {{ $value }}% of the prior 50 minute baseline which is above the threshold of 150%.": "180", "CPU {{ $value }}% is more than 98%": "99", "Only {{ $value }}% left, less than 1%": "0.8",
-                             "Lag is above the defined threshold of 600secs. Current value is {{ $value }}secs": "720", "Fewer than 3 nodes: {{ $value }} nodes": "2", "Using {{ $value }} percent, above 90 percent": "95"}.items():
+                             "Lag is above the defined threshold of 600secs. Current value is {{ $value }}secs": "720", "Fewer than 3 nodes: {{ $value }} nodes": "2", "Using {{ $value }} percent, above 90 percent": "95", "Using {{ $value }} Percent, above 96 Percent": "98"}.items():
             self.assertRegex(fill(text, text), rf"(?<![\d.]){re.escape(wanted)}(?=[% a-z])", text)
         self.assertRegex(fill("{{ $value }} minutes late, seen over the last 500 minutes", "{{ $value }} minutes late, seen over the last 500 minutes"), r"^\d\d? minutes")
         self.assertEqual(len(set(re.findall(r"\d+", fill(gather.written("%s of %s", ["count(a)", "count(b)"]), "x")))), 2)
@@ -346,6 +347,23 @@ func run() {
             self.assertNotRegex(fill("Scaled from {{ count }} to {{ count_again2 }}", str(turn)), r"from (\d+) to \1$")
         self.assertEqual(clean("Check your <a href='x'>settings</a>. It <b>fails</b> now", None), "Check your settings. It fails now")
 
+    def test_numbers_in_python(self):
+        self.assertEqual(message(ast.parse("10 % 3", mode="eval").body), "{{ value }}")
+        many = gather.written(" ".join(["%d"] * 11), [f"some{number}" for number in range(11)])
+        self.assertIn("{{ count_again11 }}", many)
+        self.assertEqual(fill("{{ count_again13 }}", "x"), fill("{{ count }}", "x"))
+
+    def test_values_in_order(self):
+        for text, first in {"Engine successfully expanded size from %d to %d": "<", "Scaled down replica set %s from %d to %d": ">", "Deactivated %s %s/%s from %d to %d": ">", "Step %d/%d completed": "<", "quorum lowered %d -> %d for %s": ">",
+                            "All online for '%s > %s': expected %d but only have %d": ">", "sequence %d past last stream sequence of %d": ">", "slot index %d is less than cache buffer len %d": "<", "Scaled up %s from %d to %d": "<"}.items():
+            template = gather.written(text, [f"some{letter}" for letter in "abcdefghi"])
+            for turn in range(9):
+                one, two = (int(number) for number in re.findall(r"\b\d+\b", fill(template, str(turn))))
+                self.assertTrue(one < two if first == "<" else one > two, fill(template, str(turn)))
+        self.assertRegex(fill(gather.written("resize of pod %s from %d to %s", ["pod", "old", "cpu"]), "x"), r"from \d+ to \d+$")
+        self.assertRegex(fill(gather.written("failing over from %s to %s", ["size", "pod"]), "x"), r"from (shop|billing)-\S+ to (shop|billing)-\S+$")
+        self.assertRegex(fill(gather.written("moved from %s to %s", ["old", "new"]), "x"), "from [a-z]+ to [a-z]+$")
+
     def test_positional_values(self):
         for text, wanted in {"is above the threshold of %s%%.": "is above the threshold of 80%.", "is more than %ss behind%s.": "is more than 10s behind.", "expires in less than %s%s.": "expires in less than 15m.",
                              "above the threshold of %(limit)s%%s.": "above the threshold of 7.", "Cluster%s has failed": "Cluster has failed", "in the last %d minutes": "in the last 10 minutes"}.items():
@@ -353,7 +371,7 @@ func run() {
 
     def test_links(self):
         for text, wanted in {"Scrapes fail. Check <https://example.com/a?b=1>.": "Scrapes fail.", "Scrapes fail. Messages are found in https://example.com/a. Restart it.": "Scrapes fail. Restart it.",
-                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "Scrapes fail. The API is down at https://example.com.": "Scrapes fail. The API is down at.", "It failed (see https://example.com/a). Restart it.": "It failed. Restart it.", "Rules (https://example.com/a, https://example.com/b) apply": "Rules apply", "'As part of content migration, this file is moved": ""}.items():
+                             "Look at https://example.com/mount for more": "Look at for more", "It failed for app-1 .": "It failed for app-1.", "dashboard - https://example.com/a, mail is slow": "dashboard - mail is slow", "Failed. Check https://example.com/a, then retry.": "Failed. Check, then retry.", "Apply a quota. https://example.com/a, the owner": "Apply a quota. the owner", "Scrapes fail. The API is down at https://example.com.": "Scrapes fail. The API is down at.", "It failed (see https://example.com/a). Restart it.": "It failed. Restart it.", "Rules (https://example.com/a, https://example.com/b) apply": "Rules apply", "'As part of content migration, this file is moved": ""}.items():
             self.assertEqual(clean(text, None), wanted)
 
     def test_numbered_fields(self):
@@ -362,7 +380,7 @@ func run() {
 
     def test_words_that_look_like_a_success(self):
         for title, wanted in {"The certificate installed on the gateway expires in 21 days": "deadline", "Packets dropped. Verify network policies are correct.": "errors",
-                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
+                              "VeleroRepositoryMaintenanceFailed": "errors", "Scheduled maintenance failed": "errors", "Service has not been started": "?", "Garden irrigation never started": "?", "Service errors resolved": "errors", "It has recovered": "success", "Failed to check if the database is up to date": "errors", "The database is up to date": "success", "Scheduled maintenance of app-1": "other", "Kafka errors in events.order.created": "errors", "Certificate installed": "success"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)
 
     def test_values_that_belong_together(self):
