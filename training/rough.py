@@ -71,6 +71,10 @@ def kind(row: dict) -> tuple[str, str]:
             return "installed", "update"
         if re.search(r"\b(must|have to|needs? to|please|manual\w*|migrate|before upgrading|operators should|you should|users should|deployers should)\b", text, re.I):
             return "action-needed", "task"
+    if row["source"] in ("PHPIDS/PHPIDS", "wargio/naxsi"):     # attacks on websites
+        return "attack", "security"
+    if row["source"] in ("ntop/ntopng", "zeek/zeek") and re.search(r"\b(flood(er)?|scan(ner|ned|ning)?|attacker|attack|probed|probing|victim|brute|guess\w*|injection|exploit\w*|dos|spoof\w*|heartbleed)\b", text, re.I):
+        return "attack", "security"
     if row["source"] == "coreruleset/coreruleset":
         return "intrusion" if re.search(r"web ?shell|leakage|backdoor", text, re.I) else "attack", "security"
     if re.search(r"new device logged in|two-factor authentication disabled|access token has been created|^emergency access|two-step login from", text, re.I):

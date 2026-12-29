@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -34,3 +35,8 @@ def tokenizer(path, length: int | None = None):
     else:
         loaded.no_truncation()
     return lambda value, special=True: loaded.encode(value, add_special_tokens=special).ids
+
+
+def only_to_test(project: str) -> bool:
+    """One of ten projects with releases, always the same ones: their notes test the model, and never train it."""
+    return int(hashlib.sha256(project.encode()).hexdigest(), 16) % 10 == 0

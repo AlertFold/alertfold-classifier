@@ -188,7 +188,7 @@ def page(sources: list[dict]) -> str:
         out += ["", f"## {group}"]
         if group == "Only to test":
             out += ["", "`training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).",
-                    "The messages of three tools are in [heldout.toml](heldout.toml). There are also 25 messages, or fewer, of each of 12 classes of",
+                    "The messages of most of these tools are in [heldout.toml](heldout.toml). The releases of one of ten projects are only to test too. There are also 25 messages, or fewer, of each of 12 classes of",
                     "[Emerging Threats](https://rules.emergingthreats.net/open/) (BSD-3-Clause), in [raw/emerging-threats.jsonl](raw/emerging-threats.jsonl) because its rules change every day.",
                     "Those don't say which kind of security it is.",
                     "`training/gather.py` leaves out of the training texts what says the same as one of these."]

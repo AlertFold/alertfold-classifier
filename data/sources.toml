@@ -1264,6 +1264,154 @@ commit = "38ca6523a992b3fd870f7bbc163236d91504f11a"
 files = ["/http/cves/2026/", "/http/misconfiguration/", "/http/default-logins/"]
 
 [[repository]]
+name = "nicholas-fedor/watchtower"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "Apache-2.0"
+license-file = "LICENSE.md"
+commit = "da3a36af9744867fe5d1b1728c95ca19608a56a1"
+files = ["/internal/observability/notify/format/common_templates.go"]
+
+[[repository]]
+name = "pyouroboros/ouroboros"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "MIT"
+commit = "fee45f2dbf6eb3fc3ddab7473ca60df515aedc1f"
+files = ["/pyouroboros/notifiers.py"]
+
+[[repository]]
+name = "Quenary/tugtainer"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "MIT"
+commit = "9584a3e203632001608b163c307649ca93af5c8a"
+files = ["/backend/**/*.py"]
+
+[[repository]]
+name = "umami-software/umami"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "MIT"
+commit = "71b7be542490e6b7b342e4cf6873af592fbc1833"
+files = ["/public/intl/messages/en-US.json"]
+
+[[repository]]
+name = "super-productivity/super-productivity"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "MIT"
+commit = "5a2fae8e5a43557a7a341415d455a7cdbe784d58"
+files = ["/src/assets/i18n/en.json"]
+
+[[repository]]
+name = "Start9Labs/start-technologies"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "MIT"
+commit = "2a23ec24f5fe4f9e514e33bd33c624bb04c63387"
+files = ["/projects/start-wrt/backend/ctrl/src/update.rs"]
+
+[[repository]]
+name = "Homebrew/brew"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "BSD-2-Clause"
+license-file = "LICENSE.txt"
+commit = "89c9d5c11080741e86132cc81a7e35da068697af"
+files = ["/Library/Homebrew/cmd/update_report/reporter_hub.rb"]
+
+[[repository]]
+name = "dagster-io/dagster"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "Apache-2.0"
+commit = "f368dc5fc892f5de8ebfe2dd7d39fe668da0ef12"
+files = ["/python_modules/dagster/dagster/_utils/alert.py"]
+
+[[repository]]
+name = "go-vikunja/vikunja"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "AGPL-3.0"
+commit = "cbf190831d5e2c04e5051440b614a103db9a8eea"
+files = ["/pkg/i18n/lang/en.json"]
+
+[[repository]]
+name = "donetick/donetick"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "AGPL-3.0"
+license-file = "LICENSE.md"
+commit = "c4f2e5fcb46d1083cfcdede265b3766e1a415a63"
+files = ["/internal/notifier/service/planner.go"]
+
+[[repository]]
+name = "kanboard/kanboard"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "MIT"
+commit = "6f1742c23198218a6bfd19c76c1e7548998bd6bc"
+files = ["/app/EventBuilder/TaskEventBuilder.php"]
+
+[[repository]]
+name = "ellite/Wallos"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "GPL-3.0"
+license-file = "LICENSE.md"
+commit = "47165bac10647a073f979b7570c6b7b91d8ef395"
+files = ["/includes/i18n/en.php"]
+
+[[repository]]
+name = "gocd/gocd"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "Apache-2.0"
+commit = "6645a5165ae2e85ba804121ae7c1788a04110a88"
+files = ["/server/src/main/java/com/thoughtworks/go/server/**/*.java"]
+
+[[repository]]
+name = "glpi-project/glpi"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "GPL-3.0"
+commit = "c0bb8479cd945f5097e0cf5ed6a7c44718bc134f"
+files = ["/src/**/NotificationTarget*.php"]
+
+[[repository]]
+name = "go-gitea/gitea"
+group = "Only to test"
+use = "test"
+what = "What it sends about updates, jobs and tasks, with the name that its code gives to each"
+license = "MIT"
+commit = "b05668f1bd15d15c0705fddf70e966ac19902ae7"
+files = ["/options/locale/locale_en-US.json"]
+
+[[repository]]
+name = "home-assistant/apps"
+group = "Only to test"
+use = "test"
+what = "New versions that each app of Home Assistant installed, from the lists of its changes"
+license = "Apache-2.0"
+commit = "367c44eca5debfe188867fadc28a609687bc01cb"
+files = ["/*/CHANGELOG.md"]
+
+[[repository]]
 name = "moghtech/komodo"
 group = "Only to test"
 use = "test"
@@ -1790,6 +1938,43 @@ what = "What the controller of a server reports: only the messages of OpenBMC, b
 license = "Apache-2.0"
 commit = "32e9a374b9d60985e2a5eca54a4265b340cc2675"
 files = ["/redfish-core/include/registries/openbmc_message_registry.hpp"]
+
+[[repository]]
+name = "ntop/ntopng"
+group = "Messages about attacks"
+use = "alerts"
+what = "Floods, scans and risky traffic that a network monitor reports"
+license = "GPL-3.0"
+commit = "254ace6976ae2355860bd09376772b31281bb83f"
+files = ["/scripts/locales/en.lua"]
+
+[[repository]]
+name = "PHPIDS/PHPIDS"
+group = "Messages about attacks"
+use = "alerts"
+what = "Attacks on websites that an intrusion detector for PHP sees"
+license = "LGPL-3.0"
+commit = "dfc1476e4ffe9f1dde72c0954912411082a17597"
+files = ["/lib/IDS/default_filter.json"]
+
+[[repository]]
+name = "wargio/naxsi"
+group = "Messages about attacks"
+use = "alerts"
+what = "Attacks on websites that a firewall for nginx sees"
+license = "GPL-3.0"
+commit = "82c8e732527818fc8a3d9e460a6d75e931782671"
+files = ["/naxsi_rules/blocking/*.rules", "/naxsi_rules/naxsi_core.rules"]
+
+[[repository]]
+name = "zeek/zeek"
+group = "Messages about attacks"
+use = "alerts"
+what = "What a network monitor notices: scans, guessed passwords and certificates"
+license = "BSD-3-Clause"
+license-file = "COPYING"
+commit = "13366d62d5eff903623ccc9bd00491f438098b85"
+files = ["/scripts/policy/**/*.zeek", "/scripts/base/**/*.zeek"]
 
 [[repository]]
 name = "freebsd/freebsd-ports"

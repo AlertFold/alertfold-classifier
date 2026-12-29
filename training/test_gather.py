@@ -717,6 +717,25 @@ for host in hosts:
             (folder / "a.yaml").write_text("upgrade:\n  - |\n    Operators must set ``[api] key`` before\n    upgrading.\n\n    More details.\nfixes:\n  - Must not be here at all, never\n")
             self.assertEqual(list(gather.openstack(Path(name))), [("Operators must set [api] key before upgrading.", "")])
 
+    def test_attacks_of_the_network(self):
+        with tempfile.TemporaryDirectory() as name:
+            file = Path(name) / "scripts/locales/en.lua"
+            file.parent.mkdir(parents=True)
+            file.write_text("""lang = {
+  ["alert_messages"] = {
+    ["icmp"] = "%{entity} is an ICMP flooder [%{value} &gt; %{threshold} flows/sec]",
+    ["icmp_descr"] = "Trigger an alert when there is a flood",
+    ["other"] = "Nobody knows the value %{strange} here",
+  },
+  ["alerts_dashboard"] = {
+    ["syn"] = "SYN Scan Attacker",
+  },
+  ["flow_risk"] = {
+  },
+}
+""")
+            self.assertEqual([title for title, _ in gather.ntopng(Path(name))], ["app-2 is an ICMP flooder [214 > 100 flows/sec]", "SYN Scan Attacker"])
+
     def test_log_of_a_cluster(self):
         with tempfile.TemporaryDirectory() as name:
             (Path(name) / "A.java").write_text("""

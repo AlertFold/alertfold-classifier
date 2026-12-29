@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 
 import yaml
 
-from common import ROOT
+from common import ROOT, only_to_test
 from formats import written
 from raw import SOURCES, is_there, place
 from rough import KINDS
@@ -125,8 +125,29 @@ def download():
     print(len(made), "rules of", len(found), "classes")
 
 
-READERS = {"cloud-incident-reports": cloud, "gravitational/teleport": teleport, "projectdiscovery/nuclei-templates": nuclei,
-           **{name: tool(name) for name in ("moghtech/komodo", "henrygd/beszel", "DependencyTrack/dependency-track")}}
+def home_assistant_apps(folder):
+    """At most four new versions of each app, in the words of its list of changes."""
+    for file in sorted(folder.glob("*/CHANGELOG.md")):
+        found = []
+        for line in re.findall(r"^- ((?:Update|Upgrade|Bump)\w* .+)", file.read_text(), re.M):
+            text = " ".join(re.sub(r"\[*\[([^\]]*)\]\([^)]*\)\]*|\(?#\d+\)?", lambda link: "" if (link[1] or "").upper() == "CHANGELOG" else link[1] or "", line).replace("`", "").split())
+            # With the program and its version, and only once for each program.
+            if (said := re.match(r"\w+ (.+?) to \D{0,12}\d", text)) and said[1].lower() not in [name for name, _ in found]:
+                found.append((said[1].lower(), text))
+        for _, text in sorted(found, key=lambda one: hashlib.sha256(one[1].encode()).hexdigest())[:4]:
+            yield text, "", ["CHANGELOG"], ["installed"]
+
+
+def releases():
+    """The notes of the projects that never train the model."""
+    for row in map(json.loads, (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()):
+        if only_to_test(row["repo"]):
+            name = row["repo"].split("/")[1]
+            yield row["license"], (row["tag"] if name.lower() in row["tag"].lower() else f"{name} {row['tag']}", row["text"], ["release"], ["available"])
+
+
+READERS = {"cloud-incident-reports": cloud, "gravitational/teleport": teleport, "projectdiscovery/nuclei-templates": nuclei, "home-assistant/apps": home_assistant_apps,
+           **{name: tool(name) for name in tomllib.loads((ROOT / "data/heldout.toml").read_text())}}
 
 
 def missing() -> list[str]:
@@ -143,7 +164,7 @@ def missing() -> list[str]:
 
 def rows() -> list[dict]:
     made = {}
-    read = [("Emerging Threats", "BSD-3-Clause", rules())]
+    read = [("Emerging Threats", "BSD-3-Clause", rules()), *(("release-notes", license, [row]) for license, row in releases())]
     for source in SOURCES["repository"] + SOURCES["dataset"]:
         if source["use"] == "test":
             if not is_there(source):

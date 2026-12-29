@@ -30,9 +30,9 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 59,144 alerts, without what repeats. With them and the 421 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 59,484 alerts, without what repeats. With them and the 421 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
-alerts labeled by hand, and 9,895 texts fit no words. We want about 800 different ones of each kind, from several sources.
+alerts labeled by hand, and 10,031 texts fit no words. We want about 800 different ones of each kind, from several sources.
 
 [formats.toml](formats.toml) has 421 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
@@ -40,28 +40,28 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `deadline` | task | 465 | 286 | 65 | **Look for more** |
+| `deadline` | task | 471 | 286 | 67 | **Look for more** |
 | `redundancy` | degradation | 502 | 157 | 70 | **Look for more** |
 | `no-data` | outage | 575 | 45 | 61 | **Look for more** |
-| `attack` | security | 720 | 95 | 18 | **Look for more** |
 | `deploy-failed` | task | 761 | 221 | 77 | **Look for more** |
-| `available` | update | 872 | 325 | 52 | Enough |
+| `available` | update | 790 | 325 | 52 | **Look for more** |
+| `attack` | security | 948 | 95 | 22 | Enough |
 | `job-failed` | task | 954 | 411 | 77 | Enough |
-| `success` | none | 969 | 502 | 67 | Enough |
-| `other` | none | 1,005 | 128 | 32 | Enough |
-| `unreachable` | outage | 1,212 | 5 | 44 | Enough |
+| `success` | none | 970 | 502 | 68 | Enough |
+| `other` | none | 1,007 | 128 | 33 | Enough |
+| `unreachable` | outage | 1,219 | 5 | 45 | Enough |
 | `end-of-support` | update | 1,265 | 439 | 51 | Enough |
 | `action-needed` | task | 1,326 | 101 | 81 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
 | `hardware` | degradation | 1,819 | 8 | 34 | Enough |
 | `software-flaw` | vulnerability | 2,112 | 0 | 9 | Enough |
-| `capacity` | degradation | 2,434 | 65 | 91 | Enough |
-| `installed` | update | 2,720 | 302 | 60 | Enough |
-| `down` | outage | 3,455 | 86 | 102 | Enough |
-| `misconfiguration` | vulnerability | 3,699 | 7 | 38 | Enough |
-| `intrusion` | security | 4,537 | 0 | 18 | Enough |
-| `slow` | degradation | 5,294 | 57 | 89 | Enough |
-| `errors` | degradation | 11,536 | 233 | 122 | Enough |
+| `capacity` | degradation | 2,436 | 65 | 92 | Enough |
+| `installed` | update | 2,721 | 302 | 61 | Enough |
+| `down` | outage | 3,455 | 86 | 103 | Enough |
+| `misconfiguration` | vulnerability | 3,704 | 7 | 39 | Enough |
+| `intrusion` | security | 4,538 | 0 | 20 | Enough |
+| `slow` | degradation | 5,300 | 57 | 90 | Enough |
+| `errors` | degradation | 11,563 | 233 | 124 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them. `training/release_notes.py` collects the first words of the notes of up to three
@@ -253,6 +253,10 @@ releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl),
 |---|---|---|---|---|---|
 | [fail2ban/fail2ban](https://github.com/fail2ban/fail2ban) | What fail2ban sends when it bans an address | GPL-2.0-or-later | [`749cbebceb`](https://github.com/fail2ban/fail2ban/tree/749cbebcebb42457b0049b528e27721b779d70ac) | 15 | 26 KB |
 | [crowdsecurity/crowdsec](https://github.com/crowdsecurity/crowdsec) | What CrowdSec sends when it bans an address | MIT | [`812f8b1023`](https://github.com/crowdsecurity/crowdsec/tree/812f8b102336812ee8540c1ca3276c6bf40aca00) | 7 | 8 KB |
+| [ntop/ntopng](https://github.com/ntop/ntopng) | Floods, scans and risky traffic that a network monitor reports | GPL-3.0 | [`254ace6976`](https://github.com/ntop/ntopng/tree/254ace6976ae2355860bd09376772b31281bb83f) | 1 | 956 KB |
+| [PHPIDS/PHPIDS](https://github.com/PHPIDS/PHPIDS) | Attacks on websites that an intrusion detector for PHP sees | LGPL-3.0 | [`dfc1476e4f`](https://github.com/PHPIDS/PHPIDS/tree/dfc1476e4ffe9f1dde72c0954912411082a17597) | 1 | 32 KB |
+| [wargio/naxsi](https://github.com/wargio/naxsi) | Attacks on websites that a firewall for nginx sees | GPL-3.0 | [`82c8e73252`](https://github.com/wargio/naxsi/tree/82c8e732527818fc8a3d9e460a6d75e931782671) | 6 | 32 KB |
+| [zeek/zeek](https://github.com/zeek/zeek) | What a network monitor notices: scans, guessed passwords and certificates | BSD-3-Clause | [`13366d62d5`](https://github.com/zeek/zeek/tree/13366d62d5eff903623ccc9bd00491f438098b85) | 495 | 3 MB |
 
 ## Security settings
 
@@ -277,7 +281,7 @@ releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl),
 ## Only to test
 
 `training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).
-The messages of three tools are in [heldout.toml](heldout.toml). There are also 25 messages, or fewer, of each of 12 classes of
+The messages of most of these tools are in [heldout.toml](heldout.toml). The releases of one of ten projects are only to test too. There are also 25 messages, or fewer, of each of 12 classes of
 [Emerging Threats](https://rules.emergingthreats.net/open/) (BSD-3-Clause), in [raw/emerging-threats.jsonl](raw/emerging-threats.jsonl) because its rules change every day.
 Those don't say which kind of security it is.
 `training/gather.py` leaves out of the training texts what says the same as one of these.
@@ -286,6 +290,22 @@ Those don't say which kind of security it is.
 |---|---|---|---|---|---|
 | [gravitational/teleport](https://github.com/gravitational/teleport) | Audit events of Teleport, with the type that its authors give to each | AGPL-3.0 | [`1283425b60`](https://github.com/gravitational/teleport/tree/1283425b60ec5f60d509ba4c791183d452923ff7) | 1 | 112 KB |
 | [projectdiscovery/nuclei-templates](https://github.com/projectdiscovery/nuclei-templates) | Flaws of 2026, unsafe settings and default passwords, in folders that its authors chose | MIT | [`38ca6523a9`](https://github.com/projectdiscovery/nuclei-templates/tree/38ca6523a992b3fd870f7bbc163236d91504f11a) | 2,274 | 4 MB |
+| [nicholas-fedor/watchtower](https://github.com/nicholas-fedor/watchtower) | What it sends about updates, jobs and tasks, with the name that its code gives to each | Apache-2.0 | [`da3a36af97`](https://github.com/nicholas-fedor/watchtower/tree/da3a36af9744867fe5d1b1728c95ca19608a56a1) | 1 | 27 KB |
+| [pyouroboros/ouroboros](https://github.com/pyouroboros/ouroboros) | What it sends about updates, jobs and tasks, with the name that its code gives to each | MIT | [`fee45f2dbf`](https://github.com/pyouroboros/ouroboros/tree/fee45f2dbf6eb3fc3ddab7473ca60df515aedc1f) | 1 | 2 KB |
+| [Quenary/tugtainer](https://github.com/Quenary/tugtainer) | What it sends about updates, jobs and tasks, with the name that its code gives to each | MIT | [`9584a3e203`](https://github.com/Quenary/tugtainer/tree/9584a3e203632001608b163c307649ca93af5c8a) | 209 | 934 KB |
+| [umami-software/umami](https://github.com/umami-software/umami) | What it sends about updates, jobs and tasks, with the name that its code gives to each | MIT | [`71b7be5424`](https://github.com/umami-software/umami/tree/71b7be542490e6b7b342e4cf6873af592fbc1833) | 1 | 28 KB |
+| [super-productivity/super-productivity](https://github.com/super-productivity/super-productivity) | What it sends about updates, jobs and tasks, with the name that its code gives to each | MIT | [`5a2fae8e5a`](https://github.com/super-productivity/super-productivity/tree/5a2fae8e5a43557a7a341415d455a7cdbe784d58) | 1 | 232 KB |
+| [Start9Labs/start-technologies](https://github.com/Start9Labs/start-technologies) | What it sends about updates, jobs and tasks, with the name that its code gives to each | MIT | [`2a23ec24f5`](https://github.com/Start9Labs/start-technologies/tree/2a23ec24f5fe4f9e514e33bd33c624bb04c63387) | 1 | 15 KB |
+| [Homebrew/brew](https://github.com/Homebrew/brew) | What it sends about updates, jobs and tasks, with the name that its code gives to each | BSD-2-Clause | [`89c9d5c110`](https://github.com/Homebrew/brew/tree/89c9d5c11080741e86132cc81a7e35da068697af) | 1 | 6 KB |
+| [dagster-io/dagster](https://github.com/dagster-io/dagster) | What it sends about updates, jobs and tasks, with the name that its code gives to each | Apache-2.0 | [`f368dc5fc8`](https://github.com/dagster-io/dagster/tree/f368dc5fc892f5de8ebfe2dd7d39fe668da0ef12) | 1 | 10 KB |
+| [go-vikunja/vikunja](https://github.com/go-vikunja/vikunja) | What it sends about updates, jobs and tasks, with the name that its code gives to each | AGPL-3.0 | [`cbf190831d`](https://github.com/go-vikunja/vikunja/tree/cbf190831d5e2c04e5051440b614a103db9a8eea) | 1 | 12 KB |
+| [donetick/donetick](https://github.com/donetick/donetick) | What it sends about updates, jobs and tasks, with the name that its code gives to each | AGPL-3.0 | [`c4f2e5fcb4`](https://github.com/donetick/donetick/tree/c4f2e5fcb46d1083cfcdede265b3766e1a415a63) | 1 | 20 KB |
+| [kanboard/kanboard](https://github.com/kanboard/kanboard) | What it sends about updates, jobs and tasks, with the name that its code gives to each | MIT | [`6f1742c231`](https://github.com/kanboard/kanboard/tree/6f1742c23198218a6bfd19c76c1e7548998bd6bc) | 1 | 7 KB |
+| [ellite/Wallos](https://github.com/ellite/Wallos) | What it sends about updates, jobs and tasks, with the name that its code gives to each | GPL-3.0 | [`47165bac10`](https://github.com/ellite/Wallos/tree/47165bac10647a073f979b7570c6b7b91d8ef395) | 1 | 34 KB |
+| [gocd/gocd](https://github.com/gocd/gocd) | What it sends about updates, jobs and tasks, with the name that its code gives to each | Apache-2.0 | [`6645a5165a`](https://github.com/gocd/gocd/tree/6645a5165ae2e85ba804121ae7c1788a04110a88) | 616 | 2 MB |
+| [glpi-project/glpi](https://github.com/glpi-project/glpi) | What it sends about updates, jobs and tasks, with the name that its code gives to each | GPL-3.0 | [`c0bb8479cd`](https://github.com/glpi-project/glpi/tree/c0bb8479cd945f5097e0cf5ed6a7c44718bc134f) | 25 | 425 KB |
+| [go-gitea/gitea](https://github.com/go-gitea/gitea) | What it sends about updates, jobs and tasks, with the name that its code gives to each | MIT | [`b05668f1bd`](https://github.com/go-gitea/gitea/tree/b05668f1bd15d15c0705fddf70e966ac19902ae7) | 1 | 314 KB |
+| [home-assistant/apps](https://github.com/home-assistant/apps) | New versions that each app of Home Assistant installed, from the lists of its changes | Apache-2.0 | [`367c44eca5`](https://github.com/home-assistant/apps/tree/367c44eca5debfe188867fadc28a609687bc01cb) | 25 | 227 KB |
 | [moghtech/komodo](https://github.com/moghtech/komodo) | What Komodo sends, with its type of alert | GPL-3.0 | [`92fd75dedf`](https://github.com/moghtech/komodo/tree/92fd75dedf355ed0f92bfcdcb8e3fa32ce869451) | 1 | 32 KB |
 | [henrygd/beszel](https://github.com/henrygd/beszel) | What Beszel sends, with its type of alert | MIT | [`53cedefe2a`](https://github.com/henrygd/beszel/tree/53cedefe2a58fa75c79c97155a6103a0b5e5f172) | 34 | 328 KB |
 | [DependencyTrack/dependency-track](https://github.com/DependencyTrack/dependency-track) | What Dependency-Track sends, with its group | Apache-2.0 | [`f1f870cf74`](https://github.com/DependencyTrack/dependency-track/tree/f1f870cf74524b276a677c8300a9b7dbf4a11e4b) | 1 | 28 KB |

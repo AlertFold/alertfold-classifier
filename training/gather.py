@@ -14,7 +14,7 @@ from collections import Counter, defaultdict
 
 import yaml
 
-from common import ROOT
+from common import ROOT, only_to_test
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import rows as formats
 from raw import SOURCES, is_there, place, sources_version
@@ -814,6 +814,51 @@ def firewall(folder):
                 yield text, ""
 
 
+# What the names of ntopng's values mean, for fill.py. The ones about more than a limit are together, so that they fit.
+NTOPNG = {"attacker": "198.51.100.77", "victim": "app-1", "entity": "app-2", "host": "app-2", "ip": "10.20.0.21", "numeric_ip": "10.20.0.21", "device": "edge-1", "port": "443", "iface": "eth0",
+          "num_victims": "14", "domains": "37", "proto": "SMB", "l7_proto": "SMB", "service": "dns", "mac": "02:42:0a:14:00:15", "op": ">", "threshold_sign": ">", "value": "214", "threshold": "100",
+          "value_cli": "214", "dyn_threshold_cli": "100", "value_srv": "160", "dyn_threshold_srv": "100", "ratio": "64", "score": "180", "attack": "SYN", "url": ""}
+
+
+def ntopng(folder):
+    """What a network monitor sends, from its English texts."""
+    code = (folder / "scripts/locales/en.lua").read_text()
+    for section in ("alert_messages", "alerts_dashboard", "flow_risk"):
+        for name, text in re.findall(r'^    \["(\w+)"\] = "((?:[^"\\]|\\.)*)"', code.split(f'\n  ["{section}"] = {{\n', 1)[1].split("\n  }", 1)[0], re.M):
+            # The explanation of a check, and the words of its page, aren't what it sends.
+            if re.search(r"(?<!alert)_descr$|_description$|title$|_help$", name) or re.match(r"Trigger|Checks? |Enable|Do you|Please|Detects", text):
+                continue
+            text = re.sub(r"<[^>]*>", "", text.replace('\\"', '"').replace("%%", "%")).replace("&gt;", ">").replace("&lt;", "<")
+            text = re.sub(r"%\{(\w+)\}", lambda value: NTOPNG.get(value[1], value[0]), text)
+            if "%{" not in text and len(text.split()) > 2:
+                yield " ".join(text.split()), ""
+
+
+def phpids(folder):
+    for rule in json.loads((folder / "lib/IDS/default_filter.json").read_text())["filters"]["filter"]:
+        yield rule["description"], ""
+
+
+def naxsi(folder):
+    for file in files(folder, ".rules"):
+        for text in re.findall(r'^[^#\n]*"msg:([^"]+)"', file.read_text(), re.M):
+            # It has also copied rules of the OWASP CRS, that we take from there.
+            if len(text.split()) > 2 and "CRS" not in text:
+                yield text, ""
+
+
+def zeek(folder):
+    for file in files(folder, ".zeek"):
+        code = file.read_text()
+        for call in re.finditer(r"\b(?:msg|message)\s*=\s*fmt\(", code):
+            given = arguments(code[call.end() - 1:])
+            if re.fullmatch(r'"(?:[^"\\]|\\.)*"', given[0]):
+                text = re.sub(r"%[\d.]*([a-zA-Z])", lambda sign: "%d" if sign[1] in "dfx" else "%v", given[0][1:-1].replace('\\"', '"'))
+                text = re.sub(r"\{\{ \w*(?:src|orig|scanner|attacker)\w* \}\}", "198.51.100.77", fitting(written(text, given[1:])))
+                if says(text):
+                    yield text, ""
+
+
 # Fields of an event that Falco puts inside of a sentence.
 FIELDS = {"%fd.name": "{{ file }}", "%proc.name": "{{ process }}", "%proc.pname": "{{ process }}", "%proc.aname": "{{ process }}", "%proc.cmdline": "{{ cmdline }}"}
 
@@ -933,7 +978,7 @@ def releases(license: str):
     """What the feed of a project sends when there is a new version."""
     def read(_):
         for row in map(json.loads, (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()):
-            if row["license"] == license:
+            if row["license"] == license and not only_to_test(row["repo"]):
                 name = row["repo"].split("/")[1]
                 yield row["tag"] if name.lower() in row["tag"].lower() else f"{name} {row['tag']}", row["text"]
     return read
@@ -1035,7 +1080,7 @@ OTHERS = {
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
     "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
-    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "openbmc/bmcweb": openbmc,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "openbmc/bmcweb": openbmc, "ntop/ntopng": ntopng, "PHPIDS/PHPIDS": phpids, "wargio/naxsi": naxsi, "zeek/zeek": zeek,
     **dict.fromkeys(("apache/kafka", "apache/zookeeper", "apache/cassandra", "apache/hbase", "apache/hadoop", "apache/ozone", "apache/druid", "apache/pinot", "apache/rocketmq", "apache/activemq-artemis", "apache/bookkeeper", "apache/doris", "valkey-io/valkey", "corosync/corosync", "EnterpriseDB/repmgr", "hapostgres/pg_auto_failover", "sysown/proxysql", "postgres/postgres", "gluster/glusterfs"), cluster),
     "linuxserver/docker-documentation": linuxserver, "openshift/hive": hive, "saltstack/salt": python, "blakeblackshear/frigate": python, "freeipa/freeipa": python,
     **dict.fromkeys(("cilium/cilium", "rancher/rancher", "operator-framework/operator-lifecycle-manager", "kubernetes-sigs/cluster-api"), go),
