@@ -394,8 +394,8 @@ func run() {
         text = "used more than 75% for <%= p('time') %><% if_p('values') do | off | %> <% if !(off) %> <%= ': {{$value}}%' %> <% end %> <% end %>"
         self.assertRegex(fill(text, text), r"^used more than 75% for (12m|3h|2 days) : 9[68]%$")
         for text, wanted in {"Requests are {{ $value }}% of the prior 50 minute baseline which is above the threshold of 150%.": "180", "CPU {{ $value }}% is more than 98%": "99", "Only {{ $value }}% left, less than 1%": "0.8",
-                             "Lag is above the defined threshold of 600secs. Current value is {{ $value }}secs": "720", "Fewer than 3 nodes: {{ $value }} nodes": "2", "Fewer than 1 nodes: {{ $value }} nodes": "0", "Using {{ $value }} percent, above 90 percent": "95", "Using {{ $value }} Percent, above 96 Percent": "98"}.items():
-            self.assertRegex(fill(text, text), rf"(?<![\d.]){re.escape(wanted)}(?=[% a-z])", text)
+                             "Lag is above the defined threshold of 600secs. Current value is {{ $value }}secs": "720", "Fewer than 3 nodes: {{ $value }} nodes": "2", "Fewer than 1 nodes: {{ $value }} nodes": "0", "Fewer than 1 secrets: {{ $value }} secrets": "0", "Free: {{ $value }} GB, less than 1 GB": "0.8", "Using {{ $value }} percent, above 90 percent": "95", "Using {{ $value }} Percent, above 96 Percent": "98"}.items():
+            self.assertRegex(fill(text, text), rf"(?<![\d.]){re.escape(wanted)}(?=[% A-Za-z])", text)
         self.assertRegex(fill("{{ $value }} minutes late, seen over the last 500 minutes", "{{ $value }} minutes late, seen over the last 500 minutes"), r"^\d\d? minutes")
         self.assertEqual(len(set(re.findall(r"\d+", fill(gather.written("%s of %s", ["count(a)", "count(b)"]), "x")))), 2)
         text = "Usage is above {{ $threshold }}%: {{ $value }}%"
