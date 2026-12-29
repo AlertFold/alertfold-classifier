@@ -43,10 +43,10 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `available` | update | 124 | 213 | 29 | **Look for more** |
 | `end-of-support` | update | 184 | 429 | 19 | Enough with variations |
 | `action-needed` | task | 186 | 51 | 33 | **Look for more** |
+| `success` | none | 252 | 451 | 42 | Enough with variations |
 | `deadline` | task | 316 | 93 | 27 | **Look for more** |
 | `redundancy` | degradation | 343 | 125 | 31 | **Look for more** |
 | `job-failed` | task | 407 | 384 | 44 | Enough with variations |
-| `success` | none | 409 | 451 | 43 | Enough with variations |
 | `no-data` | outage | 413 | 15 | 25 | **Look for more** |
 | `other` | none | 453 | 28 | 18 | **Look for more** |
 | `deploy-failed` | task | 518 | 221 | 41 | Enough |
@@ -60,7 +60,7 @@ for 8 sentences of ours about the end of support. `training/formats.py` fills th
 | `misconfiguration` | vulnerability | 3,669 | 0 | 25 | Enough |
 | `intrusion` | security | 4,454 | 0 | 15 | Enough |
 | `slow` | degradation | 5,172 | 0 | 37 | Enough |
-| `errors` | degradation | 10,122 | 165 | 57 | Enough |
+| `errors` | degradation | 10,279 | 165 | 57 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
