@@ -8,8 +8,8 @@ cd "$REPO_ROOT"
 # ---------------------------------------------------------------------------
 # Environment defaults (overridable via env vars)
 # ---------------------------------------------------------------------------
-SPARK_HOST="${SPARK_HOST:-spark}"
-SPARK_REPO="${SPARK_REPO:-~/code/alertfold-classifier-log-encoder}"
+SPARK_HOST="${SPARK_HOST:-leon@thinkstationpgx-1a43.netbird.selfhosted}"
+SPARK_REPO="${SPARK_REPO:-/home/leon/code/alertfold-classifier-log-encoder}"
 PANEL_CONFIG="${PANEL_CONFIG:-configs/panel_alertfold_v3.toml}"
 QWEN_SOFT_CACHE="${QWEN_SOFT_CACHE:-/Users/leon/.gemini/antigravity-cli/brain/d9461a64-1abb-4810-91d3-f31071ca22a0/scratch/unmatched_v3/cache.jsonl}"
 EXTRA_TRAIN_TEMPLATES="${EXTRA_TRAIN_TEMPLATES:-data/labels/v0_train_qwen4_labeled.jsonl}"
@@ -430,6 +430,32 @@ exec_step() {
       run_cmd "${args[@]}"
       ;;
     2)
+      local tun_pid=""
+      if [ "$DRY_RUN" -eq 0 ] && ! nc -z -w 1 127.0.0.1 18311 2>/dev/null; then
+        case ",${ANNOTATORS:-qwen4-35b-a3b}," in
+          *,qwen4-35b-a3b,*)
+            log_msg "Opening SSH tunnel to $SPARK_HOST for qwen4-35b-a3b (127.0.0.1:18311)..."
+            ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -N \
+              -L 127.0.0.1:18311:127.0.0.1:18311 "$SPARK_HOST" &
+            tun_pid=$!
+            local i=0
+            while [ "$i" -lt 20 ]; do
+              if curl -sf --max-time 2 http://127.0.0.1:18311/v1/models >/dev/null 2>&1; then
+                break
+              fi
+              sleep 0.3
+              i=$((i + 1))
+            done
+            if ! curl -sf --max-time 2 http://127.0.0.1:18311/v1/models >/dev/null 2>&1; then
+              kill "$tun_pid" 2>/dev/null || true
+              wait "$tun_pid" 2>/dev/null || true
+              die "Failed to reach qwen4-35b-a3b through SSH tunnel to $SPARK_HOST:18311"
+            fi
+            ;;
+        esac
+      elif [ "$DRY_RUN" -eq 1 ]; then
+        printf '  # note: auto-opens SSH tunnel %s -> 127.0.0.1:18311 if closed and qwen4-35b-a3b active\n' "$SPARK_HOST"
+      fi
       args=(
         uv run --directory tools/panel_labeler panel-labeler run
         --config "$PANEL_CONFIG_ABS"
@@ -445,7 +471,15 @@ exec_step() {
       if [ -n "$ARBITER" ]; then
         args+=(--arbiter "$ARBITER")
       fi
-      run_cmd "${args[@]}"
+      local step2_rc=0
+      run_cmd "${args[@]}" || step2_rc=$?
+      if [ -n "$tun_pid" ]; then
+        kill "$tun_pid" 2>/dev/null || true
+        wait "$tun_pid" 2>/dev/null || true
+      fi
+      if [ "$step2_rc" -ne 0 ]; then
+        return "$step2_rc"
+      fi
       run_cmd uv run --directory tools/panel_labeler panel-labeler stats \
         --cache "$REPO_ROOT/data/labels/v2_panel_cache.jsonl"
       ;;
@@ -587,7 +621,8 @@ exec_step() {
         --val-issue-pairs data/splits/v2/val_issue_pairs.jsonl \
         --onnx-dir onnx_artifacts/ettin17m_v2 \
         --quant-mode gather-i8 \
-        --opset 17
+        --opset 17 \
+        --resume
       ;;
     7)
       run_env_cmd "PYTHONPATH=training" -- "${PY_CMD[@]}" \
