@@ -675,6 +675,26 @@ for host in hosts:
         self.assertEqual(fill('{{ with "a" | query }}{{ if . }}OK{{ else }}{{ "fallback" }}{{ end }}{{ end }}', "x"), "OK")
         self.assertRegex(fill("parent {{ process }} running {{ cmdline }}", "x"), "^parent (nginx|postgres|bash|python3) running (curl|cat|ls) ")
 
+    def test_checks_of_nextcloud_and_wordpress(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "apps/settings/lib/SetupChecks").mkdir(parents=True)
+            (folder / "wp-admin/includes").mkdir(parents=True)
+            (folder / "apps/settings/lib/SetupChecks/Mail.php").write_text("""
+                public function getName(): string { return $this->l10n->t('Email test'); }
+                public function run(): SetupResult {
+                    return SetupResult::warning($this->l10n->t('You haven\\'t set your email server yet.'));
+                    return SetupResult::error($this->l10n->t('PHP %1$s is deprecated since long ago', [1]));
+                }""")
+            (folder / "wp-admin/includes/class-wp-site-health.php").write_text("""
+                'label' => __( 'Your plugins are all up to date' ),
+                'status' => 'good',
+                $result['label'] = __( 'You should remove inactive plugins' );
+                'label' => __( 'Plugin Versions' ),
+                'test' => 'plugin_version',""")
+            self.assertEqual(list(gather.nextcloud(folder)), [("Email test", "You haven't set your email server yet.")])
+            self.assertEqual([title for title, _ in gather.wordpress(folder)], ["Your plugins are all up to date", "You should remove inactive plugins"])
+
     def test_protection_from_ddos(self):
         for title, wanted in {"DDoS Protection is blocking a lot of requests": "attack", "DDoS Protection has started kicking in": "attack", "DDoS protection is not enabled for shop": "misconfiguration", "Network issue of the DDoS Protection Services": "unreachable"}.items():
             self.assertEqual(kind({"source": "x", "title": title, "summary": ""})[0], wanted, title)

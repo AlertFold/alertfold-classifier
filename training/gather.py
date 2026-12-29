@@ -8,10 +8,8 @@ formats of data/formats.toml. Nothing gets a label here.
 import ast
 import csv
 import hashlib
-import io
 import json
 import re
-import zipfile
 from collections import Counter, defaultdict
 
 import yaml
@@ -747,6 +745,24 @@ def sonarr(folder):
             yield named(text), ""
 
 
+def nextcloud(folder):
+    for file in sorted((folder / "apps/settings/lib/SetupChecks").glob("*.php")):
+        text = file.read_text()
+        name = re.search(r"function getName\(\)[^{]*\{\s*return \$this->l10n->t\('([^']+)'", text)
+        for said in re.findall(r"->t\(\s*'((?:[^'\\]|\\.)+)'", text.split("function run(")[-1]) if name else ():
+            # Without its value, "PHP %1$s is deprecated" says too little.
+            if "%" not in said and len(said.split()) > 3:
+                yield name[1], said.replace("\\'", "'")
+
+
+def wordpress(folder):
+    text = (folder / "wp-admin/includes/class-wp-site-health.php").read_text()
+    # Only the results: the names of the checks are labels too, but have no status.
+    for said in re.findall(r"\$result\['label'\] += __\( '((?:[^'\\]|\\.)+)'|'label' +=> __\( '((?:[^'\\]|\\.)+)' \),\s*'status'", text):
+        said = said[0] or said[1]
+        yield said.replace("\\'", "'"), ""
+
+
 # Values that only make sense together.
 TOGETHER = {"space": "10 GB", "ipversion": "4", "free": "12 GB", "free_percent": "8", "total": "150 GB", "available": "0.3 GB", "available_percent": "8", "recommended": "512 MB", "this_ver": "v74", "latest_ver": "v75", "status": "down"}
 
@@ -814,17 +830,6 @@ def cve(folder):
                 yield row["CVE-ID"], row["DESCRIPTION"]
 
 
-def reports(folder):
-    with zipfile.ZipFile(folder / "data.zip") as archive:
-        for name in ("aws", "azure", "gcp"):
-            for row in csv.DictReader(io.TextIOWrapper(archive.open(f"2_clean_data/{name}.csv"), "utf-8")):
-                text = row.get("external_description") or row["description"]
-                heading = re.search(r"<h3[^>]*>(.*?)</h3>", text, re.S)
-                title = re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else "")).strip()
-                first = re.sub(r"<[^>]+>|&nbsp;", " ", text[heading.end():] if heading else text)
-                yield title or first, row.get("service") or row.get("service_name") or "Azure"
-
-
 def both(folder):
     yield from prometheus(folder)
     yield from events(folder)
@@ -838,9 +843,9 @@ OTHERS = {
     "panther-labs/panther-analysis": fields("DisplayName", "Description", ".yml"), "crowdsecurity/hub": crowdsec,
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
-    "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
+    "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
-    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "nextcloud/server": nextcloud, "WordPress/WordPress": wordpress,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
@@ -929,6 +934,9 @@ def main():
     # Without it, rough.py doesn't count: the texts aren't complete until the end.
     (ROOT / "data/texts.version").unlink(missing_ok=True)
     reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
+    held = [json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()]
+    tests = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held}
+    titles = {same(row["title"], "") for row in held}
     for source in SOURCES["repository"] + SOURCES["dataset"]:
         if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
@@ -943,8 +951,10 @@ def main():
             shapes.add(same(title, summary))
             whole = f"{title} {summary}"
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
+            # An equal title is the same alert only if the summary says nothing more than a name.
+            tested = {same(title, summary), same(title, ""), same(summary, "")} & tests or len(summary.split()) < 3 and same(title, "") in titles
             why = ("no title" if not re.search(r"[^\W\d_]", title) else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
-                   else "not English" if not english(whole) else "repeated" if shapes & seen else None)
+                   else "in the test" if tested else "not English" if not english(whole) else "repeated" if shapes & seen else None)
             if why:
                 reasons[why] += 1
                 continue

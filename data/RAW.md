@@ -2,12 +2,13 @@
 
 <!-- Written by training/raw.py --page from data/sources.toml: change that file. -->
 
-What the next training data is made from. Nothing here has a label yet. The texts aren't in this
-repository: `training/raw.py` downloads them to `data/raw/sources`, always the same version.
+What the next training data is made from. Nothing here has a label yet, except what is
+[only to test](#only-to-test): no model learns from that. The texts aren't in this repository: `training/raw.py` downloads them to `data/raw/sources`, always the same version.
 
 ```sh
 uv run python training/raw.py alerts   # texts like those of an alert, to label
 uv run python training/raw.py text     # technical English, only to read
+uv run python training/raw.py test     # labeled by other people, only to test a model
 ```
 
 Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,
@@ -29,38 +30,38 @@ The labels to train with today, from [LABELING.md](LABELING.md).
 
 ## Kinds
 
-`training/gather.py` turns these sources into 50,284 alerts, without what repeats. With them and the 282 messages below, `training/rough.py` counts the kinds
+`training/gather.py` turns these sources into 48,753 alerts, without what repeats. With them and the 327 messages below, `training/rough.py` counts the kinds
 of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of 58% of the
-alerts labeled by hand, and 8,621 texts fit no words. We want at least 500 of each kind, from several sources.
+alerts labeled by hand, and 8,535 texts fit no words. We want at least 500 of each kind, from several sources.
 
-[formats.toml](formats.toml) has 282 messages. Tools really send them, and their text is copied from the code of each one, except
+[formats.toml](formats.toml) has 327 messages. Tools really send them, and their text is copied from the code of each one, except
 for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other
-3,180 variations apart, because they say almost the same. 214 of them fit no words. They must never be used to test a model.
+3,527 variations apart, because they say almost the same. 222 of them fit no words. They must never be used to test a model.
 
 | Kind | Nature | Texts, roughly | Variations | Sources | |
 |---|---|---|---|---|---|
-| `installed` | update | 108 | 181 | 24 | **Look for more** |
-| `available` | update | 139 | 213 | 35 | **Look for more** |
-| `end-of-support` | update | 194 | 429 | 24 | Enough with variations |
-| `action-needed` | task | 215 | 51 | 44 | **Look for more** |
-| `success` | none | 242 | 502 | 43 | Enough with variations |
-| `deadline` | task | 330 | 99 | 35 | **Look for more** |
+| `installed` | update | 113 | 198 | 27 | **Look for more** |
+| `available` | update | 159 | 325 | 42 | **Look for more** |
+| `end-of-support` | update | 200 | 439 | 28 | Enough with variations |
+| `action-needed` | task | 228 | 79 | 49 | **Look for more** |
+| `success` | none | 247 | 502 | 45 | Enough with variations |
+| `deadline` | task | 339 | 230 | 38 | Enough with variations |
 | `redundancy` | degradation | 392 | 157 | 48 | Enough with variations |
-| `other` | none | 466 | 128 | 24 | Enough with variations |
-| `no-data` | outage | 471 | 45 | 42 | Enough with variations |
-| `job-failed` | task | 483 | 388 | 59 | Enough with variations |
-| `deploy-failed` | task | 581 | 202 | 52 | Enough |
-| `attack` | security | 719 | 95 | 17 | Enough |
-| `unreachable` | outage | 1,362 | 5 | 36 | Enough |
+| `other` | none | 465 | 128 | 24 | Enough with variations |
+| `no-data` | outage | 467 | 45 | 41 | Enough with variations |
+| `job-failed` | task | 469 | 407 | 59 | Enough with variations |
+| `deploy-failed` | task | 529 | 221 | 52 | Enough |
+| `attack` | security | 720 | 95 | 18 | Enough |
+| `unreachable` | outage | 1,193 | 5 | 35 | Enough |
 | `sensitive-change` | security | 1,438 | 33 | 12 | Enough |
-| `hardware` | degradation | 1,779 | 0 | 28 | Enough |
+| `hardware` | degradation | 1,774 | 0 | 27 | Enough |
 | `software-flaw` | vulnerability | 2,109 | 0 | 7 | Enough |
-| `capacity` | degradation | 2,260 | 60 | 70 | Enough |
-| `down` | outage | 3,397 | 83 | 66 | Enough |
-| `misconfiguration` | vulnerability | 3,673 | 7 | 28 | Enough |
-| `intrusion` | security | 4,533 | 0 | 16 | Enough |
-| `slow` | degradation | 5,456 | 57 | 62 | Enough |
-| `errors` | degradation | 11,598 | 231 | 89 | Enough |
+| `capacity` | degradation | 2,257 | 60 | 70 | Enough |
+| `down` | outage | 3,363 | 86 | 71 | Enough |
+| `misconfiguration` | vulnerability | 3,679 | 7 | 30 | Enough |
+| `intrusion` | security | 4,535 | 0 | 17 | Enough |
+| `slow` | degradation | 5,193 | 57 | 63 | Enough |
+| `errors` | degradation | 10,676 | 231 | 90 | Enough |
 
 The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.
 `training/releases.py` collects them.
@@ -144,6 +145,10 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [mail-in-a-box/mailinabox](https://github.com/mail-in-a-box/mailinabox) | The daily checks of a mail server | CC0-1.0 | [`85f1d9d11f`](https://github.com/mail-in-a-box/mailinabox/tree/85f1d9d11fd9b79bfa576e3541b3f55557103254) | 1 | 55 KB |
 | [discourse/discourse](https://github.com/discourse/discourse) | Problems that a forum shows to its administrator | GPL-2.0-or-later | [`a953071b55`](https://github.com/discourse/discourse/tree/a953071b55bf6d70e0252e922725ccb3d4abc251) | 1 | 461 KB |
 | [acmesh-official/acme.sh](https://github.com/acmesh-official/acme.sh) | Certificates that are renewed or not: its notices | GPL-3.0 | [`f5e0d74f84`](https://github.com/acmesh-official/acme.sh/tree/f5e0d74f8472e1088ee9c9b116da1e1ef609fe75) | 1 | 337 KB |
+| [grokability/snipe-it](https://github.com/grokability/snipe-it) | Snipe-IT, an inventory: licenses and warranties that expire, and what somebody has to do | AGPL-3.0 | [`7b481b1d6d`](https://github.com/grokability/snipe-it/tree/7b481b1d6d38cdbe3adffe0e90396543c51f71ed) | 1 | 9 KB |
+| [Radarr/Radarr](https://github.com/Radarr/Radarr) | Health checks of Radarr, by the makers of Sonarr | GPL-3.0 | [`214e453efb`](https://github.com/Radarr/Radarr/tree/214e453efb4a88e269bf61332b511b98c760efba) | 1 | 143 KB |
+| [Lidarr/Lidarr](https://github.com/Lidarr/Lidarr) | Health checks of Lidarr, by the makers of Sonarr | GPL-3.0 | [`f602526932`](https://github.com/Lidarr/Lidarr/tree/f6025269321d67784e22215ec97e108a37d8099c) | 1 | 87 KB |
+| [Prowlarr/Prowlarr](https://github.com/Prowlarr/Prowlarr) | Health checks of Prowlarr, by the makers of Sonarr | GPL-3.0 | [`0317c7b22f`](https://github.com/Prowlarr/Prowlarr/tree/0317c7b22fd784744c7663fdbaaa629a0cd316d3) | 1 | 52 KB |
 
 ## Security detections
 
@@ -200,12 +205,19 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 | [home-assistant/core](https://github.com/home-assistant/core) | Home Assistant: what its integrations ask to repair or update, among other texts | Apache-2.0 | [`1fe679f4b5`](https://github.com/home-assistant/core/tree/1fe679f4b5221e52253fedf700e4737c778b0b15) | 1,186 | 6 MB |
 | [rpm-software-management/dnf](https://github.com/rpm-software-management/dnf) | Updates of Fedora and others: what dnf-automatic sends | GPL-2.0-or-later | [`8b68b9c0a4`](https://github.com/rpm-software-management/dnf/tree/8b68b9c0a4b1a50d38bdc7dc681e7ecbb4cb5187) | 1 | 7 KB |
 | [liske/needrestart](https://github.com/liske/needrestart) | What has to be restarted after an update | GPL-2.0-or-later | [`42452958e2`](https://github.com/liske/needrestart/tree/42452958e2739b1c7d1ccb262a7e8cf1f451da0d) | 2 | 50 KB |
-| [nextcloud/server](https://github.com/nextcloud/server) | Updates of Nextcloud and its apps: what it sends | AGPL-3.0 | [`9bc20d5a1b`](https://github.com/nextcloud/server/tree/9bc20d5a1b7e1e1aa502208cbc8bf44291f3d39a) | 2 | 8 KB |
+| [nextcloud/server](https://github.com/nextcloud/server) | Updates of Nextcloud and its apps, and what it checks of its server | AGPL-3.0 | [`9bc20d5a1b`](https://github.com/nextcloud/server/tree/9bc20d5a1b7e1e1aa502208cbc8bf44291f3d39a) | 60 | 137 KB |
 | [getwud/wud](https://github.com/getwud/wud) | New container images: what What's up Docker sends | MIT | [`49de2a56c6`](https://github.com/getwud/wud/tree/49de2a56c629a960b31129304bc788b800955963) | 1 | 52 KB |
 | [endoflife-date/endoflife.date](https://github.com/endoflife-date/endoflife.date) | Dates of the end of support of 490 products | MIT | [`04b0732fbc`](https://github.com/endoflife-date/endoflife.date/tree/04b0732fbc1f428c0aa32d78d678acec1f13e551) | 490 | 3 MB |
-| [WordPress/WordPress](https://github.com/WordPress/WordPress) | Updates of WordPress, its plugins and themes: its mails | GPL-2.0-or-later | [`2c2ad8bf7e`](https://github.com/WordPress/WordPress/tree/2c2ad8bf7e54457732aa89a3d62f3bc299710898) | 1 | 69 KB |
+| [WordPress/WordPress](https://github.com/WordPress/WordPress) | Updates of WordPress, its plugins and themes: its mails, and what it checks of a site | GPL-2.0-or-later | [`2c2ad8bf7e`](https://github.com/WordPress/WordPress/tree/2c2ad8bf7e54457732aa89a3d62f3bc299710898) | 2 | 215 KB |
 | [GNOME/gnome-software](https://github.com/GNOME/gnome-software) | Updates of a Linux desktop: its notices | GPL-2.0-or-later | [`481bab7891`](https://github.com/GNOME/gnome-software/tree/481bab7891b3aa4d3bcd9dc5a95f92faf6e6d035) | 2 | 108 KB |
 | [canonical/snapd](https://github.com/canonical/snapd) | Updates of snaps: its notices | GPL-3.0 | [`d0b0555ad2`](https://github.com/canonical/snapd/tree/d0b0555ad2209da2ca42d570da1bee6fc1320eb1) | 6 | 94 KB |
+| [joomla/joomla-cms](https://github.com/joomla/joomla-cms) | Joomla: its mails and notices about updates, support and scheduled tasks | GPL-2.0-or-later | [`394c836acc`](https://github.com/joomla/joomla-cms/tree/394c836acc89ccc70b47d1beaa9eeb7e8e0b96da) | 7 | 51 KB |
+| [drupal/drupal](https://github.com/drupal/drupal) | Drupal: its mails about updates and the end of support | GPL-2.0-or-later | [`4c33572c75`](https://github.com/drupal/drupal/tree/4c33572c75067d21d3aa25e90e017c0376c1f404) | 4 | 26 KB |
+| [moodle/moodle](https://github.com/moodle/moodle) | Moodle: updates, secrets that expire and tasks that don't run | GPL-3.0 | [`a8cfae9d7a`](https://github.com/moodle/moodle/tree/a8cfae9d7aa3eab9c4771e5f667eef0f60c92b2c) | 2 | 205 KB |
+| [matomo-org/matomo](https://github.com/matomo-org/matomo) | Matomo: updates, licenses and its own checks | GPL-3.0 | [`d9520763eb`](https://github.com/matomo-org/matomo/tree/d9520763eb1431ce9c62cf65edefba97747db925) | 3 | 85 KB |
+| [webmin/webmin](https://github.com/webmin/webmin) | Webmin: packages, restarts and what it checks | BSD-3-Clause | [`98556c2689`](https://github.com/webmin/webmin/tree/98556c2689cbada7e7be57141230aca173903fb7) | 4 | 111 KB |
+| [goauthentik/authentik](https://github.com/goauthentik/authentik) | authentik: new versions. This file is under MIT, its enterprise folder isn't | MIT | [`9072152815`](https://github.com/goauthentik/authentik/tree/90721528152c8b4f224b65191b63f7d8806b96ca) | 1 | 4 KB |
+| [mag37/dockcheck](https://github.com/mag37/dockcheck) | New container images: what dockcheck sends | GPL-3.0 | [`3b092ae3da`](https://github.com/mag37/dockcheck/tree/3b092ae3da569fc78d2ae3f338cf2428d6ba41d5) | 2 | 51 KB |
 
 ## Messages about attacks
 
@@ -240,7 +252,15 @@ The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because 
 |---|---|---|---|---|---|
 | [status-pages](https://huggingface.co/datasets/APProjects/saas-vendor-status-pages-outages-incidents-daily) | Incidents of the status pages of about 1,100 companies, in the companies' own words | CC-BY-4.0 | e811a89b68 | 1 | 4 MB |
 | [world-outages-ledger](https://huggingface.co/datasets/Lilambd/world-outages-ledger) | Incidents of cloud providers since 2019, with their impact | CC-BY-4.0 | db7733ccc2 | 1 | 679 KB |
-| [cloud-incident-reports](https://zenodo.org/records/14010282) | Reports of incidents of AWS, Azure and Google Cloud, 2016 to 2024 | CC-BY-4.0 | v1 | 1 | 6 MB |
+
+## Only to test
+
+`training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).
+`training/gather.py` leaves out of the training texts what says the same as one of these.
+
+| Source | What | License | Version | Files | Size |
+|---|---|---|---|---|---|
+| [cloud-incident-reports](https://zenodo.org/records/14010282) | Incidents of AWS, Azure and Google Cloud, 2016 to 2024, with symptoms that three researchers labeled | CC-BY-4.0 | v1 | 1 | 6 MB |
 
 ## Vulnerabilities
 

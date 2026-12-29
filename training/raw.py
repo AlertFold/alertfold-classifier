@@ -1,4 +1,4 @@
-"""Downloads the sources of data/sources.toml to data/raw/sources: raw.py [alerts|text|all] [--page]
+"""Downloads the sources of data/sources.toml to data/raw/sources: raw.py [alerts|text|test|all] [--page]
 
 Only the files that it names, from a fixed commit or with a fixed checksum. What is there
 already isn't downloaded again. --page writes data/RAW.md, once everything is there.
@@ -30,7 +30,7 @@ STARTS = {
     "BSD-2-Clause": "Redistribution and use in source and binary forms(?!.*(endorse or promote|advertising materials))",
     "BSD-3-Clause": "Redistribution and use in source and binary forms(?!.*advertising materials).*endorse or promote",
     "CC0-1.0": "CC0 1.0 Universal",
-    "GPL-2.0-or-later": r"(?i)SPDX-License-Identifier: GPL-2\.0-or-later|GNU (GPL|General Public License).{0,90}(version |v\.)2.{0,40}at your option",
+    "GPL-2.0-or-later": r"(?i)SPDX-License-Identifier: GPL-2\.0-or-later|GNU (GPL|General Public License).{0,90}(version |v\.)2.{0,40}at your option|General Public License version 2 or later|\"license\": \"GPL-2\.0-or-later\"",
     "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3",
     "LGPL-2.1-or-later": "SPDX-License-Identifier: LGPL-2.1-or-later",
     "LGPL-3.0": "GNU LESSER GENERAL PUBLIC LICENSE Version 3",
@@ -152,10 +152,11 @@ def size(bytes: int) -> str:
 
 def page(sources: list[dict]) -> str:
     out = ["# Raw sources", "", "<!-- Written by training/raw.py --page from data/sources.toml: change that file. -->", "",
-           "What the next training data is made from. Nothing here has a label yet. The texts aren't in this",
-           "repository: `training/raw.py` downloads them to `data/raw/sources`, always the same version.", "", "```sh",
+           "What the next training data is made from. Nothing here has a label yet, except what is",
+           "[only to test](#only-to-test): no model learns from that. The texts aren't in this repository: `training/raw.py` downloads them to `data/raw/sources`, always the same version.", "", "```sh",
            "uv run python training/raw.py alerts   # texts like those of an alert, to label",
-           "uv run python training/raw.py text     # technical English, only to read", "```", "",
+           "uv run python training/raw.py text     # technical English, only to read",
+           "uv run python training/raw.py test     # labeled by other people, only to test a model", "```", "",
            "Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,",
            "so sources that forbid commercial use, or have no license, are left out. What today's model learned",
            "from is in [SOURCES.md](SOURCES.md)."]
@@ -181,7 +182,11 @@ def page(sources: list[dict]) -> str:
     out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
             "`training/releases.py` collects them."]
     for group in dict.fromkeys(s["group"] for s in sources):
-        out += ["", f"## {group}", "", "| Source | What | License | Version | Files | Size |", "|---|---|---|---|---|---|"]
+        out += ["", f"## {group}"]
+        if group == "Only to test":
+            out += ["", "`training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).",
+                    "`training/gather.py` leaves out of the training texts what says the same as one of these."]
+        out += ["", "| Source | What | License | Version | Files | Size |", "|---|---|---|---|---|---|"]
         for s in (s for s in sources if s["group"] == group):
             files = texts(s, place(s))
             link = s.get("page") or f"https://github.com/{s['name']}"
@@ -195,7 +200,7 @@ def page(sources: list[dict]) -> str:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("use", nargs="?", default="alerts", choices=["alerts", "text", "all"])
+    parser.add_argument("use", nargs="?", default="alerts", choices=["alerts", "text", "test", "all"])
     parser.add_argument("--page", action="store_true")
     options = parser.parse_args()
     everything = SOURCES["repository"] + SOURCES.get("dataset", [])

@@ -892,11 +892,11 @@ files = ["/needrestart", "/perl/lib/NeedRestart/UI/stdio.pm"]
 name = "nextcloud/server"
 group = "Updates"
 use = "alerts"
-what = "Updates of Nextcloud and its apps: what it sends"
+what = "Updates of Nextcloud and its apps, and what it checks of its server"
 license = "AGPL-3.0"
 license-file = "COPYING"
 commit = "9bc20d5a1b7e1e1aa502208cbc8bf44291f3d39a"
-files = ["/apps/updatenotification/lib/Notification/"]
+files = ["/apps/updatenotification/lib/Notification/", "/apps/settings/lib/SetupChecks/"]
 
 [[repository]]
 name = "getwud/wud"
@@ -1011,11 +1011,11 @@ files = ["/app/views/notify/*.text.erb", "/app/mailers/emails/*.rb"]
 name = "WordPress/WordPress"
 group = "Updates"
 use = "alerts"
-what = "Updates of WordPress, its plugins and themes: its mails"
+what = "Updates of WordPress, its plugins and themes: its mails, and what it checks of a site"
 license = "GPL-2.0-or-later"
 license-file = "license.txt"
 commit = "2c2ad8bf7e54457732aa89a3d62f3bc299710898"
-files = ["/wp-admin/includes/class-wp-automatic-updater.php"]
+files = ["/wp-admin/includes/class-wp-automatic-updater.php", "/wp-admin/includes/class-wp-site-health.php"]
 
 [[repository]]
 name = "louislam/uptime-kuma"
@@ -1140,6 +1140,110 @@ license = "Apache-2.0"
 commit = "e7b066bfbc8d81226ca5fa3e95ffd4dee38a2428"
 files = ["/rules/*.yaml"]
 
+[[repository]]
+name = "joomla/joomla-cms"
+group = "Updates"
+use = "alerts"
+what = "Joomla: its mails and notices about updates, support and scheduled tasks"
+license = "GPL-2.0-or-later"
+license-file = "composer.json"
+commit = "394c836acc89ccc70b47d1beaa9eeb7e8e0b96da"
+files = ["/administrator/language/en-GB/com_joomlaupdate.ini", "/administrator/language/en-GB/plg_task_updatenotification.ini", "/administrator/language/en-GB/plg_quickicon_eos.ini", "/administrator/language/en-GB/plg_quickicon_extensionupdate.ini", "/administrator/language/en-GB/plg_quickicon_joomlaupdate.ini", "/administrator/language/en-GB/plg_quickicon_phpversioncheck.ini", "/administrator/language/en-GB/plg_system_tasknotification.ini"]
+
+[[repository]]
+name = "drupal/drupal"
+group = "Updates"
+use = "alerts"
+what = "Drupal: its mails about updates and the end of support"
+license = "GPL-2.0-or-later"
+license-file = "composer.json"
+commit = "4c33572c75067d21d3aa25e90e017c0376c1f404"
+files = ["/core/modules/update/src/MailHandler.php", "/core/modules/update/src/UpdateMessageTrait.php", "/core/modules/update/src/ProjectSecurityRequirement.php", "/core/modules/update/src/Hook/UpdateHooks.php"]
+
+[[repository]]
+name = "moodle/moodle"
+group = "Updates"
+use = "alerts"
+what = "Moodle: updates, secrets that expire and tasks that don't run"
+license = "GPL-3.0"
+license-file = "COPYING.txt"
+commit = "a8cfae9d7aa3eab9c4771e5f667eef0f60c92b2c"
+files = ["/public/lang/en/admin.php", "/public/admin/tool/task/lang/en/tool_task.php"]
+
+[[repository]]
+name = "matomo-org/matomo"
+group = "Updates"
+use = "alerts"
+what = "Matomo: updates, licenses and its own checks"
+license = "GPL-3.0"
+commit = "d9520763eb1431ce9c62cf65edefba97747db925"
+files = ["/lang/en.json", "/plugins/CoreUpdater/lang/en.json", "/plugins/Marketplace/lang/en.json"]
+
+[[repository]]
+name = "webmin/webmin"
+group = "Updates"
+use = "alerts"
+what = "Webmin: packages, restarts and what it checks"
+license = "BSD-3-Clause"
+license-file = "LICENCE"
+commit = "98556c2689cbada7e7be57141230aca173903fb7"
+files = ["/package-updates/lang/en", "/status/lang/en", "/webmin/lang/en", "/acme/lang/en"]
+
+[[repository]]
+name = "goauthentik/authentik"
+group = "Updates"
+use = "alerts"
+what = "authentik: new versions. This file is under MIT, its enterprise folder isn't"
+license = "MIT"
+commit = "90721528152c8b4f224b65191b63f7d8806b96ca"
+files = ["/authentik/admin/tasks.py"]
+
+[[repository]]
+name = "mag37/dockcheck"
+group = "Updates"
+use = "alerts"
+what = "New container images: what dockcheck sends"
+license = "GPL-3.0"
+commit = "3b092ae3da569fc78d2ae3f338cf2428d6ba41d5"
+files = ["/dockcheck.sh", "/notify_templates/notify_v2.sh"]
+
+[[repository]]
+name = "grokability/snipe-it"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Snipe-IT, an inventory: licenses and warranties that expire, and what somebody has to do"
+license = "AGPL-3.0"
+commit = "7b481b1d6d38cdbe3adffe0e90396543c51f71ed"
+files = ["/resources/lang/en-US/mail.php"]
+
+[[repository]]
+name = "Radarr/Radarr"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Health checks of Radarr, by the makers of Sonarr"
+license = "GPL-3.0"
+commit = "214e453efb4a88e269bf61332b511b98c760efba"
+files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
+
+[[repository]]
+name = "Lidarr/Lidarr"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Health checks of Lidarr, by the makers of Sonarr"
+license = "GPL-3.0"
+license-file = "LICENSE.md"
+commit = "f6025269321d67784e22215ec97e108a37d8099c"
+files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
+
+[[repository]]
+name = "Prowlarr/Prowlarr"
+group = "Alerts of other tools"
+use = "alerts"
+what = "Health checks of Prowlarr, by the makers of Sonarr"
+license = "GPL-3.0"
+commit = "0317c7b22fd784744c7663fdbaaa629a0cd316d3"
+files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
+
 [[dataset]]
 name = "status-pages"
 group = "Incidents"
@@ -1164,9 +1268,9 @@ page = "https://huggingface.co/datasets/Lilambd/world-outages-ledger"
 
 [[dataset]]
 name = "cloud-incident-reports"
-group = "Incidents"
-use = "alerts"
-what = "Reports of incidents of AWS, Azure and Google Cloud, 2016 to 2024"
+group = "Only to test"
+use = "test"
+what = "Incidents of AWS, Azure and Google Cloud, 2016 to 2024, with symptoms that three researchers labeled"
 license = "CC-BY-4.0"
 version = "v1"
 page = "https://zenodo.org/records/14010282"

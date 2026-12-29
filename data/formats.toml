@@ -287,6 +287,13 @@ formats = [
 ]
 
 [[tool]]
+name = "nextcloud/server"
+folder = "apps/settings/lib/SetupChecks/"
+formats = [
+  ["PhpOutdated.php", "PHP version", "You are currently running PHP {old_php.now}. PHP {old_php.series} is deprecated since Nextcloud {old_php.since}. Nextcloud {old_php.next} may require at least PHP {old_php.needed}. Please upgrade to one of the officially supported PHP versions provided by the PHP Group as soon as possible."],
+]
+
+[[tool]]
 name = "gitlabhq/gitlabhq"
 folder = "app/"
 formats = [
@@ -497,7 +504,125 @@ after = [
 ]
 
 # The invented network of the other files.
+[[tool]]
+name = "joomla/joomla-cms"
+folder = "administrator/language/en-GB/"
+formats = [
+  ["plg_task_updatenotification.ini", "Joomla! Update available for {app} – {url}", "Your site has discovered that there is an updated version of Joomla! available. Joomla! version currently installed: {joomla.old} Joomla! version available for installation: {joomla.new}"],
+  ["com_joomlaupdate.ini", "Automated Joomla Update Succeeded", "Your site has been successfully automatically updated from {joomla.old} to {joomla.new}."],
+  ["com_joomlaupdate.ini", "Joomla! update failed {app} – {url}", "Your site could not be updated from {joomla.old} to {joomla.new}."],
+  ["plg_quickicon_extensionupdate.ini", "Security update is available for {joomla_extension}!", ""],
+  ["plg_quickicon_eos.ini", "Support has ended for your version of Joomla 6. Upgrade to Joomla 7 as soon as possible.", ""],
+  ["plg_quickicon_eos.ini", "Joomla 6 has entered security only mode. Support ends {day}.", ""],
+  ["plg_quickicon_phpversioncheck.ini", "Your PHP version, {php}, is only receiving security fixes from the PHP project at this time.", "We recommend planning to upgrade to a newer PHP version before it reaches end of support on {day}."],
+  ["plg_system_tasknotification.ini", "Task Failure", "Planned execution of Scheduled Task#{few}, {job}, has failed with exit code {exit} at {date}."],
+  ["plg_system_tasknotification.ini", "New Orphaned Task", "Scheduled Task#{few}, {job}, has been orphaned. This likely means that the provider plugin was removed or disabled from your Joomla! installation."],
+]
+
+[[tool]]
+name = "drupal/drupal"
+folder = "core/modules/update/src/"
+formats = [
+  ["**/*.php", "New release(s) available for {app}", "There is a security update available for your version of Drupal. To ensure the security of your server, you should update immediately!"],
+  ["**/*.php", "New release(s) available for {app}", "There are security updates available for one or more of your modules or themes. To ensure the security of your server, you should update immediately!"],
+  ["**/*.php", "New release(s) available for {app}", "There are updates available for your version of Drupal. To ensure the proper functioning of your site, you should update as soon as possible."],
+  ["**/*.php", "New release(s) available for {app}", "There are updates available for one or more of your modules or themes. To ensure the proper functioning of your site, you should update as soon as possible."],
+  ["**/*.php", "Your version of Drupal is no longer supported. Upgrading is strongly recommended!", ""],
+]
+
+[[tool]]
+name = "moodle/moodle"
+folder = "public/"
+formats = [
+  ["lang/en/admin.php", "Moodle updates are available ({url})", "There is a newer Moodle version available! Moodle {moodle.new}"],
+  ["lang/en/admin.php", "There is a newer version for some of your plugins available!", ""],
+  ["lang/en/admin.php", "Command line upgrade from {moodle.old} to {moodle.new} completed successfully.", ""],
+  ["lang/en/admin.php", "An upgrade is pending", ""],
+  ["lang/en/admin.php", "OAuth 2 client \"{oauth}\" has secrets expiring in {days} days", "This secret expires soon. Rotate it before it expires to avoid service disruptions."],
+  ["lang/en/admin.php", "Client secret expired for the OAuth 2 client \"{oauth}\"", "The client secret for the OAuth 2 client \"{oauth}\" expired on {date}."],
+  ["lang/en/admin.php", "Site registration reporting has stopped", "Your site ({url}) is registered, but automatic registration reporting is paused because new registration data needs to be confirmed. Visit the site registration page to review and confirm the new data."],
+  ["lang/en/admin.php", "The admin/cli/cron.php script has not been run for {cron_late} and should run every {cron}.", ""],
+]
+
+[[tool]]
+name = "matomo-org/matomo"
+folder = ""
+formats = [
+  ["plugins/CoreUpdater/lang/en.json", "New Matomo {matomo} is available", "There is a new version of Matomo available for update"],
+  ["plugins/CoreUpdater/lang/en.json", "Updates available for your Matomo plugins", "Some plugins you use have been updated on the Marketplace: {matomo_plugin}"],
+  ["plugins/CoreUpdater/lang/en.json", "Matomo has been successfully updated!", ""],
+  ["plugins/CoreUpdater/lang/en.json", "Database Upgrade Required", ""],
+  ["plugins/Marketplace/lang/en.json", "Your license key expires soon, please contact {person}.", ""],
+  ["plugins/Marketplace/lang/en.json", "Your license key is expired, please contact {person}.", ""],
+  ["plugins/Marketplace/lang/en.json", "License expired", "The licenses for the following plugins are expired: {matomo_plugin}. You will no longer receive any updates for these plugins."],
+]
+
+[[tool]]
+name = "webmin/webmin"
+folder = ""
+formats = [
+  ["package-updates/lang/en", "Update to version {package.new} advised : {webmin_reason}", ""],
+  ["package-updates/lang/en", "Installed package {package.name} {package.new}.", ""],
+  ["package-updates/lang/en", "successfully installed {dozen} packages", ""],
+  ["package-updates/lang/en", "One of the installed packages requires a reboot to be fully applied.", ""],
+  ["status/lang/en", "{host}: Package updates require a reboot", ""],
+  ["webmin/lang/en", "Operating system {webmin_os.name} has been upgraded to version {webmin_os.new}", ""],
+]
+
+[[tool]]
+name = "goauthentik/authentik"
+folder = "authentik/admin/"
+formats = [
+  ["tasks.py", "New version {authentik} available!", ""],
+]
+
+[[tool]]
+name = "mag37/dockcheck"
+folder = ""
+formats = [
+  ["notify_templates/notify_v2.sh", "{host} - updates available.", "Containers on {host} with updates available: {app}"],
+  ["dockcheck.sh", "New version available! {dockcheck.old} ⇒ {dockcheck.new}", ""],
+]
+
+[[tool]]
+name = "grokability/snipe-it"
+folder = "resources/lang/en-US/"
+formats = [
+  ["mail.php", "Expiring Licenses Report", "There are {few_more} licenses expiring or terminating in the next {days} days."],
+  ["mail.php", "Expiring Assets Report", "There are {few_more} assets with expiring warranties or that are reaching their end of life in the next {days} days."],
+  ["mail.php", "OVERDUE: {asset} is overdue for checkin", "An asset checked out to you was due to be checked back in on {day}."],
+  ["mail.php", "Reminder: {asset} checkin deadline approaching", "An asset checked out to you is due to be checked back in on {day}."],
+  ["mail.php", "Action Required: Please Re-Accept Your Assigned Items", "Please re-accept the terms for the {few_more} items currently assigned to you."],
+  ["mail.php", "Reminder: You have Unaccepted Items", "An item was recently checked out under your name that requires acceptance, details are below."],
+  ["mail.php", "There are {few_more} assets that are coming up for audit within {days} days.", ""],
+]
+
 [values]
+joomla_extension = ["Akeeba Backup", "JCE Editor", "Phoca Gallery", "RSForm! Pro", "YOOtheme"]
+joomla.old = ["6.0.2", "6.0.3", "6.1.0", "5.4.2"]
+joomla.new = ["6.0.3", "6.1.0", "6.1.1", "5.4.3"]
+old_php.now = ["8.2.30", "8.1.34"]
+old_php.series = ["8.2", "8.1"]
+old_php.since = ["33", "31"]
+old_php.next = ["35", "33"]
+old_php.needed = ["8.3", "8.2"]
+php = ["8.2.30", "8.3.29", "8.3.30"]
+exit = ["1", "2", "5", "124"]
+oauth = ["billing", "wiki", "shop-mobile", "reports", "calendar-sync"]
+moodle.old = ["5.1.1", "5.1.2", "5.0.4"]
+moodle.new = ["5.1.2", "5.2", "5.0.5"]
+cron_late = ["2 hours 14 mins", "1 day 3 hours", "4 days 6 hours"]
+cron = ["1 min", "5 mins", "15 mins"]
+matomo = ["6.0.0", "6.0.1", "6.1.0"]
+matomo_plugin = ["HeatmapSessionRecording", "Funnels", "CustomReports", "FormAnalytics", "MediaAnalytics"]
+webmin_os.name = ["Debian Linux", "Ubuntu Linux", "AlmaLinux"]
+webmin_os.new = ["13", "26.04", "10.1"]
+webmin_reason = ["Security update", "Bug fix", "New version"]
+authentik = ["2026.10.3", "2026.12.0", "2026.12.1"]
+dockcheck.old = ["v0.7.4", "v0.7.5", "v0.8.0"]
+dockcheck.new = ["v0.7.5", "v0.8.0", "v0.8.1"]
+few_more = ["2", "3", "4", "6", "11"]
+asset = ["Laptop 0142", "Laptop 0187", "Monitor 0031", "Phone 0068", "Server app-2"]
 host = ["edge-1", "app-1", "app-2", "db-1", "backup-1", "monitor-1"]
 store = ["main", "offsite", "nas", "vm-backups", "archive"]
 pool = ["weekly-tapes", "offsite-pool", "archive-pool"]
