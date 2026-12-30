@@ -133,5 +133,20 @@
     "name": "word_edges_at_marks_and_superscripts",
     "input": "\u0301port 22 and port 22\u00b2",
     "expected": "\u0301port <PORT> and port 22\u00b2"
+  },
+  {
+    "name": "secret_names_with_a_prefix",
+    "input": "failed DB_PASSWORD=hunter2 client_secret: abc aws_secret_access_key=AbC/9 MYSQL_PWD=x1",
+    "expected": "failed DB_PASSWORD=<SECRET> client_secret: <SECRET> aws_secret_access_key=<SECRET> MYSQL_PWD=<SECRET>"
+  },
+  {
+    "name": "tokens_and_basic_authorization",
+    "input": "auth_token=abc token=def Authorization: Basic dXNlcjpwdw==",
+    "expected": "auth_token=<SECRET> token=<SECRET> Authorization: Basic <SECRET>"
+  },
+  {
+    "name": "words_about_secrets_stay",
+    "input": "unexpected token: comma, basic authentication failed, secret_name missing",
+    "expected": "unexpected token: comma, basic authentication failed, secret_name missing"
   }
 ]

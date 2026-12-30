@@ -8,18 +8,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from panel_labeler.cache import JsonlCache
+from panel_labeler.cache import JsonlCache, resolve_item_text
 from panel_labeler.config import LabelerConfig
 from panel_labeler.estimator import lookup_price
-
-
-def item_text(row: dict[str, Any]) -> str:
-    return str(
-        row.get("text")
-        or row.get("masked_template")
-        or row.get("raw_message")
-        or f"{row.get('title', '')}\n{row.get('summary', '')}".strip()
-    )
 
 
 def sample_jsonl(
@@ -57,7 +48,7 @@ def sample_jsonl(
 
     # Ensure every sampled row has a `text` field so downstream templates always work cleanly.
     normalized = [
-        {"text": item_text(r), **{k: v for k, v in r.items() if k != "text"}}
+        {"text": resolve_item_text(r), **{k: v for k, v in r.items() if k != "text"}}
         for r in picked
     ]
     out_path.parent.mkdir(parents=True, exist_ok=True)

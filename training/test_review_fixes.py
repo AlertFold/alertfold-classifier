@@ -10,9 +10,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
+
 import audit_splits as aus
 import build_format_pairs as bfp
+import build_v1_templates as bvt
 import estimate_labeling_cost as elc
+import eval_onnx_harness as harness
 import run_labeling as rl
 import split_dataset as sd
 import synthesize_pairs as sp
@@ -160,6 +164,34 @@ class TestCostEstimate(unittest.TestCase):
             for ip in ("10.0.0.1", "10.0.0.2"):
                 append_jsonl(texts, {"title": f"Host {ip} is down", "summary": "", "source": "x"})
             self.assertEqual(elc.measure_dataset(texts).unique_total, 1)
+
+
+class TestHumanLabels(unittest.TestCase):
+    def test_reviews_of_earlier_runs_stay(self) -> None:
+        def review(name: str, th: str, label: str, at: str) -> dict:
+            return {"annotator_name": name, "item_hash": th, "created_at": at, "result": {"label": label, "secondary": None}}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            existing, cache = Path(tmp) / "t.jsonl", Path(tmp) / "c.jsonl"
+            for th in "abc":
+                append_jsonl(existing, {"template_hash": th, "raw_message": f"text {th}", "kind": "errors", "soft_probs": {"errors": 1.0}, "source_system": "x"})
+            append_jsonl(cache, review("human:one", "a", "slow", "1"))
+            append_jsonl(cache, review("human:two", "a", "down", "2"))
+            append_jsonl(cache, review("human", "b", "down", "1"))
+            append_jsonl(cache, {"annotator_name": "human", "item_hash": "b", "tombstone": True})
+            append_jsonl(cache, review("model", "c", "down", "1"))
+            rows, stats = bvt.merge_templates(existing_paths=[existing], human_cache_path=cache)
+        kinds = {r["template_hash"]: (r["kind"], r["soft_probs"]) for r in rows}
+        self.assertEqual(kinds, {"a": ("down", {"down": 1.0}), "b": ("errors", {"errors": 1.0}), "c": ("errors", {"errors": 1.0})})
+        self.assertEqual((stats["human_labels"], rows[0]["nature"]), (1, "outage"))
+
+
+class TestThresholds(unittest.TestCase):
+    def test_mostly_positive_pairs_do_not_lower_the_threshold(self) -> None:
+        y = np.array([1] * 8 + [0] * 2)
+        cos = np.array([0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.3, 0.2, 0.6, 0.5])
+        self.assertAlmostEqual(harness.threshold_for_precision(y, cos, 0.95), 0.7)
+        self.assertGreater(harness.threshold_for_precision(y, -cos, 0.95), -0.5)
 
 
 class TestStageRunners(unittest.TestCase):

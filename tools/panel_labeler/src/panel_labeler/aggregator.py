@@ -86,7 +86,6 @@ def aggregate_votes(
 
     vote_counts: Counter[str] = Counter()
     weighted_votes: dict[str, float] = {}
-    secondary_votes: Counter[str] = Counter()
     total_weight = 0.0
 
     for name, res in results.items():
@@ -94,8 +93,6 @@ def aggregate_votes(
         vote_counts[res.label] += 1
         weighted_votes[res.label] = round(weighted_votes.get(res.label, 0.0) + w, 6)
         total_weight += w
-        if res.secondary:
-            secondary_votes[res.secondary] += 1
 
     soft_probs = blend_soft_probs(results, weights, choices, blend_mode=panel.blend_mode)
 
@@ -125,7 +122,11 @@ def aggregate_votes(
     consensus_ratio = top_weight / max(total_weight, 1e-9)
     unanimous = len(vote_counts) == 1
     touches_priority = any(lbl in panel.priority_choices for lbl in vote_counts) and not unanimous
-    top_secondary = secondary_votes.most_common(1)[0][0] if secondary_votes else None
+    # What most of the voters for the winning label also saw.
+    secondary_votes = Counter(r.secondary for r in results.values() if r.label == top_label and r.secondary)
+    top_secondary, seen_by = secondary_votes.most_common(1)[0] if secondary_votes else (None, 0)
+    if 2 * seen_by <= vote_counts[top_label]:
+        top_secondary = None
     is_3_2_split = len(results) == 5 and len(ranked) == 2 and ranked[0][1] > ranked[1][1] and vote_counts[top_label] == 3
 
     if is_tie:

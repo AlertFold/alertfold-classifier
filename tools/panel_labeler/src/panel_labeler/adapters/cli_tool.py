@@ -25,13 +25,13 @@ from panel_labeler.adapters.base import (
 KILL_GRACE_S = 5.0
 
 # Built-in presets capturing each CLI's headless quirks:
-# - claude: omit --bare so logged-in OAuth works; check `is_error` before reading `.result`
+# - claude: no tools, since the alert texts are not trusted; omit --bare so logged-in OAuth works; check `is_error` before reading `.result`
 # - opencode: prompt is positional (`-p` is --password); emits JSONL events
 # - codex: `codex exec` read-only sandbox; clean final message on stdout
 # - gemini: non-interactive JSON output mode
 CLI_PRESETS: dict[str, dict[str, Any]] = {
     "claude": {
-        "cmd": ["claude", "-p", "--output-format", "json", "--permission-mode", "dontAsk"],
+        "cmd": ["claude", "-p", "--output-format", "json", "--permission-mode", "dontAsk", "--tools", ""],
         "stdin_mode": True,
         "parser": "json_field",
         "json_field": "result",

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from panel_labeler.adapters import build_adapter
-from panel_labeler.cache import JsonlCache, resolve_item_hash
+from panel_labeler.cache import JsonlCache, resolve_item_hash, resolve_item_text
 from panel_labeler.config import LabelerConfig, apply_panel_overrides, load_config
 from panel_labeler.engine import PanelEngine
 from panel_labeler.estimator import DEFAULT_MODELS_CACHE, estimate_panel_cost, load_models_dev
@@ -76,15 +76,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     cfg: LabelerConfig = load_config(args.config)
     apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
     items = _load_jsonl(Path(args.input), limit=args.limit)
-    texts = [
-        str(
-            it.get("text")
-            or it.get("masked_template")
-            or it.get("raw_message")
-            or f"{it.get('title', '')}\n{it.get('summary', '')}".strip()
-        )
-        for it in items
-    ]
+    texts = [resolve_item_text(it) for it in items]
     catalog = load_models_dev(Path(args.models_cache), refresh=args.refresh)
     rows, grand, sys_tok, avg_user_tok = estimate_panel_cost(
         cfg,

@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 import onnxruntime as ort
 from scipy.stats import spearmanr
-from sklearn.metrics import adjusted_rand_score, f1_score, precision_recall_curve, roc_auc_score
+from sklearn.metrics import adjusted_rand_score, f1_score, roc_auc_score
 from transformers import AutoTokenizer
 
 from log_preprocessor import DrainTemplateExtractor, LogPreprocessor
@@ -198,15 +198,31 @@ def _pair_cosines(evaluator: OnnxAlertFoldEvaluator, rows: list[dict[str, Any]],
     return cos, scores, norm_err
 
 
+# A wrong merge hides an alert, a missed one only shows it twice. So the thresholds are chosen for
+# precision, not for the best F1: with mostly positive pairs, that one accepts nearly everything.
+MIN_PRECISION = {"dedup_emb": 0.95, "issue_emb": 0.80}
+
+
+def threshold_for_precision(y: np.ndarray, cos: np.ndarray, min_precision: float) -> float:
+    """The lowest threshold with this precision, as if there were as many negatives as positives.
+
+    If none has it, the threshold is just above the most similar negative pair.
+    """
+    pos, neg = np.sort(cos[y == 1]), np.sort(cos[y == 0])
+    if not len(pos) or not len(neg):
+        raise ValueError("the thresholds need validation pairs of both classes")
+    thr = np.unique(pos)
+    tpr = 1.0 - np.searchsorted(pos, thr, side="left") / len(pos)
+    fpr = 1.0 - np.searchsorted(neg, thr, side="left") / len(neg)
+    good = thr[tpr / (tpr + fpr) >= min_precision]
+    return float(good[0]) if len(good) else float(neg[-1]) + 1e-4
+
+
 def calibrate_threshold(evaluator: OnnxAlertFoldEvaluator, val_pairs_jsonl: str | Path, key: str) -> float:
     rows = [json.loads(line) for line in Path(val_pairs_jsonl).open(encoding="utf-8") if line.strip()]
     cos, scores, _ = _pair_cosines(evaluator, rows, key)
     y = (scores >= 0.5).astype(int)
-    prec, rec, thr = precision_recall_curve(y, cos)
-    if len(thr) == 0:
-        return 0.5
-    f1s = (2 * prec[:-1] * rec[:-1]) / np.clip(prec[:-1] + rec[:-1], 1e-9, None)
-    return float(thr[int(np.argmax(f1s))])
+    return threshold_for_precision(y, cos, MIN_PRECISION[key])
 
 
 def eval_pairs(

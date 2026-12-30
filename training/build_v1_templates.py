@@ -160,6 +160,29 @@ def _load_qwen_soft_cache(path: Path) -> dict[str, dict[str, float]]:
     return out
 
 
+def _load_human_labels(path: Path) -> dict[str, dict[str, Any]]:
+    """The newest human review of each template in a panel cache, without the ones taken back."""
+    active: dict[tuple[str, str], dict[str, Any]] = {}
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            try:
+                rec = json.loads(line)
+                name, th = str(rec["annotator_name"]), str(rec["item_hash"])
+            except (json.JSONDecodeError, KeyError, TypeError):
+                continue
+            if name != "human" and not name.startswith("human:"):
+                continue
+            if rec.get("tombstone"):
+                active.pop((th, name), None)
+            else:
+                active[th, name] = rec
+    newest: dict[str, dict[str, Any]] = {}
+    for (th, _), rec in active.items():
+        if th not in newest or str(rec.get("created_at", "")) >= str(newest[th].get("created_at", "")):
+            newest[th] = rec
+    return newest
+
+
 def merge_templates(
     *,
     texts_jsonl: Path | None = None,
@@ -171,6 +194,7 @@ def merge_templates(
     extra_train_paths: list[Path] | None = None,
     backfill_paths: list[Path] | None = None,
     qwen_soft_cache_path: Path | None = None,
+    human_cache_path: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     pp = LogPreprocessor()
     merged: dict[str, tuple[int, dict[str, Any]]] = {}
@@ -238,6 +262,33 @@ def merge_templates(
                     if rec:
                         _upsert(rec)
 
+    # Human reviews go last. The miner leaves reviewed templates out, so a later panel run doesn't
+    # write them to its consensus file again.
+    human_labels = 0
+    for th, review in (_load_human_labels(human_cache_path) if human_cache_path else {}).items():
+        if th not in merged:
+            continue
+        answer = review["result"]
+        old = {
+            k: v
+            for k, v in merged[th][1].items()
+            if k not in ("nature", "also", "secondary_kind", "secondary_nature")
+        }
+        rec, _ = _normalize_row(
+            {
+                **old,
+                "kind": answer["label"],
+                "secondary": answer.get("secondary"),
+                "soft_probs": {answer["label"]: 1.0},
+                "label_source": review["annotator_name"],
+            },
+            pp,
+            "panel_consensus",
+        )
+        if rec:
+            _upsert(rec)
+            human_labels += 1
+
     # 3. Optional local qwen4 soft_probs backfill (never overwrite existing soft_probs or human/arbiter overrides).
     soft_backfilled = 0
     soft_skipped_override = 0
@@ -261,6 +312,7 @@ def merge_templates(
         "total_unique": len(rows),
         "replaced_by_higher_priority": replaced,
         "nature_resynced": nature_resynced,
+        "human_labels": human_labels,
         "qwen_soft_backfilled": soft_backfilled,
         "qwen_soft_skipped_override": soft_skipped_override,
         "by_source": dict(by_source.most_common()),
@@ -278,6 +330,7 @@ def main() -> None:
     p.add_argument("--arbitrated", action="append", default=[])
     p.add_argument("--panel-overrides", action="append", default=[], help="Repeatable panel-labeler consensus/HITL JSONL.")
     p.add_argument("--extra-train-templates", action="append", default=[], help="Repeatable train-pinned template JSONLs (split_pin='train').")
+    p.add_argument("--human-cache", default=None, help="Optional panel-labeler cache whose human reviews override all other labels.")
     p.add_argument("--qwen-soft-cache", default=None, help="Optional Stage 1 cache.jsonl to backfill qwen4 soft_probs (skips human/arbiter overrides).")
     p.add_argument("--backfill", action="append", default=[])
     p.add_argument("--out", default="data/labels/v1_templates.jsonl")
@@ -293,6 +346,7 @@ def main() -> None:
         extra_train_paths=[safe_path(x) for x in args.extra_train_templates],
         backfill_paths=[safe_path(x) for x in args.backfill],
         qwen_soft_cache_path=safe_path(args.qwen_soft_cache) if args.qwen_soft_cache else None,
+        human_cache_path=safe_path(args.human_cache) if args.human_cache else None,
     )
     out = safe_path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

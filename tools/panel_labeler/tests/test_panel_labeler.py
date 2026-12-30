@@ -718,7 +718,7 @@ pricing_id = "local/free"
     assert seen_anns == {"a", "b", "c", "arb"}
     # a=outage, b=outage, c=degradation -> 2-1 (< 0.8) -> routed to `arb`!
     cons_rows = [json.loads(ln) for ln in cons_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert len(cons_rows) == 1 and cons_rows[0]["source"] == "arbiter:arb"
+    assert len(cons_rows) == 1 and cons_rows[0]["label_source"] == "arbiter:arb"
 
     # Verify --arbiter none disables arbitration cleanly on 3-annotator subset
     cache_no_arb = tmp_path / "no_arb_cache.jsonl"

@@ -30,7 +30,7 @@ ANNOTATORS="${PANEL_ANNOTATORS:-}"
 ARBITER="${PANEL_ARBITER:-}"
 PANEL_MAX_ERRORS="${PANEL_MAX_ERRORS:-0}"
 REVIEWER="${USER:-human}"
-REVIEW_FILTER="priority"
+REVIEW_FILTER="splits"
 SKIP_REVIEW=0
 DEDUP_PAIRS=""
 ISSUE_PAIRS=""
@@ -60,7 +60,7 @@ Options:
   --annotators <csv>        Comma-separated annotator subset for Steps 1, 2, and 4
   --arbiter <name>          Arbiter for Steps 1, 2, and 4, or none (default: from the config)
   --reviewer <name>         Reviewer name for Step 3 HITL (default: $USER or human)
-  --review-filter <mode>    splits|priority|low-confidence|all (default: priority)
+  --review-filter <mode>    splits|priority|low-confidence|all (default: splits)
   --skip-review             Skip interactive Step 3 cleanly
   --dedup-pairs <path>      Dedup pairs JSONL for Step 4 (default: data/labels/v2_dedup_pairs.jsonl
                             if it exists, or else v1_dedup_pairs.jsonl of Stage 1)
@@ -357,7 +357,7 @@ build_recovery_cmd() {
   if [[ "$REVIEWER" != "${USER:-human}" ]]; then
     cmd="$cmd --reviewer $(printf '%q' "$REVIEWER")"
   fi
-  if [[ "$REVIEW_FILTER" != "priority" ]]; then
+  if [[ "$REVIEW_FILTER" != "splits" ]]; then
     cmd="$cmd --review-filter $REVIEW_FILTER"
   fi
   if [[ "$SKIP_REVIEW" -eq 1 ]]; then
@@ -584,6 +584,11 @@ exec_step() {
         --existing data/splits/v1/train_templates.jsonl
         --panel-overrides data/labels/v2_panel_consensus.jsonl
       )
+      if [[ -f "data/labels/v2_panel_cache.jsonl" ]]; then
+        args+=(--human-cache data/labels/v2_panel_cache.jsonl)
+      elif [[ "$DRY_RUN" -eq 1 ]]; then
+        printf '  # note: --human-cache data/labels/v2_panel_cache.jsonl added if cache exists\n'
+      fi
       if [[ -f "$QWEN_SOFT_CACHE" ]]; then
         args+=(--qwen-soft-cache "$QWEN_SOFT_CACHE")
       elif [[ "$DRY_RUN" -eq 1 ]]; then

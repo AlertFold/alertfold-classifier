@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
 from collections import Counter
 from pathlib import Path
@@ -128,6 +127,7 @@ def score_candidates(
                 "item_hash": th,
                 "text": masked,
                 "source": str(row.get("source_system") or row.get("source") or "unknown"),
+                "source_system": str(row.get("source_system") or row.get("source") or "unknown"),
                 "label": current_label,
                 "v1_pred": top1,
                 "v1_top2": top2,

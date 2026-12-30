@@ -262,3 +262,27 @@ def test_review_queue_leaves_out_answers_to_an_older_prompt(tmp_path: Path) -> N
     assert build_review_queue(cfg, items, JsonlCache(path), filter_mode="splits") == []
     _strip_fingerprints(path)
     assert len(build_review_queue(cfg, items, JsonlCache(path), filter_mode="splits")) == 1
+
+
+def test_arbitrated_rows_teach_the_arbiters_label_and_keep_their_source(tmp_path: Path) -> None:
+    cfg, fakes = _setup({"a": "A", "b": "B", "arb": "A"}, arbiter="arb")
+    out = tmp_path / "out.jsonl"
+    engine = PanelEngine(cfg, JsonlCache(tmp_path / "c.jsonl"), adapters=dict(fakes))
+    items = [{"title": "Disk full", "summary": "on db1", "source": "zabbix"}, {"title": "Other"}]
+    asyncio.run(engine.run(items, out_consensus=out, progress_every=0))
+    rows = {r["text"]: r for r in map(json.loads, out.read_text().splitlines())}
+    assert set(rows) == {"Disk full\non db1", "Other"}
+    row = rows["Disk full\non db1"]
+    assert (row["soft_probs"], row["source"], row["label_source"]) == ({"A": 1.0}, "zabbix", "arbiter:arb")
+
+
+def test_the_secondary_label_needs_most_voters_of_the_winner() -> None:
+    cfg, _ = _setup({n: "A" for n in "abcd"})
+
+    def secondary(*votes: tuple[str, str | None]) -> str | None:
+        results = {n: AnnotatorResult(label=lbl, secondary=sec) for n, (lbl, sec) in zip("abcd", votes)}
+        return aggregate_votes(results, {}, cfg.task.choices, cfg.panel).secondary
+
+    assert secondary(("A", None), ("A", None), ("A", None), ("B", "C")) is None
+    assert secondary(("A", "C"), ("A", None), ("A", None), ("B", None)) is None
+    assert secondary(("A", "C"), ("A", "C"), ("A", None), ("B", None)) == "C"

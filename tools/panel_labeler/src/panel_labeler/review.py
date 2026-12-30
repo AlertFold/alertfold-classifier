@@ -12,7 +12,7 @@ from typing import Any
 
 from panel_labeler.adapters.base import AnnotatorResult
 from panel_labeler.aggregator import AggregationOutcome, aggregate_votes
-from panel_labeler.cache import JsonlCache, compute_item_hash, format_reviewer_name
+from panel_labeler.cache import JsonlCache, format_reviewer_name, resolve_item_hash, resolve_item_text
 from panel_labeler.config import LabelerConfig
 from panel_labeler.engine import cached_proposals
 
@@ -51,15 +51,6 @@ def soft_prob_margin(probs: dict[str, float]) -> float:
     return vals[0] - vals[1]
 
 
-def _extract_text(item: dict[str, Any]) -> str:
-    return str(
-        item.get("text")
-        or item.get("masked_template")
-        or item.get("raw_message")
-        or f"{item.get('title', '')}\n{item.get('summary', '')}".strip()
-    )
-
-
 def build_review_queue(
     cfg: LabelerConfig,
     items: list[dict[str, Any]],
@@ -86,8 +77,8 @@ def build_review_queue(
     agreed: list[ReviewItem] = []
 
     for item in items:
-        text = _extract_text(item)
-        ih = str(item.get("item_hash") or item.get("template_hash") or compute_item_hash(text))
+        text = resolve_item_text(item)
+        ih = resolve_item_hash(item)
         if cache.get_human(ih, prompt_tag) is not None:
             continue
 

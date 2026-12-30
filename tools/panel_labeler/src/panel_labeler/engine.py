@@ -327,7 +327,7 @@ class PanelEngine:
                             "soft_probs": outcome.soft_probs,
                             "consensus_ratio": outcome.consensus_ratio,
                             "vote_counts": outcome.vote_counts,
-                            "source": outcome.reason,
+                            "label_source": outcome.reason,
                         }
                     )
                 elif arb_res is not None:
@@ -343,11 +343,12 @@ class PanelEngine:
                                 **meta,
                                 "label": arb_res.label,
                                 "secondary": arb_res.secondary,
-                                "soft_probs": outcome.soft_probs,
+                                # A training target, as with human reviews: not the rejected label.
+                                "soft_probs": {arb_res.label: 1.0},
                                 "consensus_ratio": outcome.consensus_ratio,
                                 "vote_counts": outcome.vote_counts,
                                 "winning_annotator": arb_res.winning_annotator,
-                                "source": final_source,
+                                "label_source": final_source,
                             }
                         )
                     split_rows.append(
@@ -378,7 +379,7 @@ class PanelEngine:
                             **meta,
                             "label": final_label,
                             "secondary": final_secondary,
-                            "source": final_source,
+                            "label_source": final_source,
                             "status": outcome.status,
                             "consensus_ratio": outcome.consensus_ratio,
                             "vote_counts": outcome.vote_counts,

@@ -23,7 +23,12 @@ def compute_item_hash(text: str) -> str:
 
 
 def resolve_item_text(item: dict[str, Any]) -> str:
-    return str(item.get("text") or item.get("masked_template") or item.get("raw_message") or "")
+    return str(
+        item.get("text")
+        or item.get("masked_template")
+        or item.get("raw_message")
+        or f"{item.get('title') or ''}\n{item.get('summary') or ''}".strip()
+    )
 
 
 def resolve_item_hash(item: dict[str, Any]) -> str:

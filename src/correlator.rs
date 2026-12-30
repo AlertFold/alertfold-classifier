@@ -1,5 +1,8 @@
 //! Two-stage deduplication and time-decayed centroid issue grouping over SQLite.
 
+use std::collections::HashSet;
+use std::net::{IpAddr, Ipv6Addr};
+
 use rusqlite::{Connection, Result, params};
 
 pub const EMB_DIM: usize = 128;
@@ -113,16 +116,59 @@ pub fn bytes_to_emb(bytes: &[u8]) -> Option<[f32; EMB_DIM]> {
     Some(emb)
 }
 
-/// The most similar recent alert with this status, over the threshold: id, issue and similarity.
+/// The addresses and numbered names (`pod-12`, `web01`) in a text.
+///
+/// The embeddings can't tell these apart: the model sees `<IP>` and `pod-<NUM>`. Plain numbers,
+/// times and versions are not names: they change between two notices of one alert.
+fn names(text: &str) -> HashSet<String> {
+    let mut found = HashSet::new();
+    let edge = |c: char| !c.is_alphanumeric();
+    for word in text.split(|c: char| c.is_whitespace() || "[](){}<>\"'`,;=/@|".contains(c)) {
+        let word = word.trim_end_matches(['.', ':']);
+        if let Ok(ip) = word.parse::<Ipv6Addr>() {
+            found.insert(ip.to_string());
+            continue;
+        }
+        for part in word.split(':') {
+            if let Ok(ip) = part.trim_matches(edge).parse::<IpAddr>() {
+                found.insert(ip.to_string());
+                continue;
+            }
+            for name in part.split('.').map(|n| n.trim_matches(edge)) {
+                let random = name.len() >= 12
+                    && name.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+                let version = name
+                    .strip_prefix(['v', 'V'])
+                    .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
+                if name.starts_with(char::is_alphabetic)
+                    && name.contains(|c: char| c.is_ascii_digit())
+                    && !random
+                    && !version
+                {
+                    found.insert(name.to_lowercase());
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Whether each text names something that the other doesn't. One of them may say less.
+fn about_others(a: &HashSet<String>, b: &HashSet<String>) -> bool {
+    !a.is_subset(b) && !b.is_subset(a)
+}
+
+/// The most similar alert with this status that is over the threshold and about the same hosts,
+/// seen since `cutoff`: id, issue and similarity.
 fn closest_alert(
     conn: &Connection,
     cfg: &CorrelatorConfig,
-    dedup_emb: &[f32; EMB_DIM],
+    inf: &AlertInference,
     status: &str,
     cutoff: i64,
 ) -> Result<Option<(i64, i64, f32)>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT id, issue_id, dedup_emb
+        "SELECT id, issue_id, dedup_emb, raw_message
          FROM alerts
          WHERE status = ?1 AND last_seen_at >= ?2
          ORDER BY last_seen_at DESC
@@ -133,15 +179,20 @@ fn closest_alert(
             row.get::<_, i64>(0)?,
             row.get::<_, i64>(1)?,
             row.get::<_, Vec<u8>>(2)?,
+            row.get::<_, String>(3)?,
         ))
     })?;
 
+    let new_names = names(&inf.raw_message);
     let mut best: Option<(i64, i64, f32)> = None;
     for row in rows {
-        let (alert_id, issue_id, blob) = row?;
+        let (alert_id, issue_id, blob, raw_message) = row?;
         if let Some(existing_emb) = bytes_to_emb(&blob) {
-            let sim = dot_product(dedup_emb, &existing_emb);
-            if sim >= cfg.dedup_threshold && best.is_none_or(|b| sim > b.2) {
+            let sim = dot_product(&inf.dedup_emb, &existing_emb);
+            if sim >= cfg.dedup_threshold
+                && best.is_none_or(|b| sim > b.2)
+                && !about_others(&new_names, &names(&raw_message))
+            {
                 best = Some((alert_id, issue_id, sim));
             }
         }
@@ -163,9 +214,11 @@ pub fn ingest_alert(
     // that is open, not repeat an older one that is closer. The resolved ones come after it, so
     // duplicate resolved notifications never open a new issue.
     let dedup_cutoff = now_secs - cfg.dedup_window_secs;
-    let mut best_dedup = closest_alert(&tx, cfg, &inf.dedup_emb, "firing", dedup_cutoff)?;
+    // An alert can fire once and be resolved hours later, so a resolution has no cutoff here.
+    let firing_cutoff = if inf.is_resolved { i64::MIN } else { dedup_cutoff };
+    let mut best_dedup = closest_alert(&tx, cfg, inf, "firing", firing_cutoff)?;
     if best_dedup.is_none() && inf.is_resolved {
-        best_dedup = closest_alert(&tx, cfg, &inf.dedup_emb, "resolved", dedup_cutoff)?;
+        best_dedup = closest_alert(&tx, cfg, inf, "resolved", dedup_cutoff)?;
     }
 
     if let Some((alert_id, issue_id, similarity)) = best_dedup {
@@ -375,6 +428,60 @@ mod tests {
             dedup_emb,
             issue_emb,
         }
+    }
+
+    #[test]
+    fn a_resolution_closes_only_the_alert_of_its_host_and_also_a_late_one() {
+        let mut conn = setup_db();
+        let c = cfg();
+        let e = unit_vec(&[(0, 1.0)]);
+        let mut send = |text: &str, resolved, at| {
+            ingest_alert(&mut conn, &c, &make_inf(text, resolved, e, e), at)
+                .unwrap_or_else(|err| panic!("{err}"))
+        };
+        let CorrelateDecision::NewIssue { alert_id: first, .. } =
+            send("pod-12 is down, 10.0.0.1:80", false, 0)
+        else {
+            panic!("expected NewIssue");
+        };
+        let CorrelateDecision::GroupedIntoIssue {
+            alert_id: second,
+            issue_id,
+            ..
+        } = send("pod-34 is down, 10.0.0.2:80", false, 10)
+        else {
+            panic!("expected GroupedIntoIssue");
+        };
+        let late = 3 * c.dedup_window_secs;
+        for (text, expected) in [("pod-34 is up", second), ("pod-12 is up", first)] {
+            match send(text, true, late) {
+                CorrelateDecision::Deduplicated { alert_id, .. } => assert_eq!(alert_id, expected),
+                other => panic!("expected Deduplicated, got {other:?}"),
+            }
+        }
+        let status: String = conn
+            .query_row("SELECT status FROM issues WHERE id = ?1", [issue_id], |r| {
+                r.get(0)
+            })
+            .unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(status, "resolved");
+    }
+
+    #[test]
+    fn names_are_hosts_and_addresses_but_not_values() {
+        let found = |text| {
+            let mut all: Vec<String> = super::names(text).into_iter().collect();
+            all.sort();
+            all
+        };
+        assert_eq!(
+            found("[FIRING] Web-01.example.com (10.0.0.5:8080, [fe80::1]:22) cpu 91.5% at 12:30:45"),
+            ["10.0.0.5", "fe80::1", "web-01"]
+        );
+        assert!(
+            found("2026-01-02T03:04:05Z v1.2.3 took 5ms, id a1b2c3d4-0000-4000-8000-1234567890ab")
+                .is_empty()
+        );
     }
 
     #[test]

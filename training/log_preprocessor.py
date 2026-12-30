@@ -40,7 +40,11 @@ _SECRET_PII_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
             r"|\bglpat-[A-Za-z0-9_\-]{20,}\b"
             r"|\bxox[baprs]-[A-Za-z0-9\-]{10,}\b"
             # A quoted value goes up to its closing quote; without one, up to the first space.
-            r"|(\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)[\"']?\s*[=:]\s*)"
+            # No word edge before the name: DB_PASSWORD, client_secret, clientSecret.
+            r"|((?:(?:password|passwd|passphrase|[_-]pwd|secret|api[_-]?key"
+            r"|(?:secret|private|access|encryption|signing)[_-]?(?:access[_-]?)?key"
+            r"|(?:access|auth|refresh|id|session|api|bot|secret|bearer)[_-]?token)[\"']?\s*[=:]"
+            r"|\btoken=|\bAuthorization[\"']?\s*[=:]\s*[\"']?Basic\s)\s*)"
             r"(?:\"(?:[^\"\\\r\n]|\\.)+\"|'(?:[^'\\\r\n]|\\.)+'|[\"']?[^\s\"'&;,}]+)",
             re.IGNORECASE,
         ),
@@ -194,6 +198,8 @@ def _hide_secret(match: re.Match[str]) -> str:
     if prefix is None:
         return "<SECRET>"
     value = match.group(0)[len(prefix) :]
+    if value.strip("\"'") == "<TOKEN>":
+        return match.group(0)
     opening = value[0] if value[0] in "\"'" else ""
     closing = opening if value.endswith(opening) else ""
     return f"{prefix}{opening}<SECRET>{closing}"

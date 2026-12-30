@@ -49,7 +49,7 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| Rules {
         r"(?i)\bBearer\s+[A-Za-z0-9._\-+/=]+|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
     ),
     api_secret: compile(
-        r"(?i)\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9_\-]{20,}\b|\bghp_[A-Za-z0-9]{20,}\b|\bglpat-[A-Za-z0-9_\-]{20,}\b|\bxox[baprs]-[A-Za-z0-9\-]{10,}\b|(\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)[\x22']?\s*[=:]\s*)(?:\x22(?:[^\x22\\\r\n]|\\.)+\x22|'(?:[^'\\\r\n]|\\.)+'|[\x22']?[^\s\x22'&;,}]+)",
+        r"(?i)\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9_\-]{20,}\b|\bghp_[A-Za-z0-9]{20,}\b|\bglpat-[A-Za-z0-9_\-]{20,}\b|\bxox[baprs]-[A-Za-z0-9\-]{10,}\b|((?:(?:password|passwd|passphrase|[_-]pwd|secret|api[_-]?key|(?:secret|private|access|encryption|signing)[_-]?(?:access[_-]?)?key|(?:access|auth|refresh|id|session|api|bot|secret|bearer)[_-]?token)[\x22']?\s*[=:]|\btoken=|\bAuthorization[\x22']?\s*[=:]\s*[\x22']?Basic\s)\s*)(?:\x22(?:[^\x22\\\r\n]|\\.)+\x22|'(?:[^'\\\r\n]|\\.)+'|[\x22']?[^\s\x22'&;,}]+)",
     ),
     email: compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
     protect: [
@@ -185,6 +185,9 @@ fn scrub(text: &str) -> String {
         };
         // Keeps the key and the quotes around the value.
         let value = &caps[0][prefix.len()..];
+        if value.trim_matches(['"', '\'']) == "<TOKEN>" {
+            return caps[0].to_owned();
+        }
         let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
         let opening = quote.map(String::from).unwrap_or_default();
         let closing = if value.ends_with(&opening) {
