@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import hashlib
 import json
 import random
 import signal
@@ -14,8 +16,19 @@ from typing import Any
 from panel_labeler.adapters import BaseAdapter, build_adapter
 from panel_labeler.adapters.base import AdapterError, AnnotatorResult
 from panel_labeler.aggregator import AggregationOutcome, aggregate_votes, format_arbiter_prompt
-from panel_labeler.cache import JsonlCache, compute_item_hash
+from panel_labeler.cache import JsonlCache, resolve_item_hash, resolve_item_text
 from panel_labeler.config import LabelerConfig
+
+
+async def _sleep_unless_stopped(stop: asyncio.Event, delay: float) -> None:
+    with contextlib.suppress(asyncio.TimeoutError):
+        await asyncio.wait_for(stop.wait(), timeout=delay)
+
+
+def request_fingerprint(system_prompt: str, user_prompt: str, schema: dict[str, Any], model: str) -> str:
+    """Identify what was asked: a cached answer is only valid for the same request."""
+    payload = json.dumps([system_prompt, user_prompt, schema, model], ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
 
 class _RateLimiter:
@@ -26,15 +39,19 @@ class _RateLimiter:
         self._lock = asyncio.Lock()
         self._next_at = 0.0
 
-    async def acquire(self) -> None:
+    async def acquire(self, stop: asyncio.Event) -> bool:
+        """Wait for the next slot; False when `stop` was set first."""
         if self._interval <= 0.0:
-            return
+            return not stop.is_set()
         async with self._lock:
             now = time.monotonic()
             if now < self._next_at:
-                await asyncio.sleep(self._next_at - now)
+                await _sleep_unless_stopped(stop, self._next_at - now)
                 now = time.monotonic()
+            if stop.is_set():
+                return False
             self._next_at = now + self._interval
+            return True
 
 
 class PanelEngine:
@@ -50,7 +67,7 @@ class PanelEngine:
         self.system_prompt = cfg.task.resolved_system_prompt(cfg.config_dir)
         self.label_schema = cfg.task.resolved_schema(include_arbiter_fields=False)
         self.arbiter_schema = cfg.task.resolved_schema(include_arbiter_fields=True)
-        self.arbiter_tag = cfg.panel.arbiter_prompt_tag or f"{cfg.task.prompt_tag}:arbiter"
+        self.arbiter_tag = cfg.arbiter_tag
 
         needed = list(dict.fromkeys([*cfg.panel.annotators, *([cfg.panel.arbiter] if cfg.panel.arbiter else [])]))
         self.adapters: dict[str, BaseAdapter] = adapters or {
@@ -58,11 +75,13 @@ class PanelEngine:
         }
         self._sems = {name: asyncio.Semaphore(cfg.annotators[name].parallel) for name in needed}
         self._limiters = {name: _RateLimiter(cfg.annotators[name].rpm_limit) for name in needed}
-        self._stop = False
+        self._stop = asyncio.Event()
+        self._in_flight: dict[tuple[str, str, str], asyncio.Lock] = {}
         self.stats: dict[str, int] = {
             "items": 0,
             "api_calls": 0,
             "cache_hits": 0,
+            "cache_stale": 0,
             "errors": 0,
             "consensus": 0,
             "arbitrated": 0,
@@ -71,11 +90,35 @@ class PanelEngine:
         }
 
     def request_stop(self) -> None:
-        self._stop = True
+        self._stop.set()
+
+    @property
+    def stopped(self) -> bool:
+        return self._stop.is_set()
 
     def _render_user(self, item: dict[str, Any]) -> str:
-        text = str(item.get("text") or item.get("masked_template") or item.get("raw_message") or "")
+        text = resolve_item_text(item)
         return self.cfg.task.user_template.format(text=text, **{k: v for k, v in item.items() if k != "text"})
+
+    def _cached(
+        self, item_hash: str, name: str, prompt_tag: str, fingerprint: str, proposers: list[str]
+    ) -> AnnotatorResult | None:
+        """Return the cached answer to this same request.
+
+        Entries written before fingerprints existed are kept, so an old cache is not bought again.
+        The exception is an arbitration older than a proposal it should have judged.
+        """
+        rec = self.cache.get_record(item_hash, name, prompt_tag)
+        if rec is None:
+            return None
+        stored = rec.get("fingerprint")
+        if stored is None:
+            proposals = (self.cache.get_record(item_hash, p, self.cfg.task.prompt_tag) for p in proposers)
+            newest = max((str(p.get("created_at", "")) for p in proposals if p is not None), default="")
+            valid = str(rec.get("created_at", "")) >= newest
+        else:
+            valid = stored == fingerprint
+        return AnnotatorResult.model_validate(rec["result"]) if valid else None
 
     async def _call_one(
         self,
@@ -84,28 +127,48 @@ class PanelEngine:
         user_prompt: str,
         *,
         is_arbiter: bool = False,
+        proposers: list[str] | None = None,
     ) -> AnnotatorResult | None:
         prompt_tag = self.arbiter_tag if is_arbiter else self.cfg.task.prompt_tag
-        cached = self.cache.get(item_hash, name, prompt_tag)
-        if cached is not None:
-            self.stats["cache_hits"] += 1
-            return cached
+        schema = self.arbiter_schema if is_arbiter else self.label_schema
+        fingerprint = request_fingerprint(
+            self.system_prompt, user_prompt, schema, self.cfg.annotators[name].model
+        )
+        # Identical items wait for each other here, so only the first one is paid for.
+        async with self._in_flight.setdefault((item_hash, name, prompt_tag), asyncio.Lock()):
+            cached = self._cached(item_hash, name, prompt_tag, fingerprint, proposers or [])
+            if cached is not None:
+                self.stats["cache_hits"] += 1
+                return cached
+            if self.stopped:
+                return None
+            if self.cache.has(item_hash, name, prompt_tag):
+                self.stats["cache_stale"] += 1
+            return await self._request(
+                name, item_hash, user_prompt, schema, prompt_tag, fingerprint, is_arbiter=is_arbiter
+            )
 
-        if self._stop:
-            return None
-
+    async def _request(
+        self,
+        name: str,
+        item_hash: str,
+        user_prompt: str,
+        schema: dict[str, Any],
+        prompt_tag: str,
+        fingerprint: str,
+        *,
+        is_arbiter: bool,
+    ) -> AnnotatorResult | None:
         adapter = self.adapters[name]
         acfg = self.cfg.annotators[name]
-        schema = self.arbiter_schema if is_arbiter else self.label_schema
         sem = self._sems[name]
         limiter = self._limiters[name]
 
         async with sem:
             last_err: Exception | None = None
             for attempt in range(acfg.retries + 1):
-                if self._stop:
+                if not await limiter.acquire(self._stop):
                     return None
-                await limiter.acquire()
                 self.stats["api_calls"] += 1
                 try:
                     res = await adapter.label(
@@ -133,6 +196,7 @@ class PanelEngine:
                         res,
                         is_arbiter=is_arbiter,
                         extra=meta_extra,
+                        fingerprint=fingerprint,
                     )
                     return res
                 except AdapterError as exc:
@@ -140,21 +204,21 @@ class PanelEngine:
                     if not exc.retryable or attempt >= acfg.retries:
                         break
                     delay = min(30.0, (2.0**attempt) + random.uniform(0.0, 0.5))
-                    await asyncio.sleep(delay)
+                    await _sleep_unless_stopped(self._stop, delay)
                 except Exception as exc:
                     last_err = exc
                     if attempt >= acfg.retries:
                         break
                     delay = min(30.0, (2.0**attempt) + random.uniform(0.0, 0.5))
-                    await asyncio.sleep(delay)
+                    await _sleep_unless_stopped(self._stop, delay)
 
             self.stats["errors"] += 1
             print(f"WARN: [{name}] failed on {item_hash}: {last_err}", file=sys.stderr)
             return None
 
     async def process_item(self, item: dict[str, Any]) -> tuple[dict[str, Any], AggregationOutcome, AnnotatorResult | None]:
-        raw_text = str(item.get("text") or item.get("masked_template") or item.get("raw_message") or "")
-        i_hash = str(item.get("item_hash") or item.get("template_hash") or compute_item_hash(raw_text))
+        raw_text = resolve_item_text(item)
+        i_hash = resolve_item_hash(item)
         user_prompt = self._render_user(item)
 
         names = self.cfg.panel.annotators
@@ -175,9 +239,11 @@ class PanelEngine:
         )
         arb_res: AnnotatorResult | None = None
 
-        if outcome.needs_arbiter and self.cfg.panel.arbiter and not self._stop:
+        if outcome.needs_arbiter and self.cfg.panel.arbiter and not self.stopped:
             arb_prompt = format_arbiter_prompt(user_prompt, proposals)
-            arb_res = await self._call_one(self.cfg.panel.arbiter, i_hash, arb_prompt, is_arbiter=True)
+            arb_res = await self._call_one(
+                self.cfg.panel.arbiter, i_hash, arb_prompt, is_arbiter=True, proposers=list(proposals)
+            )
 
         return (
             {"item_hash": i_hash, "text": raw_text, **{k: v for k, v in item.items() if k not in ("text", "item_hash")}},
@@ -306,10 +372,12 @@ class PanelEngine:
                         f"err={self.stats['errors']} cache_hits={self.stats['cache_hits']}",
                         flush=True,
                     )
-                if self._stop:
+                if self.stopped:
                     for pending in tasks:
                         if not pending.done():
                             pending.cancel()
+                    # Let cancelled calls clean up (the CLI adapter stops its subprocess).
+                    await asyncio.gather(*tasks, return_exceptions=True)
                     break
         finally:
             for sig in prev_handlers:

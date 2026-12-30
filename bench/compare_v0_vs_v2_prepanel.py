@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO_ROOT / "training"))
 
 from eval_onnx_harness import OnnxAlertFoldEvaluator, compute_ece_brier, softmax  # noqa: E402
 from log_preprocessor import LogPreprocessor, template_hash  # noqa: E402
+from paths import safe_path  # noqa: E402
 
 NATURES_6 = ["outage", "degradation", "security", "vulnerability", "update", "task"]
 NATURES_7 = ["outage", "degradation", "security", "vulnerability", "update", "task", "none"]
@@ -80,10 +81,11 @@ def predict_v0_onnx(
 
 
 def verify_v0_http(
-    url: str,
+    port: int,
     rows: list[dict[str, Any]],
     onnx_probs: np.ndarray,
 ) -> dict[str, Any]:
+    url = f"http://127.0.0.1:{int(port)}/v1/classify"
     latencies_ms: list[float] = []
     mismatches = 0
     max_prob_diff = 0.0
@@ -255,14 +257,23 @@ def main() -> None:
         type=Path,
         default=Path.home() / ".cache/alertfold-classifier/af_001_model",
     )
-    p.add_argument("--v0-http", default="http://127.0.0.1:8090/v1/classify")
+    p.add_argument("--v0-port", type=int, default=8090, help="where 0.0.1 answers on this computer, 0 to skip")
     p.add_argument("--v2-dir", type=Path, default=REPO_ROOT / "onnx_artifacts/ettin17m_v2_prepanel_anchored")
-    p.add_argument("--set-292", type=Path, default=Path("/Users/leon/code/alertfold-classifier/dist/dataset/test.jsonl"))
+    p.add_argument("--set-292", type=Path, default=REPO_ROOT / "dist/dataset/test.jsonl")
+    p.add_argument("--v0-train", type=Path, default=REPO_ROOT / "dist/dataset/train.jsonl")
     p.add_argument("--set-test-tpl", type=Path, default=REPO_ROOT / "data/splits/v1/test_templates.jsonl")
     p.add_argument("--train-tpl", type=Path, default=REPO_ROOT / "data/splits/v1/train_templates.jsonl")
     p.add_argument("--out-json", type=Path, default=REPO_ROOT / "bench/v0_vs_v2_prepanel_anchored.json")
     p.add_argument("--out-md", type=Path, default=REPO_ROOT / "bench/v0_vs_v2_prepanel_anchored.md")
     args = p.parse_args()
+    args.v0_dir = safe_path(args.v0_dir)
+    args.v2_dir = safe_path(args.v2_dir)
+    args.set_292 = safe_path(args.set_292)
+    args.v0_train = safe_path(args.v0_train)
+    args.set_test_tpl = safe_path(args.set_test_tpl)
+    args.train_tpl = safe_path(args.train_tpl)
+    args.out_json = safe_path(args.out_json)
+    args.out_md = safe_path(args.out_md)
 
     rows_292 = load_jsonl(args.set_292)
     texts_292 = [format_alert_text(r) for r in rows_292]
@@ -277,7 +288,7 @@ def main() -> None:
     # 1. Run v0.0.1 (mdbr-leaf-mt)
     v0_p292, v0_t292 = predict_v0_onnx(args.v0_dir, texts_292, max_length=128, intra_threads=1)
     v0_p5104, v0_t5104 = predict_v0_onnx(args.v0_dir, texts_5104, max_length=128, intra_threads=1)
-    v0_http = verify_v0_http(args.v0_http, rows_292, v0_p292) if args.v0_http else None
+    v0_http = verify_v0_http(args.v0_port, rows_292, v0_p292) if args.v0_port else None
     print(f"v0.0.1 HTTP parity: {v0_http}")
 
     # 2. Run ettin17m_v2_prepanel_anchored (T = manifest.kind_temperature)
@@ -290,7 +301,7 @@ def main() -> None:
     print(f"292-alert overlap with v1 train_templates: {overlap}")
 
     # 4. Also check test_templates overlap with 0.0.1's train.jsonl (if present)
-    v0_train_path = Path("/Users/leon/code/alertfold-classifier/dist/dataset/train.jsonl")
+    v0_train_path = args.v0_train
     v0_overlap_5104 = None
     if v0_train_path.exists():
         v0_tr = load_jsonl(v0_train_path)

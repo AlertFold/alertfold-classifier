@@ -113,6 +113,42 @@ pub fn bytes_to_emb(bytes: &[u8]) -> Option<[f32; EMB_DIM]> {
     Some(emb)
 }
 
+/// The most similar recent alert with this status, over the threshold: id, issue and similarity.
+fn closest_alert(
+    conn: &Connection,
+    cfg: &CorrelatorConfig,
+    dedup_emb: &[f32; EMB_DIM],
+    status: &str,
+    cutoff: i64,
+) -> Result<Option<(i64, i64, f32)>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, issue_id, dedup_emb
+         FROM alerts
+         WHERE status = ?1 AND last_seen_at >= ?2
+         ORDER BY last_seen_at DESC
+         LIMIT 500",
+    )?;
+    let rows = stmt.query_map(params![status, cutoff], |row| {
+        Ok((
+            row.get::<_, i64>(0)?,
+            row.get::<_, i64>(1)?,
+            row.get::<_, Vec<u8>>(2)?,
+        ))
+    })?;
+
+    let mut best: Option<(i64, i64, f32)> = None;
+    for row in rows {
+        let (alert_id, issue_id, blob) = row?;
+        if let Some(existing_emb) = bytes_to_emb(&blob) {
+            let sim = dot_product(dedup_emb, &existing_emb);
+            if sim >= cfg.dedup_threshold && best.is_none_or(|b| sim > b.2) {
+                best = Some((alert_id, issue_id, sim));
+            }
+        }
+    }
+    Ok(best)
+}
+
 /// Two-stage ingestion: Stage 1 dedup (`dedup_emb`) -> Stage 2 centroid grouping (`issue_emb`).
 pub fn ingest_alert(
     conn: &mut Connection,
@@ -123,44 +159,14 @@ pub fn ingest_alert(
     let tx = conn.transaction()?;
 
     // Stage 1: Exact / Firing <-> Resolved deduplication (`dedup_emb`).
-    // When a resolved event arrives, match both firing and recently resolved alerts
-    // so duplicate resolved notifications never open a new issue.
+    // A firing alert goes first, also for a resolved event: a new resolution must close the alert
+    // that is open, not repeat an older one that is closer. The resolved ones come after it, so
+    // duplicate resolved notifications never open a new issue.
     let dedup_cutoff = now_secs - cfg.dedup_window_secs;
-    let best_dedup: Option<(i64, i64, f32)> = {
-        let sql = if inf.is_resolved {
-            "SELECT id, issue_id, dedup_emb
-             FROM alerts
-             WHERE status IN ('firing', 'resolved') AND last_seen_at >= ?1
-             ORDER BY last_seen_at DESC
-             LIMIT 500"
-        } else {
-            "SELECT id, issue_id, dedup_emb
-             FROM alerts
-             WHERE status = 'firing' AND last_seen_at >= ?1
-             ORDER BY last_seen_at DESC
-             LIMIT 500"
-        };
-        let mut stmt = tx.prepare_cached(sql)?;
-        let rows = stmt.query_map(params![dedup_cutoff], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, Vec<u8>>(2)?,
-            ))
-        })?;
-
-        let mut best: Option<(i64, i64, f32)> = None;
-        for row in rows {
-            let (alert_id, issue_id, blob) = row?;
-            if let Some(existing_emb) = bytes_to_emb(&blob) {
-                let sim = dot_product(&inf.dedup_emb, &existing_emb);
-                if sim >= cfg.dedup_threshold && best.is_none_or(|b| sim > b.2) {
-                    best = Some((alert_id, issue_id, sim));
-                }
-            }
-        }
-        best
-    };
+    let mut best_dedup = closest_alert(&tx, cfg, &inf.dedup_emb, "firing", dedup_cutoff)?;
+    if best_dedup.is_none() && inf.is_resolved {
+        best_dedup = closest_alert(&tx, cfg, &inf.dedup_emb, "resolved", dedup_cutoff)?;
+    }
 
     if let Some((alert_id, issue_id, similarity)) = best_dedup {
         let new_status = if inf.is_resolved {
@@ -474,6 +480,47 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM issues", [], |r| r.get(0))
             .unwrap_or_else(|err| panic!("{err}"));
         assert_eq!(issue_count, 1);
+    }
+
+    #[test]
+    fn resolved_closes_the_firing_alert_before_a_closer_resolved_one() {
+        let mut conn = setup_db();
+        let c = cfg();
+        let old = unit_vec(&[(0, 1.0)]);
+        let refired = unit_vec(&[(0, 0.8), (1, 0.6)]); // cos with `old` = 0.8 < 0.88: another alert
+        let resolution = unit_vec(&[(0, 0.95), (1, 0.312)]); // closer to `old`, over 0.88 with both
+        let mut ingest = |resolved, dedup, now| {
+            ingest_alert(
+                &mut conn,
+                &c,
+                &make_inf("api", resolved, dedup, unit_vec(&[(now as usize % 7, 1.0)])),
+                now,
+            )
+            .unwrap_or_else(|err| panic!("{err}"))
+        };
+
+        ingest(false, old, 1000);
+        ingest(true, old, 1060);
+        let CorrelateDecision::NewIssue {
+            alert_id: open_alert,
+            issue_id: open_issue,
+        } = ingest(false, refired, 1123)
+        else {
+            panic!("expected NewIssue for the second alert");
+        };
+
+        match ingest(true, resolution, 1180) {
+            CorrelateDecision::Deduplicated { alert_id, .. } => assert_eq!(alert_id, open_alert),
+            other => panic!("expected Deduplicated, got {other:?}"),
+        }
+        let status: String = conn
+            .query_row(
+                "SELECT status FROM issues WHERE id = ?1",
+                [open_issue],
+                |r| r.get(0),
+            )
+            .unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(status, "resolved");
     }
 
     #[test]

@@ -11,6 +11,18 @@ use crate::{
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 
+/// The request is at fault, not the model: nothing is left of the text to read.
+#[derive(Debug)]
+pub struct NoText;
+
+impl std::fmt::Display for NoText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the text gave no tokens after preprocessing")
+    }
+}
+
+impl std::error::Error for NoText {}
+
 fn default_proj_dim() -> usize {
     EMB_DIM
 }
@@ -292,7 +304,7 @@ impl Classifier {
 
         let masked = mask_message(raw_text);
         if masked.trim().is_empty() {
-            return Err("the text gave no tokens after preprocessing".into());
+            return Err(NoText.into());
         }
         let encodings = self.tokenizer.encode(masked.as_str(), &self.options).wait()?;
         let encoding = encodings.first().ok_or("the text gave no tokens")?;
@@ -306,7 +318,7 @@ impl Classifier {
             &[],
         );
         if ids.is_empty() {
-            return Err("the text gave no tokens after preprocessing".into());
+            return Err(NoText.into());
         }
         let shape = [1, ids.len()];
         let mask = vec![1_i64; ids.len()];

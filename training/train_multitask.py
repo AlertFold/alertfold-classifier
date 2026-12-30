@@ -20,6 +20,7 @@ from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModel, AutoTokenizer, get_cosine_schedule_with_warmup
 
 from log_preprocessor import LogPreprocessor
+from paths import safe_path
 from taxonomy import KIND_LABELS, KIND_TO_NATURE, NATURE_LABELS
 
 # Matches data/KINDS.md verbatim: 20 kinds roll up to 6 natures; `success` + `other` roll up to `none`.
@@ -445,6 +446,33 @@ def _atomic_torch_save(obj: dict[str, Any], path: Path) -> None:
     tmp.replace(path)
 
 
+# What may differ between a run and the one that resumes it.
+_NOT_IN_FINGERPRINT = {"output_dir", "resume", "num_workers", "smoke_overfit"}
+_DATA_ARGS = (
+    "train_templates", "train_dedup_pairs", "train_issue_pairs",
+    "val_templates", "val_dedup_pairs", "val_issue_pairs",
+)
+
+
+def training_fingerprint(args: argparse.Namespace) -> dict[str, Any]:
+    """The options of a run, with the hash of each data file in place of its path."""
+    found = {k: v for k, v in vars(args).items() if k not in _NOT_IN_FINGERPRINT and k not in _DATA_ARGS}
+    for name in _DATA_ARGS:
+        path = getattr(args, name)
+        found[name] = sha256_file(path) if path and Path(path).is_file() else None
+    return found
+
+
+def check_resumable(checkpoint: dict[str, Any], fingerprint: dict[str, Any], path: Path) -> None:
+    """Refuses a checkpoint of other data or options: its epochs would count as done."""
+    saved = checkpoint.get("fingerprint")
+    if saved is None:
+        raise ValueError(f"{path} does not say what it was trained on; train without --resume")
+    changed = sorted(k for k in saved.keys() | fingerprint.keys() if saved.get(k) != fingerprint.get(k))
+    if changed:
+        raise ValueError(f"{path} was trained with another {', '.join(changed)}; train without --resume")
+
+
 def train(args: argparse.Namespace) -> None:
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -483,9 +511,17 @@ def train(args: argparse.Namespace) -> None:
     dedup_train = TextPairDataset(args.train_dedup_pairs, preprocessor)
     issue_train = TextPairDataset(args.train_issue_pairs, preprocessor)
 
-    cls_loader = DataLoader(cls_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=cls_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
-    dedup_loader = DataLoader(dedup_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
-    issue_loader = DataLoader(issue_train, batch_size=args.batch_size, shuffle=True, drop_last=True, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+    for path, dataset in (
+        (args.train_templates, cls_train),
+        (args.train_dedup_pairs, dedup_train),
+        (args.train_issue_pairs, issue_train),
+    ):
+        if len(dataset) == 0:
+            raise ValueError(f"{path} has no rows to train on")
+
+    cls_loader = DataLoader(cls_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=cls_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+    dedup_loader = DataLoader(dedup_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+    issue_loader = DataLoader(issue_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
 
     val_cls_loader = DataLoader(ClassificationDataset(args.val_templates, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=cls_collate)
     val_dedup_loader = DataLoader(TextPairDataset(args.val_dedup_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if args.val_dedup_pairs and Path(args.val_dedup_pairs).exists() else None
@@ -555,9 +591,11 @@ def train(args: argparse.Namespace) -> None:
     last_ckpt_path = out / "last_checkpoint.pt"
     best_score = -1.0
     start_epoch = 1
+    fingerprint = training_fingerprint(args)
 
     if args.resume and last_ckpt_path.exists():
         resumed = torch.load(last_ckpt_path, map_location=device, weights_only=True)
+        check_resumable(resumed, fingerprint, last_ckpt_path)
         model.load_state_dict(resumed["state_dict"])
         optimizer.load_state_dict(resumed["optimizer_state_dict"])
         scheduler.load_state_dict(resumed["scheduler_state_dict"])
@@ -641,9 +679,9 @@ def train(args: argparse.Namespace) -> None:
             "nature_labels": NATURE_LABELS,
             "kind_labels": KIND_LABELS,
             "kind_to_nature": KIND_TO_NATURE,
-            "train_templates_sha256": sha256_file(args.train_templates),
-            "train_dedup_pairs_sha256": sha256_file(args.train_dedup_pairs),
-            "train_issue_pairs_sha256": sha256_file(args.train_issue_pairs),
+            "train_templates_sha256": fingerprint["train_templates"],
+            "train_dedup_pairs_sha256": fingerprint["train_dedup_pairs"],
+            "train_issue_pairs_sha256": fingerprint["train_issue_pairs"],
             "val_metrics": metrics,
             "state_dict": model.state_dict(),
         }
@@ -659,6 +697,7 @@ def train(args: argparse.Namespace) -> None:
                 **payload,
                 "epoch": epoch,
                 "best_score": best_score,
+                "fingerprint": fingerprint,
                 "optimizer_state_dict": optimizer.state_dict(),
                 "scheduler_state_dict": scheduler.state_dict(),
             },
@@ -715,6 +754,16 @@ def main() -> None:
     if args.smoke_overfit:
         _smoke_overfit()
         return
+    try:
+        args.train_templates = safe_path(args.train_templates)
+        args.train_dedup_pairs = safe_path(args.train_dedup_pairs)
+        args.train_issue_pairs = safe_path(args.train_issue_pairs)
+        args.val_templates = safe_path(args.val_templates)
+        args.val_dedup_pairs = safe_path(args.val_dedup_pairs) if args.val_dedup_pairs else None
+        args.val_issue_pairs = safe_path(args.val_issue_pairs) if args.val_issue_pairs else None
+        args.output_dir = safe_path(args.output_dir)
+    except ValueError as error:
+        p.error(str(error))
     train(args)
 
 

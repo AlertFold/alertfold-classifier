@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Docker image, with the model in it, and tests it. Needs Docker with buildx,
-# curl, jq, Trivy and the verified bundle in onnx_artifacts/ettin17m_v2.
+# curl, jq, Trivy, Cargo and the bundle in onnx_artifacts/ettin17m_v2, or in CLASSIFIER_MODEL_DIR.
 #
 #   scripts/image.sh           build alertfold-classifier:dev for this computer
 #   scripts/image.sh all       the same for amd64 and arm64
@@ -24,10 +24,8 @@ case "$command" in
     *) die "unknown command: $command. Use build, all or publish" ;;
 esac
 command -v trivy >/dev/null || die "Trivy is not installed: https://trivy.dev"
-[[ -f "$model_dir/manifest.json" && -f "$model_dir/model-gather-i8.onnx" && -f "$model_dir/tokenizer.json" ]] \
-    || die "$model_dir is missing manifest.json, model-gather-i8.onnx, or tokenizer.json"
-[[ "$(jq -r .parity_passed "$model_dir/rust_verify_report.json")" = true ]] \
-    || die "$model_dir failed rust_verify_report.json parity_passed gate"
+[[ -f "$model_dir/manifest.json" && -f "$model_dir/model-gather-i8.onnx" && -f "$model_dir/tokenizer.json" && -f "$model_dir/expected.json" ]] \
+    || die "$model_dir is missing manifest.json, model-gather-i8.onnx, tokenizer.json, or expected.json"
 model=$(shasum -a 256 "$model_dir/model-gather-i8.onnx" | cut -d' ' -f1)
 
 if [[ "$command" = publish ]]; then
@@ -38,9 +36,14 @@ if [[ "$command" = publish ]]; then
     fi
 fi
 
+# Of the files that go into the image: an old report could be about others.
+OMP_NUM_THREADS=1 cargo run --release --locked --quiet --bin verify_onnx -- \
+    --bundle "$model_dir" --model model-gather-i8.onnx --bench-iters 20 \
+    || die "$model_dir failed the parity check"
+
 build() {
     docker buildx build \
-        --build-arg MODEL_DIR="$model_dir" \
+        --build-context model="$model_dir" \
         --label "org.opencontainers.image.title=AlertFold classifier" \
         --label "org.opencontainers.image.description=Finds the nature of an alert when its source doesn't say it" \
         --label "org.opencontainers.image.source=$source" \

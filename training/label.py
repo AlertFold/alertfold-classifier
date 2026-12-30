@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from common import NATURES, ROOT, text
 from config import SHARED, endpoint
 
+# The others have no address to ask: only training/run_labeling.py uses them.
+ASKABLE = [name for name, labeler in SHARED["labelers"].items() if labeler["api"] in ("chat", "systemone") and "source" in labeler]
 GUIDE = (ROOT / "data/LABELING.md").read_text()
 CRITERIA = dict(re.findall(r"^\| `(\w+)` \| (.+?) \|$", GUIDE, re.M))
 DOUBTS = re.sub(r"\s+", " ", GUIDE.split("## Doubts")[1]).strip()
@@ -106,7 +108,7 @@ def ask(name: str, rows: list[dict]) -> dict[str, dict]:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("labeler", choices=SHARED["labelers"])
+    parser.add_argument("labeler", choices=ASKABLE)
     parser.add_argument("file")
     parser.add_argument("--limit", type=int)
     options = parser.parse_args()

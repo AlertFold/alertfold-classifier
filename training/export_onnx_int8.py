@@ -24,6 +24,7 @@ from sklearn.metrics import f1_score, roc_auc_score
 from transformers import AutoTokenizer
 
 from log_preprocessor import LogPreprocessor, preprocessor_sha256
+from paths import safe_path
 from train_multitask import (
     KIND_LABELS,
     KIND_TO_ID,
@@ -200,7 +201,9 @@ def _atomic_write_text(path: Path, text: str) -> None:
 
 
 def export_and_evaluate(args: argparse.Namespace) -> None:
-    ckpt_dir = Path(args.checkpoint_dir)
+    ckpt_dir = safe_path(args.checkpoint_dir)
+    val_templates = safe_path(args.val_templates)
+    val_issue_pairs = safe_path(args.val_issue_pairs) if args.val_issue_pairs else None
     ckpt_path = ckpt_dir / "best_model.pt"
     ckpt_sha = _sha256_file(ckpt_path)
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
@@ -255,27 +258,41 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
     )
     bench_tok = 10 if (tokenizer.pad_token_id or 0) != 10 else 11
 
-    out = Path(args.onnx_dir)
+    out = safe_path(args.onnx_dir)
     out.mkdir(parents=True, exist_ok=True)
-    stamp_path = out / ".source_sha256"
-    same_source = bool(args.resume and stamp_path.exists() and stamp_path.read_text(encoding="utf-8").strip() == ckpt_sha)
+    # Which checkpoint each file was made from: they are replaced one by one.
+    sources_path = out / ".sources.json"
+    sources: dict[str, str] = json.loads(sources_path.read_text(encoding="utf-8")) if sources_path.exists() else {}
+
+    def _is_current(path: Path) -> bool:
+        return bool(
+            args.resume and sources.get(path.name) == ckpt_sha and path.exists() and path.stat().st_size > 0
+        )
+
+    def _publish(tmp: Path, path: Path) -> None:
+        # Forget the old source first, so that a stop in between only repeats the work.
+        if sources.pop(path.name, None):
+            _atomic_write_text(sources_path, json.dumps(sources, indent=2) + "\n")
+        tmp.replace(path)
+        sources[path.name] = ckpt_sha
+        _atomic_write_text(sources_path, json.dumps(sources, indent=2) + "\n")
+
     fp32_path = out / "model-fp32.onnx"
     prep_path = out / "model-fp32-prep.onnx"
     gather_path = out / "model-gather-i8.onnx"
     dyn_path = out / "model-dynamic-i8.onnx"
     static_path = out / "model-static-i8.onnx"
 
-    if not (same_source and fp32_path.exists() and fp32_path.stat().st_size > 0):
+    if not _is_current(fp32_path):
         ex = ["short alert text", "a longer alert message with extra tokens for dynamic padding verification"]
         tok_dummy = tokenizer(ex, padding=True, truncation=True, max_length=64, return_tensors="pt")
         fp32_tmp = fp32_path.with_suffix(".onnx.tmp")
         export_fp32_graph(model, fp32_tmp, tok_dummy["input_ids"], tok_dummy["attention_mask"], opset=args.opset)
-        fp32_tmp.replace(fp32_path)
-        _atomic_write_text(stamp_path, ckpt_sha + "\n")
+        _publish(fp32_tmp, fp32_path)
     else:
         print(f"Resumed: keeping existing {fp32_path.name}", flush=True)
 
-    val_rows = [json.loads(line) for line in Path(args.val_templates).open(encoding="utf-8") if line.strip()]
+    val_rows = [json.loads(line) for line in val_templates.open(encoding="utf-8") if line.strip()]
     encoded_val = []
     for r in val_rows:
         tok = preprocessor.smart_tokenize(preprocessor.mask_message(r["raw_message"]), tokenizer)
@@ -290,24 +307,24 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
     want_static = want_all or args.quant_mode == "static-i8"
 
     if want_gather:
-        if not (same_source and gather_path.exists() and gather_path.stat().st_size > 0):
+        if not _is_current(gather_path):
             tmp_g = gather_path.with_suffix(".onnx.tmp")
             quantize_dynamic(fp32_path, tmp_g, weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])
-            tmp_g.replace(gather_path)
+            _publish(tmp_g, gather_path)
         else:
             print(f"Resumed: keeping existing {gather_path.name}", flush=True)
 
     if want_dyn:
-        if not (same_source and dyn_path.exists() and dyn_path.stat().st_size > 0):
+        if not _is_current(dyn_path):
             tmp_d = dyn_path.with_suffix(".onnx.tmp")
             quantize_dynamic(fp32_path, tmp_d, weight_type=QuantType.QInt8)
-            tmp_d.replace(dyn_path)
+            _publish(tmp_d, dyn_path)
         else:
             print(f"Resumed: keeping existing {dyn_path.name}", flush=True)
 
     static_ok = False
     if want_static:
-        static_ok = same_source and static_path.exists() and static_path.stat().st_size > 0
+        static_ok = _is_current(static_path)
         if not static_ok:
             try:
                 quant_pre_process(str(fp32_path), str(prep_path))
@@ -325,7 +342,7 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
                     activation_type=QuantType.QUInt8,
                     weight_type=QuantType.QInt8,
                 )
-                tmp_s.replace(static_path)
+                _publish(tmp_s, static_path)
                 static_ok = True
             except Exception as err:
                 print(f"WARN: static quantization skipped ({err})", flush=True)
@@ -342,8 +359,8 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
     has_kind = np.array([idx >= 0 for idx in kind_idx])
     kind_truth = np.array([idx for idx in kind_idx if idx >= 0])
     issue_pairs = (
-        [json.loads(line) for line in Path(args.val_issue_pairs).open(encoding="utf-8") if line.strip()]
-        if args.val_issue_pairs and Path(args.val_issue_pairs).exists()
+        [json.loads(line) for line in val_issue_pairs.open(encoding="utf-8") if line.strip()]
+        if val_issue_pairs and val_issue_pairs.exists()
         else []
     )
 
@@ -388,7 +405,7 @@ def export_and_evaluate(args: argparse.Namespace) -> None:
         print(path.name, json.dumps(entry), flush=True)
 
     stride = max(len(val_rows) // 40, 1)
-    parity_target = gather_path if gather_path.exists() else candidates[-1]
+    parity_target = gather_path if gather_path in candidates else candidates[-1]
     parity_sess = make_ort_session(parity_target)
     expected = []
     for r in val_rows[::stride][:40]:
@@ -460,7 +477,7 @@ def main() -> None:
         default=str(cfg.get("quant_mode", "all")),
         help="Quantization variant(s) to build (default: all).",
     )
-    p.add_argument("--resume", action="store_true", help="Reuse existing ONNX files if best_model.pt SHA-256 matches.")
+    p.add_argument("--resume", action="store_true", help="Reuse the ONNX files that were made from this best_model.pt.")
     args = p.parse_args()
     if args.smoke_export:
         _smoke_export()

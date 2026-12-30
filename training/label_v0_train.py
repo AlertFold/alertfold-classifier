@@ -16,6 +16,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from paths import safe_path
 from run_labeling import (
     PROMPTS_DIR,
     DecisionLabel,
@@ -62,6 +63,9 @@ def main() -> int:
     p.add_argument("--parallel", type=int, default=16)
     p.add_argument("--limit", type=int, default=0)
     args = p.parse_args()
+    args.input = safe_path(args.input)
+    args.cache = safe_path(args.cache)
+    args.out = safe_path(args.out)
 
     rows = [json.loads(l) for l in args.input.read_text(encoding="utf-8").splitlines() if l.strip()]
     if args.limit > 0:

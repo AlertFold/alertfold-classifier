@@ -69,6 +69,8 @@ def aggregate_votes(
     human_override: AnnotatorResult | None = None,
 ) -> AggregationOutcome:
     """Aggregate N annotator results with weighted voting, human overrides, and split routing."""
+    if not panel.human_overrides:
+        human_override = None
     if not results and human_override is None:
         return AggregationOutcome(
             status="no_votes",
@@ -98,7 +100,9 @@ def aggregate_votes(
 
     soft_probs = blend_soft_probs(results, weights, choices, blend_mode=panel.blend_mode)
 
-    if human_override is not None and panel.human_overrides:
+    if human_override is not None:
+        # The blended distribution is a training target: it must not keep teaching a rejected label.
+        # The model distributions stay available in `proposals`.
         return AggregationOutcome(
             status="consensus",
             winning_label=human_override.label,
@@ -106,7 +110,7 @@ def aggregate_votes(
             consensus_ratio=1.0,
             vote_counts=dict(vote_counts),
             weighted_votes=weighted_votes,
-            soft_probs=soft_probs,
+            soft_probs={human_override.label: 1.0},
             needs_arbiter=False,
             reason="human",
             proposals=dict(results),

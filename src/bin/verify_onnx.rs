@@ -61,6 +61,8 @@ struct VerifyReport {
     max_norm_err: f64,
     max_kind_prob_diff: f64,
     max_nature_prob_diff: f64,
+    /// `passed`, `failed`, or `skipped` when there was no tokenizer to compare with.
+    parity: &'static str,
     parity_passed: bool,
     latency_48: LatencyStats,
     latency_256: LatencyStats,
@@ -188,6 +190,29 @@ fn max_abs_diff(a: &[f32], b: &[f32]) -> f64 {
         .fold(0.0_f64, f64::max)
 }
 
+/// Checked before any metric: `zip` ignores missing values, and `max` and `min` ignore NaN.
+fn check_outputs(
+    dedup_emb: &[f32],
+    issue_emb: &[f32],
+    kind_logits: &[f32],
+    row: &ExpectedRow,
+) -> Result<(), Error> {
+    for (name, output, expected) in [
+        ("dedup_emb", dedup_emb, &row.dedup_emb),
+        ("issue_emb", issue_emb, &row.issue_emb),
+        ("kind_logits", kind_logits, &row.kind_probs),
+    ] {
+        if output.len() != expected.len() {
+            let (got, want) = (output.len(), expected.len());
+            return Err(format!("{name} has {got} values, expected.json has {want}").into());
+        }
+        if !output.iter().chain(expected).all(|v| v.is_finite()) {
+            return Err(format!("{name} has a value that is not finite").into());
+        }
+    }
+    Ok(())
+}
+
 fn percentile(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
         return 0.0;
@@ -248,6 +273,9 @@ fn main() -> Result<(), Error> {
 
     let manifest: Manifest = serde_json::from_slice(&std::fs::read(&manifest_path)?)?;
     let expected: Vec<ExpectedRow> = serde_json::from_slice(&std::fs::read(&expected_path)?)?;
+    if expected.is_empty() {
+        return Err(format!("{} has no rows to compare", expected_path.display()).into());
+    }
     let mut session = build_session(&model_path)?;
 
     let (tokenizer, tok_mode): (Option<Tokenizer>, String) = if tok_path.exists() {
@@ -297,29 +325,35 @@ fn main() -> Result<(), Error> {
         let (_, issue_emb) = outputs["issue_emb"].try_extract_tensor::<f32>()?;
         let (_, kind_logits) = outputs["kind_logits"].try_extract_tensor::<f32>()?;
 
+        check_outputs(dedup_emb, issue_emb, kind_logits, row)?;
         max_norm = max_norm.max(l2_norm_err(dedup_emb)).max(l2_norm_err(issue_emb));
         if tokenizer.is_some() {
             let kind_probs = softmax(kind_logits);
             let nat_probs = rollup_nature_probs(&kind_probs, &manifest);
+            if nat_probs.len() != row.nature_probs.len() {
+                return Err("expected.json and manifest.json don't have the same natures".into());
+            }
             dedup_min_cos = dedup_min_cos.min(cosine(dedup_emb, &row.dedup_emb));
             issue_min_cos = issue_min_cos.min(cosine(issue_emb, &row.issue_emb));
             max_kind_diff = max_kind_diff.max(max_abs_diff(&kind_probs, &row.kind_probs));
             max_nature_diff = max_nature_diff.max(max_abs_diff(&nat_probs, &row.nature_probs));
-        } else if dedup_emb.len() != row.dedup_emb.len()
-            || issue_emb.len() != row.issue_emb.len()
-            || kind_logits.len() != row.kind_probs.len()
-        {
-            return Err("output tensor shape mismatch against expected.json".into());
         }
         rows_checked += 1;
     }
 
-    let parity_ok = max_norm <= args.max_norm_err
-        && (tokenizer.is_none()
-            || (dedup_min_cos >= args.min_cos
-                && issue_min_cos >= args.min_cos
-                && max_kind_diff <= args.max_prob_diff
-                && max_nature_diff <= args.max_prob_diff));
+    let norm_ok = max_norm <= args.max_norm_err;
+    let parity = if tokenizer.is_none() && norm_ok {
+        "skipped"
+    } else if norm_ok
+        && dedup_min_cos >= args.min_cos
+        && issue_min_cos >= args.min_cos
+        && max_kind_diff <= args.max_prob_diff
+        && max_nature_diff <= args.max_prob_diff
+    {
+        "passed"
+    } else {
+        "failed"
+    };
 
     let lat48 = benchmark_seq(&mut session, 48, args.warmup, args.bench_iters)?;
     let lat256 = benchmark_seq(&mut session, 256, args.warmup, args.bench_iters)?;
@@ -335,7 +369,8 @@ fn main() -> Result<(), Error> {
         max_norm_err: max_norm,
         max_kind_prob_diff: max_kind_diff,
         max_nature_prob_diff: max_nature_diff,
-        parity_passed: parity_ok,
+        parity,
+        parity_passed: parity == "passed",
         latency_48: lat48,
         latency_256: lat256,
         warnings,
@@ -362,10 +397,7 @@ fn main() -> Result<(), Error> {
         "  latency 256 tok      : p50={:.2}ms  p95={:.2}ms  p99={:.2}ms ({} iters)",
         report.latency_256.p50_ms, report.latency_256.p95_ms, report.latency_256.p99_ms, report.latency_256.iters
     );
-    println!(
-        "VERDICT: {}",
-        if report.parity_passed { "PASS" } else { "FAIL" }
-    );
+    println!("VERDICT: parity {}", report.parity);
 
     if let Some(out) = args.out_json {
         if let Some(parent) = out.parent() {
@@ -374,8 +406,31 @@ fn main() -> Result<(), Error> {
         std::fs::write(&out, serde_json::to_string_pretty(&report)? + "\n")?;
     }
 
-    if !report.parity_passed {
+    if report.parity == "failed" {
         return Err("numerical parity gate failed".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ExpectedRow, check_outputs};
+
+    #[test]
+    fn refuses_outputs_that_the_metrics_would_ignore() {
+        let row = ExpectedRow {
+            text: String::new(),
+            dedup_emb: vec![1.0, 0.0],
+            issue_emb: vec![0.0, 1.0],
+            kind_probs: vec![0.5, 0.5],
+            nature_probs: vec![1.0],
+        };
+        let good = [1.0, 0.0];
+        assert!(check_outputs(&good, &good, &good, &row).is_ok());
+        for bad in [&[1.0, f32::NAN][..], &[f32::INFINITY, 0.0], &[1.0, 0.0, 0.0], &[1.0]] {
+            assert!(check_outputs(bad, &good, &good, &row).is_err());
+            assert!(check_outputs(&good, bad, &good, &row).is_err());
+            assert!(check_outputs(&good, &good, bad, &row).is_err());
+        }
+    }
 }

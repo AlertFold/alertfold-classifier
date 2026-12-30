@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from panel_labeler.adapters import build_adapter
-from panel_labeler.cache import JsonlCache
+from panel_labeler.cache import JsonlCache, resolve_item_hash
 from panel_labeler.config import LabelerConfig, apply_panel_overrides, load_config
 from panel_labeler.engine import PanelEngine
 from panel_labeler.estimator import DEFAULT_MODELS_CACHE, estimate_panel_cost, load_models_dev
@@ -122,23 +122,34 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
     )
     print(json.dumps(stats, indent=2))
+    if engine.stopped:
+        print("Interrupted: run again with the same cache to finish.", file=sys.stderr)
+        return 130
+    if stats["errors"] > args.max_errors:
+        print(
+            f"{stats['errors']} annotation call(s) failed (--max-errors {args.max_errors}). "
+            "Successful ones are cached: run again to retry only the failures.",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
-def cmd_stats(args: argparse.Namespace) -> int:
+def cmd_stats(args: argparse.Namespace) -> None:
     cache = JsonlCache(args.cache)
     entries = cache.all_entries()
     if not entries:
         print(f"No cache entries in {args.cache}")
-        return 0
+        return
 
     by_ann: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    by_item: dict[str, dict[str, str]] = defaultdict(dict)
+    # Votes are only comparable under the same prompt.
+    by_item: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
     for rec in entries:
         ann = str(rec["annotator_name"])
         by_ann[ann].append(rec)
         if not rec.get("is_arbiter"):
-            by_item[str(rec["item_hash"])][ann] = str(rec["result"]["label"])
+            by_item[(str(rec["item_hash"]), str(rec["prompt_tag"]))][ann] = str(rec["result"]["label"])
 
     print(f"Cache: {args.cache} | entries={len(entries):,} | corrupt_skipped={cache.skipped_corrupt}")
     print("\n=== Per-Annotator Summary ===")
@@ -165,11 +176,11 @@ def cmd_stats(args: argparse.Namespace) -> int:
                     pct = 100.0 * sum(1 for x, y in shared if x == y) / len(shared)
                     row += f"{pct:>12.1f}%"
             print(row)
-    return 0
 
 
 def cmd_export_review(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
+    apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
     items = _load_jsonl(Path(args.input), limit=args.limit)
     cache = JsonlCache(args.cache)
     queue = build_review_queue(
@@ -193,6 +204,7 @@ def cmd_import_review(args: argparse.Namespace) -> int:
 
 def cmd_review(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
+    apply_panel_overrides(cfg, annotators=args.annotators, arbiter=args.arbiter)
     items = _load_jsonl(Path(args.input), limit=args.limit)
     cache = JsonlCache(args.cache)
     queue = build_review_queue(
@@ -272,7 +284,9 @@ def cmd_sample(args: argparse.Namespace) -> int:
     print(json.dumps(run_stats, indent=2))
 
     # Print real measured token, reasoning-token, latency, and USD cost table.
-    usage_rows, actual_grand = summarize_actual_usage_and_cost(cfg, cache, catalog)
+    usage_rows, actual_grand = summarize_actual_usage_and_cost(
+        cfg, cache, catalog, item_hashes={resolve_item_hash(it) for it in items}
+    )
     print("\n=== Measured Tokens, Reasoning & Cost ===")
     print(f"{'Annotator':<26} {'N':>4} {'Avg In':>8} {'Avg Cache':>9} {'Avg Out':>8} {'Avg Reas':>9} {'Avg ms':>8} {'Actual $':>10}")
     print("-" * 92)
@@ -325,6 +339,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--out-all", default=None, help="Write per-item joined snapshot with every annotator proposal + arbiter.")
     pr.add_argument("--limit", type=int, default=None)
     pr.add_argument("--progress-every", type=int, default=50)
+    pr.add_argument("--max-errors", type=int, default=0, help="Failed annotation calls to tolerate before exiting with 1.")
     pr.set_defaults(func=cmd_run)
 
     ps = sub.add_parser("stats", help="Summarize cache agreement matrix, labels, and latency.")
@@ -336,6 +351,8 @@ def build_parser() -> argparse.ArgumentParser:
     px.add_argument("--input", required=True)
     px.add_argument("--cache", required=True)
     px.add_argument("--out", required=True)
+    px.add_argument("--annotators", default=None, help="Panel used for `run`, when it was overridden there.")
+    px.add_argument("--arbiter", default=None, help="Override arbiter name (or 'none').")
     px.add_argument("--filter", choices=["splits", "priority", "low-confidence", "all"], default="all")
     px.add_argument("--audit-pct", type=float, default=0.0)
     px.add_argument("--max-items", type=int, default=None)
@@ -353,6 +370,8 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--config", required=True)
     pv.add_argument("--input", required=True)
     pv.add_argument("--cache", required=True)
+    pv.add_argument("--annotators", default=None, help="Panel used for `run`, when it was overridden there.")
+    pv.add_argument("--arbiter", default=None, help="Override arbiter name (or 'none').")
     pv.add_argument("--filter", choices=["splits", "priority", "low-confidence", "all"], default="all")
     pv.add_argument("--audit-pct", type=float, default=0.0)
     pv.add_argument("--reviewer", default="human")
@@ -383,7 +402,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    sys.exit(args.func(args))
+    sys.exit(args.func(args) or 0)
 
 
 if __name__ == "__main__":

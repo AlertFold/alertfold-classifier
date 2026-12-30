@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from paths import safe_path
+
 ROOT = Path(__file__).resolve().parent.parent
 MODELS_DEV_URL = "https://models.dev/api.json"
 DEFAULT_CACHE_PATH = Path.home() / ".cache/alertfold-classifier/models_dev_api.json"
@@ -587,8 +589,8 @@ def compute_all_estimates(
     synth_in_tokens: int,
     synth_out_tokens: int,
 ) -> list[RoleEstimate]:
-    # User message wrapper + template + 2 examples adds roughly ~20 tokens beyond raw text.
-    ann_user_tokens = avg_alert_tokens * 2.0 + 20.0
+    # render_decision_user sends the template and 2 examples, and ~20 tokens around them.
+    ann_user_tokens = avg_alert_tokens * 3.0 + 20.0
     arb_calls = int(round(n_templates * (disagree_pct / 100.0)))
     arb_user_tokens = ann_user_tokens + 250.0
     arb_out_tokens = max(out_tokens, 160)
@@ -624,7 +626,7 @@ def main() -> None:
 
     texts_path = resolve_texts_path(args.texts)
     stats = measure_dataset(texts_path)
-    raw_catalog = load_models_dev(Path(args.cache), refresh=args.refresh)
+    raw_catalog = load_models_dev(safe_path(args.cache), refresh=args.refresh)
     catalog, skipped_unpriced = parse_catalog(raw_catalog)
 
     print(

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from log_preprocessor import LogPreprocessor, LogRecord, template_hash
+from paths import safe_path
 
 
 def adapt_row(row: dict[str, Any], pp: LogPreprocessor) -> dict[str, Any]:
@@ -74,7 +75,7 @@ def main() -> None:
         print("adapt_texts self-test OK")
         return
 
-    n = adapt_file(Path(args.input), Path(args.output), taken_only=args.taken_only)
+    n = adapt_file(safe_path(args.input), safe_path(args.output), taken_only=args.taken_only)
     print(f"Wrote {n} unique scrubbed templates to {args.output}")
 
 

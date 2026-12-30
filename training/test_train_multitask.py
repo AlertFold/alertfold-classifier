@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
+import json
 import math
+import tempfile
 import unittest
+from pathlib import Path
 
 import torch
 import torch.nn.functional as F
 
-from train_multitask import CoSENTLoss
+from train_multitask import CoSENTLoss, train
 
 
 def _pair_with_cosine(cos_target: float) -> tuple[torch.Tensor, torch.Tensor]:
@@ -81,6 +87,61 @@ class TestCoSENTAnchorLoss(unittest.TestCase):
         b_step = b.detach() - 0.5 * b.grad
         raw_after = (F.normalize(a_step, p=2, dim=-1) * F.normalize(b_step, p=2, dim=-1)).sum(dim=-1)
         self.assertTrue(torch.all(raw_after < raw_before))
+
+
+class TestTrain(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+
+    def _write(self, name: str, rows: list[dict]) -> Path:
+        path = self.dir / name
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        return path
+
+    def _args(self, **changes: object) -> argparse.Namespace:
+        templates = [{"raw_message": f"service {i} is down", "kind": "down", "nature": "outage"} for i in range(4)]
+        pairs = [{"a": f"disk {i} full", "b": f"disk {i} is full", "score": s} for i, s in enumerate((1.0, 0.0, 0.75))]
+        files = {
+            f"{split}_{kind}": self._write(f"{split}_{kind}.jsonl", rows)
+            for split in ("train", "val")
+            for kind, rows in (("templates", templates), ("dedup_pairs", pairs), ("issue_pairs", pairs))
+        }
+        options = dict(
+            seed=1, model_name="tiny-dummy", revision=None, pooling="mean", attn_impl="sdpa", proj_dim=128,
+            max_length=32, head_tokens=20, tail_tokens=10, epochs=1, batch_size=4, num_workers=0,
+            backbone_lr=1e-3, head_lr=1e-3, issue_weight=1.0, dedup_weight=1.0, issue_anchor_weight=0.1,
+            dedup_anchor_weight=0.0, nature_weight=1.0, kind_weight=1.0, max_class_weight=3.0,
+            scale_cosent_by_batch=True, resume=False, max_steps=0, dummy_backbone=True, smoke_overfit=False,
+            output_dir=self.dir / "out",
+        )
+        return argparse.Namespace(**(options | files | changes))
+
+    def _train(self, args: argparse.Namespace) -> str:
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            train(args)
+        return printed.getvalue()
+
+    def test_trains_on_fewer_pairs_than_a_batch(self) -> None:
+        self.assertIn("Epoch 1/1", self._train(self._args()))
+        self.assertTrue((self.dir / "out/last_checkpoint.pt").exists())
+
+    def test_says_which_file_is_empty(self) -> None:
+        args = self._args(train_dedup_pairs=self._write("none.jsonl", []))
+        with self.assertRaisesRegex(ValueError, "none.jsonl has no rows"):
+            train(args)
+
+    def test_resumes_only_the_same_training(self) -> None:
+        self._train(self._args())
+        self.assertIn("Resumed from", self._train(self._args(resume=True)))
+        with self.assertRaisesRegex(ValueError, "another epochs"):
+            self._train(self._args(resume=True, epochs=2))
+        changed = self._args(resume=True)
+        with changed.train_templates.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"raw_message": "new", "kind": "down", "nature": "outage"}) + "\n")
+        with self.assertRaisesRegex(ValueError, "another train_templates"):
+            self._train(changed)
 
 
 if __name__ == "__main__":

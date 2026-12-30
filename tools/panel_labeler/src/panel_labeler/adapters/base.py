@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from panel_labeler.config import AnnotatorConfig, TaskConfig
 
 _FENCE_START_RE = re.compile(r"^```(?:json)?\s*", re.IGNORECASE)
-_FENCE_END_RE = re.compile(r"\s*```$")
+_FENCE = "```"
 
 
 class AnnotatorResult(BaseModel):
@@ -42,7 +42,8 @@ def strip_fenced_json(text: str) -> str:
     """Strip optional markdown code fences and extract the outermost JSON object."""
     cleaned = text.strip()
     cleaned = _FENCE_START_RE.sub("", cleaned)
-    cleaned = _FENCE_END_RE.sub("", cleaned)
+    if cleaned.endswith(_FENCE):
+        cleaned = cleaned[: -len(_FENCE)].rstrip()
     start = cleaned.find("{")
     end = cleaned.rfind("}")
     if start != -1 and end != -1 and end > start:
@@ -94,7 +95,7 @@ def extract_choice_logprobs(logprobs_content: Any, choices: list[str]) -> dict[s
         if ctok in choice_set:
             matched = ctok
         else:
-            pref = [c for c in choices if c.startswith(ctok) and len(ctok) >= 3]
+            pref = [c for c in choices if ctok and c.startswith(ctok)]
             matched = pref[0] if len(pref) == 1 else ""
         if matched:
             w = math.exp(float(lp))
@@ -103,6 +104,17 @@ def extract_choice_logprobs(logprobs_content: Any, choices: list[str]) -> dict[s
     if not raw_weights:
         return None
     return normalize_probs(raw_weights, choices)
+
+
+def _parse_drop_item(value: Any) -> bool:
+    """Accept booleans and their textual spelling; truthiness would read "false" as True."""
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+        return value.strip().lower() == "true"
+    raise AdapterError(f"drop_item must be a boolean, got {value!r}", retryable=True)
 
 
 def parse_label_json(
@@ -151,7 +163,7 @@ def parse_label_json(
         latency_ms=round(latency_ms, 2),
         raw_response=raw_response,
         winning_annotator=str(data["winning_annotator"]).strip() if data.get("winning_annotator") else None,
-        drop_item=bool(data.get("drop_item", False)),
+        drop_item=_parse_drop_item(data.get("drop_item")),
     )
 
 

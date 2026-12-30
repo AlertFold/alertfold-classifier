@@ -10,6 +10,7 @@ use regex::{Captures, Regex};
 struct Rules {
     ansi: Regex,
     ws: Regex,
+    uri_password: Regex,
     bearer_jwt: Regex,
     api_secret: Regex,
     email: Regex,
@@ -40,11 +41,12 @@ fn compile(pattern: &str) -> Regex {
 static RULES: LazyLock<Rules> = LazyLock::new(|| Rules {
     ansi: compile(r"\x1b\[[0-9;]*[A-Za-z]"),
     ws: compile(r"\s+"),
+    uri_password: compile(r"(://[^\s:/?#@\x22'<>]*:)[^\s/?#\x22'<>]+@"),
     bearer_jwt: compile(
         r"(?i)\bBearer\s+[A-Za-z0-9._\-+/=]+|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
     ),
     api_secret: compile(
-        r"(?i)\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9_\-]{20,}\b|\bghp_[A-Za-z0-9]{20,}\b|\bglpat-[A-Za-z0-9_\-]{20,}\b|\bxox[baprs]-[A-Za-z0-9\-]{10,}\b|(\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\x22?\s*[=:]\s*[\x22']?)[^\s\x22'&;,}]+",
+        r"(?i)\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9_\-]{20,}\b|\bghp_[A-Za-z0-9]{20,}\b|\bglpat-[A-Za-z0-9_\-]{20,}\b|\bxox[baprs]-[A-Za-z0-9\-]{10,}\b|(\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)[\x22']?\s*[=:]\s*)(?:\x22(?:[^\x22\\\r\n]|\\.)+\x22|'(?:[^'\\\r\n]|\\.)+'|[\x22']?[^\s\x22'&;,}]+)",
     ),
     email: compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
     protect: [
@@ -57,7 +59,7 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| Rules {
         // 100% / 0% checked with boundary helper in `protect_tokens`
         compile(r"(?:100|0)%"),
         // 0 before /<digit> or /<NUM>
-        compile(r"0(?:/(?:\d|<NUM>))"),
+        compile(r"^0/(?:\d|<NUM>)"),
         // standalone 0
         compile(r"0"),
     ],
@@ -77,17 +79,17 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| Rules {
     ipv6_bracket_port: compile(r"\[(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}\]:\d{1,5}"),
     ipv6_bracket: compile(r"\[(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}\]"),
     ipv6_bare: compile(
-        r"(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:|:(?::[0-9a-fA-F]{1,4}){1,7}|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:(?::[0-9a-fA-F]{1,4}){1,6}",
+        r"^(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:|:(?::[0-9a-fA-F]{1,4}){1,7}|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:(?::[0-9a-fA-F]{1,4}){1,6})$",
     ),
     ipv4_port: compile(
         r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d):\d{1,5}\b",
     ),
     ipv4: compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"),
     port_kv: compile(r"(?i)\b(port\s*[=:]?\s*)\d{1,5}\b"),
-    unix_path: compile(r"/(?:[\w.\-]+/)+[\w.\-]+"),
+    unix_path: compile(r"^/(?:[\w.\-]+/)+[\w.\-]+"),
     hex_prefix: compile(r"\b0[xX][0-9a-fA-F]+\b"),
     hex_bare: compile(r"\b[0-9a-fA-F]{12,64}\b"),
-    num: compile(r"-?\d+(?:\.\d+)?"),
+    num: compile(r"^-?\d+(?:\.\d+)?"),
     sentinel: compile(r"\x00P(\d+)\x00"),
 });
 
@@ -107,17 +109,26 @@ fn next_char(s: &str, idx: usize) -> Option<char> {
     s[idx..].chars().next()
 }
 
-/// Scrub ANSI escapes, NUL bytes, credentials (incl. JSON-quoted), tokens, and emails.
+/// Scrub ANSI escapes, NUL bytes, credentials (incl. quoted and in URIs), tokens, and emails.
 pub fn scrub_secrets(text: &str) -> String {
     let r = &*RULES;
     let cleaned = r.ansi.replace_all(text, "").replace('\0', "");
+    let cleaned = r.uri_password.replace_all(&cleaned, "${1}***@");
     let cleaned = r.bearer_jwt.replace_all(&cleaned, "<TOKEN>");
     let cleaned = r.api_secret.replace_all(&cleaned, |caps: &Captures<'_>| {
-        if let Some(prefix) = caps.get(1) {
-            format!("{}<SECRET>", prefix.as_str())
+        let Some(prefix) = caps.get(1) else {
+            return "<SECRET>".to_owned();
+        };
+        // Keeps the key and the quotes around the value.
+        let value = &caps[0][prefix.len()..];
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
+        let opening = quote.map(String::from).unwrap_or_default();
+        let closing = if value.ends_with(&opening) {
+            opening.as_str()
         } else {
-            "<SECRET>".to_owned()
-        }
+            ""
+        };
+        format!("{}{opening}<SECRET>{closing}", prefix.as_str())
     });
     r.email.replace_all(&cleaned, "<EMAIL>").into_owned()
 }
@@ -149,26 +160,61 @@ fn stash(
     out
 }
 
-fn stash_zero_ratio(text: &str, saved: &mut Vec<String>) -> String {
-    let re = &RULES.protect[7];
+/// Replaces what `anchored` (a regex with `^`) finds where `starts` allows it to begin.
+///
+/// `find_iter` can't do this: after a match that a boundary check refuses, it goes on behind that
+/// match, while Python tries again from its next character.
+fn replace_at(
+    text: &str,
+    anchored: &Regex,
+    starts: impl Fn(Option<char>, char) -> bool,
+    keep: impl Fn(&str, usize) -> bool,
+    mut replacement: impl FnMut(&mut String) -> Option<usize>,
+) -> String {
     let mut out = String::with_capacity(text.len());
-    let mut last = 0;
-    for m in re.find_iter(text) {
-        if m.start() < last {
-            continue;
+    let (mut last, mut at, mut before) = (0, 0, None);
+    while let Some(c) = next_char(text, at) {
+        if starts(before, c)
+            && let Some(found) = anchored.find(&text[at..])
+            && keep(text, at + found.end())
+        {
+            out.push_str(&text[last..at]);
+            let used = replacement(&mut out).unwrap_or(found.end());
+            at += used;
+            last = at;
+            before = prev_char(text, at);
+        } else {
+            at += c.len_utf8();
+            before = Some(c);
         }
-        let ok_prev = !matches!(prev_char(text, m.start()), Some(c) if is_word_char(c) || c == '.' || c == '-');
-        if !ok_prev {
-            continue;
-        }
-        // Only stash the leading '0', leaving "/..." intact for <NUM> masking.
-        out.push_str(&text[last..m.start()]);
-        let idx = saved.len();
-        saved.push("0".to_owned());
-        out.push_str(&format!("\0P{idx}\0"));
-        last = m.start() + 1;
     }
     out.push_str(&text[last..]);
+    out
+}
+
+/// Replaces each whole run of hexadecimal digits and colons that is an IPv6 address.
+fn mask_bare_ipv6(text: &str) -> String {
+    let in_address = |c: char| c.is_ascii_hexdigit() || c == ':';
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut before: Option<char> = None;
+    while let Some(start) = rest.find(in_address) {
+        let (gap, tail) = rest.split_at(start);
+        let end = tail.find(|c| !in_address(c)).unwrap_or(tail.len());
+        let (run, after) = tail.split_at(end);
+        out.push_str(gap);
+        before = gap.chars().next_back().or(before);
+        let bad_prev = matches!(before, Some(c) if is_word_char(c) || c == '<');
+        let bad_next = matches!(after.chars().next(), Some(c) if is_word_char(c) || c == '>');
+        if !bad_prev && !bad_next && RULES.ipv6_bare.is_match(run) {
+            out.push_str("<IP>");
+        } else {
+            out.push_str(run);
+        }
+        before = run.chars().next_back();
+        rest = after;
+    }
+    out.push_str(rest);
     out
 }
 
@@ -177,7 +223,8 @@ fn mask_urls(text: &str) -> Cow<'_, str> {
         let matched = caps.get(0).map_or("", |m| m.as_str());
         let trimmed = matched.trim_end_matches(['.', ',', ';', ':', ')', ']', '}', '<', '>']);
         let tail = &matched[trimmed.len()..];
-        if trimmed.ends_with("://") {
+        let scheme = matched.find("://").map_or(0, |at| at + 3);
+        if trimmed.len() <= scheme {
             matched.to_owned()
         } else {
             format!("<URL>{tail}")
@@ -230,7 +277,20 @@ pub fn mask_message(text: &str) -> String {
         |s, start, _| !matches!(prev_char(s, start), Some(c) if is_word_char(c) || c == '.'),
     );
     // 0 before /<digit> or /<NUM>
-    masked = stash_zero_ratio(&masked, &mut saved);
+    masked = replace_at(
+        &masked,
+        &r.protect[7],
+        |before, c| {
+            c == '0' && !matches!(before, Some(b) if is_word_char(b) || matches!(b, '.' | '-'))
+        },
+        |_, _| true,
+        |out| {
+            out.push_str(&format!("\0P{}\0", saved.len()));
+            saved.push("0".to_owned());
+            // Leaves the "/..." for <NUM>.
+            Some(1)
+        },
+    );
     // Standalone 0
     masked = stash(&masked, &r.protect[8], &mut saved, |s, start, end| {
         let bad_prev = matches!(prev_char(s, start), Some(c) if is_word_char(c) || matches!(c, '.' | '-' | ':' | '/'));
@@ -248,21 +308,22 @@ pub fn mask_message(text: &str) -> String {
         .replace_all(&masked, "<IP>:<PORT>")
         .into_owned();
     masked = r.ipv6_bracket.replace_all(&masked, "<IP>").into_owned();
-    masked = replace_with_filter(&masked, &r.ipv6_bare, "<IP>", |s, start, end| {
-        let bad_prev =
-            matches!(prev_char(s, start), Some(c) if is_word_char(c) || c == ':' || c == '<');
-        let bad_next =
-            matches!(next_char(s, end), Some(c) if is_word_char(c) || c == ':' || c == '>');
-        !bad_prev && !bad_next
-    });
+    masked = mask_bare_ipv6(&masked);
     masked = r.ipv4_port.replace_all(&masked, "<IP>:<PORT>").into_owned();
     masked = r.ipv4.replace_all(&masked, "<IP>").into_owned();
     masked = r.port_kv.replace_all(&masked, "${1}<PORT>").into_owned();
-    masked = replace_with_filter(
+    masked = replace_at(
         &masked,
         &r.unix_path,
-        "<PATH>",
-        |s, start, _| !matches!(prev_char(s, start), Some(c) if is_word_char(c) || matches!(c, '<' | '>' | ':')),
+        |before, c| {
+            c == '/'
+                && !matches!(before, Some(b) if is_word_char(b) || matches!(b, '<' | '>' | ':'))
+        },
+        |_, _| true,
+        |out| {
+            out.push_str("<PATH>");
+            None
+        },
     );
     masked = r.hex_prefix.replace_all(&masked, "<HEX>").into_owned();
     masked = replace_with_filter(&masked, &r.hex_bare, "<HEX>", |s, start, end| {
@@ -270,18 +331,22 @@ pub fn mask_message(text: &str) -> String {
             .bytes()
             .any(|b| matches!(b, b'a'..=b'f' | b'A'..=b'F'))
     });
-    masked = replace_with_filter(&masked, &r.num, "<NUM>", |s, start, end| {
-        let bad_prev =
-            matches!(prev_char(s, start), Some(c) if is_word_char(c) || c == '<' || c == '\0');
-        if bad_prev {
-            return false;
-        }
-        let after = &s[end..];
-        if has_num_unit_suffix(after) {
-            return true;
-        }
-        !matches!(next_char(s, end), Some(c) if is_word_char(c) || matches!(c, '.' | '>' | '\0'))
-    });
+    masked = replace_at(
+        &masked,
+        &r.num,
+        |before, c| {
+            (c == '-' || c.is_numeric())
+                && !matches!(before, Some(b) if is_word_char(b) || b == '<' || b == '\0')
+        },
+        |s, end| {
+            has_num_unit_suffix(&s[end..])
+                || !matches!(next_char(s, end), Some(c) if is_word_char(c) || matches!(c, '.' | '>' | '\0'))
+        },
+        |out| {
+            out.push_str("<NUM>");
+            None
+        },
+    );
 
     let restored = r.sentinel.replace_all(&masked, |caps: &Captures<'_>| {
         caps.get(1)

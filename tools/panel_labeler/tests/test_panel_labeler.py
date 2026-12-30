@@ -435,7 +435,7 @@ def test_human_override_and_review_queue_roundtrip(tmp_path: Path) -> None:
         panel=panel,
     )
 
-    # 1. Human override precedence in aggregator: skips arbiter & preserves blended model soft_probs
+    # 1. Human override precedence in aggregator: skips arbiter & replaces the soft target the reviewer rejected
     model_votes = {
         "a": AnnotatorResult(label="down", probs={"down": 0.6, "errors": 0.4}, rationale="r1"),
         "b": AnnotatorResult(label="errors", probs={"down": 0.2, "errors": 0.8}, rationale="r2"),
@@ -445,7 +445,8 @@ def test_human_override_and_review_queue_roundtrip(tmp_path: Path) -> None:
     assert out_h.status == "consensus" and out_h.reason == "human"
     assert out_h.winning_label == "slow" and out_h.secondary == "degradation"
     assert not out_h.needs_arbiter
-    assert abs(out_h.soft_probs["down"] - 0.4) < 1e-4 and abs(out_h.soft_probs["errors"] - 0.6) < 1e-4
+    assert out_h.soft_probs == {"slow": 1.0}
+    assert out_h.proposals["a"].probs == {"down": 0.6, "errors": 0.4}
 
     # 2. Review queue prioritization + --audit-pct + skip already human-reviewed items
     items = [

@@ -22,6 +22,14 @@ def compute_item_hash(text: str) -> str:
     return hashlib.sha256(norm.encode("utf-8")).hexdigest()[:16]
 
 
+def resolve_item_text(item: dict[str, Any]) -> str:
+    return str(item.get("text") or item.get("masked_template") or item.get("raw_message") or "")
+
+
+def resolve_item_hash(item: dict[str, Any]) -> str:
+    return str(item.get("item_hash") or item.get("template_hash") or compute_item_hash(resolve_item_text(item)))
+
+
 CacheKey = tuple[str, str, str]  # (item_hash, annotator_name, prompt_tag)
 
 
@@ -43,8 +51,37 @@ class JsonlCache:
         self.path = Path(path)
         self._lock = threading.Lock()
         self._entries: dict[CacheKey, dict[str, Any]] = {}
+        # Human reviews by (item_hash, prompt_tag), then reviewer, oldest write first.
+        self._human: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
         self.skipped_corrupt = 0
         self._load()
+
+    def _store(self, key: CacheKey, rec: dict[str, Any]) -> None:
+        self._entries[key] = rec
+        item_hash, annotator, prompt_tag = key
+        if is_human_annotator(annotator) and "result" in rec:
+            reviews = self._human.setdefault((item_hash, prompt_tag), {})
+            reviews.pop(annotator, None)
+            reviews[annotator] = rec
+
+    def _remove(self, key: CacheKey) -> None:
+        self._entries.pop(key, None)
+        item_hash, annotator, prompt_tag = key
+        self._human.get((item_hash, prompt_tag), {}).pop(annotator, None)
+
+    def _append(self, rec: dict[str, Any]) -> None:
+        """Append one durable line; the caller holds the lock."""
+        data = (json.dumps(rec, ensure_ascii=False) + "\n").encode("utf-8")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a+b") as f:
+            # An interrupted write leaves a tail without a newline: end it, or it would swallow this record.
+            if f.seek(0, os.SEEK_END) > 0:
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b"\n":
+                    data = b"\n" + data
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
 
     def _load(self) -> None:
         if not self.path.exists():
@@ -64,18 +101,23 @@ class JsonlCache:
                     self.skipped_corrupt += 1
                     continue
                 if rec.get("tombstone"):
-                    self._entries.pop(key, None)
+                    self._remove(key)
                 else:
-                    self._entries[key] = rec
+                    self._store(key, rec)
         if self.skipped_corrupt:
             print(
                 f"WARN: skipped {self.skipped_corrupt} malformed/partial line(s) in {self.path}",
                 file=sys.stderr,
             )
 
-    def get(self, item_hash: str, annotator_name: str, prompt_tag: str) -> AnnotatorResult | None:
+    def get_record(self, item_hash: str, annotator_name: str, prompt_tag: str) -> dict[str, Any] | None:
+        """The stored record itself, with its `fingerprint` and `created_at`."""
         rec = self._entries.get((item_hash, annotator_name, prompt_tag))
-        if rec is None or "result" not in rec:
+        return rec if rec is not None and "result" in rec else None
+
+    def get(self, item_hash: str, annotator_name: str, prompt_tag: str) -> AnnotatorResult | None:
+        rec = self.get_record(item_hash, annotator_name, prompt_tag)
+        if rec is None:
             return None
         return AnnotatorResult.model_validate(rec["result"])
 
@@ -83,10 +125,9 @@ class JsonlCache:
         """Return the latest human review `(annotator_name, AnnotatorResult)` for `(item_hash, prompt_tag)`."""
         match: tuple[str, dict[str, Any]] | None = None
         with self._lock:
-            for (ih, ann, pt), rec in self._entries.items():
-                if ih == item_hash and pt == prompt_tag and is_human_annotator(ann) and "result" in rec:
-                    if match is None or str(rec.get("created_at", "")) >= str(match[1].get("created_at", "")):
-                        match = (ann, rec)
+            for ann, rec in self._human.get((item_hash, prompt_tag), {}).items():
+                if match is None or str(rec.get("created_at", "")) >= str(match[1].get("created_at", "")):
+                    match = (ann, rec)
         if match is None:
             return None
         return match[0], AnnotatorResult.model_validate(match[1]["result"])
@@ -101,14 +142,9 @@ class JsonlCache:
             "tombstone": True,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-        line = json.dumps(rec, ensure_ascii=False) + "\n"
         with self._lock:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(line)
-                f.flush()
-                os.fsync(f.fileno())
-            self._entries.pop(key, None)
+            self._append(rec)
+            self._remove(key)
 
     def has(self, item_hash: str, annotator_name: str, prompt_tag: str) -> bool:
         return (item_hash, annotator_name, prompt_tag) in self._entries
@@ -122,6 +158,7 @@ class JsonlCache:
         *,
         is_arbiter: bool = False,
         extra: dict[str, Any] | None = None,
+        fingerprint: str | None = None,
     ) -> None:
         rec: dict[str, Any] = {
             "item_hash": item_hash,
@@ -133,15 +170,12 @@ class JsonlCache:
         }
         if extra:
             rec["extra"] = extra
+        if fingerprint:
+            rec["fingerprint"] = fingerprint
         key: CacheKey = (item_hash, annotator_name, prompt_tag)
-        line = json.dumps(rec, ensure_ascii=False) + "\n"
         with self._lock:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(line)
-                f.flush()
-                os.fsync(f.fileno())
-            self._entries[key] = rec
+            self._append(rec)
+            self._store(key, rec)
 
     def all_entries(self) -> list[dict[str, Any]]:
         with self._lock:

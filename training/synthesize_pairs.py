@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import random
 import re
 import sys
@@ -24,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from config import SHARED, endpoint
 from log_preprocessor import LogPreprocessor, template_hash
+from paths import append_jsonl, safe_path
 from run_labeling import (
     KIND_LABELS,
     KIND_TO_NATURE,
@@ -359,11 +359,7 @@ def load_synth_cache(path: Path) -> dict[tuple[str, str, str], dict[str, Any]]:
 
 
 def append_synth_cache(path: Path, rec: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        f.flush()
-        os.fsync(f.fileno())
+    append_jsonl(path, rec)
 
 
 def _write_jsonl_atomic(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -669,8 +665,8 @@ def assemble_issue_records(
         attempts = 0
         while added < target_zero and attempts < target_zero * 15:
             attempts += 1
-            ia, ta, _, sa = rng.choice(all_events)
-            ib, tb, _, sb = rng.choice(all_events)
+            ia, ta, _, sa = rng.choice(all_events)  # NOSONAR: repeatable sampling, not a secret
+            ib, tb, _, sb = rng.choice(all_events)  # NOSONAR: repeatable sampling, not a secret
             if ia != ib and _try_add(ta, tb, 0.0, "cross_incident_negative", f"xneg_{ia}__{ib}", f"{sa}|{sb}", []):
                 added += 1
 
@@ -821,7 +817,7 @@ def _build_dedup_seeds(catalog: list[dict[str, str]], count: int, seed: int) -> 
         if t_b == t_a:
             t_b = tools[(idx + 1) % len(tools)]
         fmt_a = by_tool[t_a][(idx // len(tools)) % len(by_tool[t_a])]
-        fmt_b = rng.choice(by_tool[t_b])
+        fmt_b = rng.choice(by_tool[t_b])  # NOSONAR: repeatable sampling, not a secret
         sid = _stable_id("dedup", idx, f"{fmt_a['format_id']}|{fmt_b['format_id']}")
         seeds.append(
             {
@@ -944,7 +940,7 @@ def assemble_issue_cluster_records(
                     dropped_guard += 1
                     continue
                 neg_candidates.append((a, n))
-        rng.shuffle(neg_candidates)
+        rng.shuffle(neg_candidates)  # NOSONAR: repeatable sampling, not a secret
         added_neg = 0
         for a, n in neg_candidates:
             if added_neg >= 6:
@@ -963,8 +959,8 @@ def assemble_issue_cluster_records(
         attempts = 0
         while added_z < target_zero and attempts < target_zero * 15:
             attempts += 1
-            ia, ta, sa = rng.choice(all_inc_events)
-            ib, tb, sb = rng.choice(all_inc_events)
+            ia, ta, sa = rng.choice(all_inc_events)  # NOSONAR: repeatable sampling, not a secret
+            ib, tb, sb = rng.choice(all_inc_events)  # NOSONAR: repeatable sampling, not a secret
             if ia != ib and _try_add(ta, tb, 0.0, "cross_incident_negative", f"xneg_{ia}__{ib}", f"{sa}|{sb}", []):
                 added_z += 1
 
@@ -990,7 +986,7 @@ def _build_issue_seeds(
 ) -> list[dict[str, Any]]:
     rng = random.Random(seed)
     pool = list(catalog)
-    rng.shuffle(pool)
+    rng.shuffle(pool)  # NOSONAR: repeatable sampling, not a secret
     seeds: list[dict[str, Any]] = []
     for idx in range(count):
         archetype = ISSUE_ARCHETYPES[idx % len(ISSUE_ARCHETYPES)]
@@ -1023,6 +1019,10 @@ def _build_issue_seeds(
     return seeds
 
 
+def _has_all_items(parsed: dict[str, Any], seed: dict[str, Any]) -> bool:
+    return len(parsed.get("items") or []) >= seed.get("expected_items", 0)
+
+
 def _run_pool(
     seeds: list[dict[str, Any]],
     *,
@@ -1046,19 +1046,24 @@ def _run_pool(
     model_id = str(model_cfg["model"])
     extra_body = model_cfg.get("body")
     stats = {"total": len(seeds), "cache_hits": 0, "generated": 0, "dropped_malformed": 0}
-    completed: list[dict[str, Any]] = []
+    completed: dict[str, dict[str, Any]] = {}
     todo: list[dict[str, Any]] = []
 
     for s in seeds:
         key = (s["seed_id"], prompt_tag, model_id)
-        if key in cache:
+        if key in cache and _has_all_items(cache[key]["parsed"], s):
             stats["cache_hits"] += 1
-            completed.append(cache[key])
+            completed[s["seed_id"]] = cache[key]
         else:
             todo.append(s)
 
     if todo:
         def _one(s: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+            def _validate(parsed: BaseModel) -> None:
+                post_validator(parsed)
+                if not _has_all_items(parsed.model_dump(), s):
+                    raise ValueError(f"fewer than the {s['expected_items']} items asked for")
+
             try:
                 parsed, raw = _call_structured_chat(
                     url,
@@ -1068,7 +1073,7 @@ def _run_pool(
                     schema,
                     schema_name,
                     validator_cls,
-                    post_validator,
+                    _validate,
                     headers,
                     extra_body,
                     temperature=temperature,
@@ -1094,7 +1099,7 @@ def _run_pool(
                 rec, err = fut.result()
                 if rec is not None:
                     append_synth_cache(cache_path, rec)
-                    completed.append(rec)
+                    completed[rec["seed_id"]] = rec
                     stats["generated"] += 1
                 else:
                     stats["dropped_malformed"] += 1
@@ -1103,7 +1108,8 @@ def _run_pool(
                 if idx % 25 == 0 or idx == len(todo):
                     print(f"  progress {idx}/{len(todo)} (ok={stats['generated']}, drop={stats['dropped_malformed']})", flush=True)
 
-    return completed, stats
+    # In the order of the seeds: which duplicates are dropped later depends on it.
+    return [completed[s["seed_id"]] for s in seeds if s["seed_id"] in completed], stats
 
 
 def main() -> None:
@@ -1133,8 +1139,8 @@ def main() -> None:
     pp = LogPreprocessor()
     if args.mode == "backfill":
         gaps, gap_stats = compute_rare_backfill_stats(
-            [Path(x) for x in args.labeled],
-            Path(args.matched_counts) if args.matched_counts else None,
+            [safe_path(x) for x in args.labeled],
+            safe_path(args.matched_counts) if args.matched_counts else None,
             floor=args.floor,
         )
         total_gap = sum(gaps.values())
@@ -1155,8 +1161,8 @@ def main() -> None:
         )
         if args.check_gaps_only or total_gap == 0:
             return
-        cache_path = Path(args.cache or "data/labels/synth_backfill_cache.jsonl")
-        out_path = Path(args.out or "data/labels/v1_rare_backfill.jsonl")
+        cache_path = safe_path(args.cache or "data/labels/synth_backfill_cache.jsonl")
+        out_path = safe_path(args.out or "data/labels/v1_rare_backfill.jsonl")
         seeds: list[dict[str, Any]] = []
         for kind, deficit in sorted(gaps.items()):
             if deficit <= 0:
@@ -1170,6 +1176,7 @@ def main() -> None:
                         "source_system": f"backfill:{kind}",
                         "seed_formats": [],
                         "kind": kind,
+                        "expected_items": need,
                         "prompt": (
                             f"Generate exactly {need} diverse, realistic, unmasked operational alerts/logs "
                             f"strictly belonging to AlertFold kind `{kind}` (nature `{KIND_TO_NATURE[kind]}`). "
@@ -1221,11 +1228,11 @@ def main() -> None:
         print(json.dumps({"run": st, "wrote_rows": len(rows), "out": str(out_path)}, indent=2))
         return
 
-    catalog = load_format_catalog(Path(args.formats))
+    catalog = load_format_catalog(safe_path(args.formats))
     model_cfg = SHARED["labelers"][args.labeler]
     if args.mode == "dedup":
-        cache_path = Path(args.cache or "data/labels/synth_dedup_cache.jsonl")
-        out_path = Path(args.out or "data/labels/v1_dedup_pairs.jsonl")
+        cache_path = safe_path(args.cache or "data/labels/synth_dedup_cache.jsonl")
+        out_path = safe_path(args.out or "data/labels/v1_dedup_pairs.jsonl")
         seeds = _build_dedup_seeds(catalog, args.count, args.seed)
         sys_p = "You are a senior SRE creating realistic alert deduplication training pairs. Return ONLY valid JSON."
         with endpoint(args.labeler) as (url, headers):
@@ -1253,13 +1260,14 @@ def main() -> None:
         return
 
     # mode == "issue"
-    cache_path = Path(args.cache or "data/labels/synth_issue_cache.jsonl")
-    out_path = Path(args.out or "data/labels/v1_issue_pairs.jsonl")
+    cache_path = safe_path(args.cache or "data/labels/synth_issue_cache.jsonl")
+    out_path = safe_path(args.out or "data/labels/v1_issue_pairs.jsonl")
     real_tpls = None
-    if args.seed_templates and Path(args.seed_templates).exists():
+    seed_templates = safe_path(args.seed_templates) if args.seed_templates else None
+    if seed_templates and seed_templates.exists():
         real_tpls = [
             str(json.loads(ln).get("raw_message") or "")
-            for ln in Path(args.seed_templates).open(encoding="utf-8")
+            for ln in seed_templates.open(encoding="utf-8")
             if ln.strip()
         ]
         real_tpls = [t for t in real_tpls if t]

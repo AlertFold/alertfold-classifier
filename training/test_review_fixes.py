@@ -1,0 +1,152 @@
+"""Regression tests for the path guard, the caches, the splitter and the pair builder (CPU-only)."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import audit_splits as aus
+import build_format_pairs as bfp
+import run_labeling as rl
+import split_dataset as sd
+import synthesize_pairs as sp
+from log_preprocessor import LogPreprocessor, template_hash
+from paths import ROOT, append_jsonl, safe_path
+
+WORDS = ["alpha", "bravo", "delta", "echo", "golf", "hotel", "india", "kilo", "lima", "mike"]
+
+
+class TestPaths(unittest.TestCase):
+    def test_only_known_folders(self) -> None:
+        self.assertEqual(safe_path(Path(ROOT) / "data/x.jsonl"), Path(ROOT) / "data/x.jsonl")
+        for outside in ("/etc/passwd", Path(ROOT) / "../x", ROOT + "-other/x"):
+            with self.assertRaises(ValueError):
+                safe_path(outside)
+
+    def test_append_after_a_cut_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "new/cache.jsonl"
+            append_jsonl(path, {"n": 1})
+            with path.open("a") as f:
+                f.write('{"n": 2')
+            append_jsonl(path, {"n": 3})
+            self.assertEqual(path.read_text().splitlines(), ['{"n": 1}', '{"n": 2', '{"n": 3}'])
+
+
+class TestSplitter(unittest.TestCase):
+    def test_fresh_split_honors_train_pins(self) -> None:
+        rows = [{"raw_message": f"{w} failed", "split_pin": "train"} for w in WORDS]
+        self.assertEqual({k: len(v) for k, v in sd.split_templates(rows).items()}, {"train": 10, "val": 0, "test": 0})
+        with self.assertRaises(ValueError):
+            sd.split_templates([dict(rows[0], service="web")], holdout_services={"web"})
+
+    def test_pairs_follow_the_incident_of_a_template(self) -> None:
+        t2s, i2s = {"known": "test"}, {"inc-golf": "test"}
+        pairs = {"issue_pairs": [
+            {"a": "disk full", "b": "write error", "score": 0.75, "incident_id": "inc-golf"},
+            {"a": "node lost", "b": "pod gone", "score": 0.75, "incident_id": "inc-new"},
+        ]}
+        sd.route_pair_endpoints(pairs, t2s, i2s, val_ratio=0.0, test_ratio=0.0)
+        out = sd.split_and_cap_pairs(pairs["issue_pairs"], t2s, incident_to_split=i2s)
+        self.assertEqual([len(out[s]) for s in ("train", "val", "test")], [1, 0, 1])
+        self.assertEqual(out["test"][0]["incident_id"], "inc-golf")
+
+    def test_marked_synthetic_pairs_only_train(self) -> None:
+        pairs = {"dedup_pairs": [
+            {"a": f"{w} down", "b": f"{w} up", "score": 0.9, "incident_id": f"inc-{w}", "is_synthetic": True} for w in WORDS
+        ]}
+        routed = sd.route_pair_endpoints(pairs, {}, {}, val_ratio=0.3, test_ratio=0.3, pin_synthetic_to_train=True)
+        self.assertEqual(routed, {"train": 20})
+
+    def test_conflicting_locks_never_leak(self) -> None:
+        t2s, i2s = {"x": "train", "y": "test"}, {}
+        pairs = [
+            {"a": "x", "b": "new", "template_hash_a": "x", "template_hash_b": "n", "score": 0.75, "incident_id": "i"},
+            {"a": "y", "b": "new", "template_hash_a": "y", "template_hash_b": "n", "score": 0.75, "incident_id": "i"},
+        ]
+        sd.route_pair_endpoints({"issue_pairs": pairs}, t2s, i2s, val_ratio=0.1, test_ratio=0.1)
+        out = sd.split_and_cap_pairs(pairs, t2s, incident_to_split=i2s)
+        sd.assert_zero_pair_leakage({s: [] for s in out}, {"issue_pairs": out})
+        self.assertEqual([len(out[s]) for s in ("train", "val", "test")], [1, 0, 0])
+
+    def test_audit_sees_the_same_template_as_the_splitter(self) -> None:
+        text = "job 1234 failed on 10.0.0.5"
+        expected = template_hash(LogPreprocessor().mask_message(text))
+        self.assertEqual(aus.extract_template_hash({"text": text})[0], expected)
+        self.assertEqual(aus.extract_pair_hashes({"a": "job 99 failed on 10.0.0.9", "b": {"raw_message": text}})[0], [expected] * 2)
+
+    def test_new_template_of_a_frozen_eval_incident_is_skipped(self) -> None:
+        def row(text: str, inc: str) -> dict:
+            return {"raw_message": text, "kind": "errors", "nature": "degradation", "incident_id": inc}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (("train", "alpha"), ("val", "bravo"), ("test", "delta")):
+                sd._write_jsonl(Path(tmp) / f"{name}_templates.jsonl", [row(text, f"inc-{name}")])
+            new = row("echo", "inc-val")
+            for allow, size in ((False, 1), (True, 2)):
+                splits, _, summary = sd.apply_frozen_splits([new], {}, Path(tmp), allow_eval_updates=allow)
+                self.assertEqual((len(splits["val"]), len(splits["train"])), (size, 1))
+                self.assertEqual(summary["eval_additions_skipped"], int(not allow))
+
+
+class TestPairs(unittest.TestCase):
+    def test_no_pair_is_both_related_and_unrelated(self) -> None:
+        dedup, _, _ = bfp.build_pairs(bfp.DEFAULT_FORMATS_PATH)
+        pp = LogPreprocessor()
+        scores: dict[frozenset[str], set[float]] = {}
+        for pair in dedup:
+            key = frozenset(pp.mask_message(pair[side]) for side in ("a", "b"))
+            scores.setdefault(key, set()).add(pair["score"])
+        self.assertEqual([k for k, v in scores.items() if 0.0 in v and len(v) > 1], [])
+
+    def _pool(self, seeds: list[dict], cache: Path, answers: dict[str, int]) -> list[dict]:
+        def ask(_url, _model, _system, prompt, _schema, _name, cls, validate, *_a, **_k):
+            parsed = cls.model_validate({"items": [{"raw_message": f"{w} failed", "source_hint": "cron"} for w in WORDS[: answers[prompt]]]})
+            validate(parsed)
+            return parsed, {}
+
+        with mock.patch.object(sp, "_call_structured_chat", ask):
+            recs, _ = sp._run_pool(
+                seeds, prompt_tag="t", model_cfg={"model": "m"}, url="", headers={}, system_prompt="", schema={},
+                schema_name="", validator_cls=sp.BackfillBatch, post_validator=lambda b: None, cache_path=cache,
+                parallel=1, temperature=0.0, retries=1,
+            )
+        return recs
+
+    def test_backfill_batches_are_complete_and_in_seed_order(self) -> None:
+        seeds = [{"seed_id": s, "prompt": s, "source_system": "x", "seed_formats": [], "expected_items": 2} for s in "abc"]
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "c.jsonl"
+            append_jsonl(cache, {"seed_id": "a", "prompt_tag": "t", "model_id": "m", "parsed": {"items": []}})
+            append_jsonl(cache, {"seed_id": "c", "prompt_tag": "t", "model_id": "m", "parsed": {"items": [{}, {}]}})
+            recs = self._pool(seeds, cache, {"a": 2, "b": 1})
+            self.assertEqual([r["seed_id"] for r in recs], ["a", "c"])
+            recs = self._pool(seeds, cache, {"b": 3})
+            self.assertEqual([r["seed_id"] for r in recs], ["a", "b", "c"])
+
+
+class TestLabeling(unittest.TestCase):
+    def test_arbitration_is_about_its_proposals(self) -> None:
+        a, b, c = ({"kind": k} for k in ("down", "errors", "slow"))
+        rid = rl.arbitration_id("alert", a, b, ["m1", "m2"])
+        self.assertTrue(rl.answers_arbitration({"request_id": rid}, rid, ["m1", "m2"]))
+        self.assertFalse(rl.answers_arbitration({"request_id": rid}, rl.arbitration_id("alert", a, c, ["m1", "m2"]), ["m1", "m2"]))
+        self.assertTrue(rl.answers_arbitration({"winner_model_id": "m1"}, rid, ["m1", "m2"]))
+        self.assertFalse(rl.answers_arbitration({"winner_model_id": "gone"}, rid, ["m1", "m2"]))
+        self.assertFalse(rl.answers_arbitration(None, rid, ["m1", "m2"]))
+
+    def test_fences_and_guide(self) -> None:
+        for text in ('```json\n{"a": 1}\n```', '{"a": 1}', 'Sure:\n```\n{"a": 1}\n``` \n'):
+            self.assertEqual(json.loads(rl.strip_markdown_fences(text)), {"a": 1})
+        self.assertEqual(len(rl.parse_kinds_guide()[1]), 22)
+
+    def test_pipeline_repeats_from_its_cache(self) -> None:
+        rl._dry_run_check()
+
+
+if __name__ == "__main__":
+    sys.exit(unittest.main())

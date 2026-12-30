@@ -18,6 +18,7 @@ from sklearn.metrics import adjusted_rand_score, f1_score, precision_recall_curv
 from transformers import AutoTokenizer
 
 from log_preprocessor import DrainTemplateExtractor, LogPreprocessor
+from paths import safe_path
 from train_multitask import (
     KIND_LABELS,
     KIND_TO_NATURE,
@@ -293,30 +294,42 @@ def main() -> None:
     p.add_argument("--out", default="eval_report.json")
     args = p.parse_args()
 
+    args.onnx = safe_path(args.onnx)
+    args.tokenizer_dir = safe_path(args.tokenizer_dir) if args.tokenizer_dir else None
+    args.val_templates = safe_path(args.val_templates) if args.val_templates else None
+    args.val_dedup_pairs = safe_path(args.val_dedup_pairs)
+    args.val_issue_pairs = safe_path(args.val_issue_pairs)
+    args.test_templates = safe_path(args.test_templates)
+    args.test_dedup_pairs = safe_path(args.test_dedup_pairs)
+    args.test_issue_pairs = safe_path(args.test_issue_pairs)
+    args.loghub_dir = safe_path(args.loghub_dir) if args.loghub_dir else None
+    args.out = safe_path(args.out)
+
     ev = OnnxAlertFoldEvaluator(args.onnx, args.tokenizer_dir, intra_op_threads=1)
     dedup_thr = calibrate_threshold(ev, args.val_dedup_pairs, "dedup_emb")
     issue_thr = calibrate_threshold(ev, args.val_issue_pairs, "issue_emb")
 
-    kind_temp = 1.0
-    if args.val_templates and Path(args.val_templates).exists():
-        val_rows = [json.loads(ln) for ln in Path(args.val_templates).open(encoding="utf-8") if ln.strip()]
+    mpath = args.onnx.parent / "manifest.json"
+    manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else None
+    # Without new validation data, evaluate with the temperature that the service applies.
+    kind_temp = float((manifest or {}).get("kind_temperature") or 1.0)
+    recalibrate = bool(args.val_templates and args.val_templates.exists())
+    if recalibrate:
+        val_rows = [json.loads(ln) for ln in args.val_templates.open(encoding="utf-8") if ln.strip()]
         val_logits = ev.predict_batch([r["raw_message"] for r in val_rows])["kind_logits"]
         kind_to_id = {k: i for i, k in enumerate(ev.kind_labels)}
         val_y = np.array([kind_to_id.get(r.get("kind", ""), -1) for r in val_rows], dtype=np.int64)
         kind_temp = fit_temperature(val_logits, val_y)
 
-    if args.write_manifest:
-        mpath = Path(args.onnx).parent / "manifest.json"
-        if mpath.exists():
-            manifest = json.loads(mpath.read_text(encoding="utf-8"))
-            manifest["dedup_threshold"] = round(dedup_thr, 4)
-            manifest["issue_threshold"] = round(issue_thr, 4)
-            if args.val_templates:
-                manifest["kind_temperature"] = round(kind_temp, 4)
-            mpath.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if args.write_manifest and manifest is not None:
+        manifest["dedup_threshold"] = round(dedup_thr, 4)
+        manifest["issue_threshold"] = round(issue_thr, 4)
+        if recalibrate:
+            manifest["kind_temperature"] = round(kind_temp, 4)
+        mpath.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     cat = eval_categorization(ev, args.test_templates, temperature=kind_temp)
-    if args.val_templates:
+    if not math.isclose(kind_temp, 1.0) or recalibrate:
         unscaled = eval_categorization(ev, args.test_templates, temperature=1.0)
         cat["kind_temperature"] = round(kind_temp, 4)
         cat["nature_ece_unscaled"] = unscaled["nature_ece"]
@@ -325,7 +338,7 @@ def main() -> None:
     issue = eval_pairs(ev, args.test_issue_pairs, "issue_emb", issue_thr)
 
     report: dict[str, Any] = {"classification": cat, "dedup": dedup, "issue": issue}
-    if args.loghub_dir and Path(args.loghub_dir).exists():
+    if args.loghub_dir and args.loghub_dir.exists():
         report["research_only_loghub_2k"] = eval_loghub_2k_dir(args.loghub_dir)
 
     gates = [
@@ -355,7 +368,7 @@ def main() -> None:
         lh = report["research_only_loghub_2k"]
         print(f"  [DIAGNOSTIC / RESEARCH-ONLY] Loghub-2k  {lh['systems']} systems | GA={lh['macro_ga']:.4f} | ARI={lh['macro_ari']:.4f}")
 
-    Path(args.out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     sys.exit(0 if all_ok else 1)
 
 

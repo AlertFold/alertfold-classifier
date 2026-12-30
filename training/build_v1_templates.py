@@ -16,6 +16,7 @@ from typing import Any
 import rough
 from adapt_texts import adapt_row
 from log_preprocessor import LogPreprocessor, template_hash
+from paths import safe_path
 from taxonomy import KIND_TO_NATURE, NATURE_SET, canonical_nature, sync_row_nature
 
 SOURCE_PRIORITY: dict[str, int] = {
@@ -283,17 +284,17 @@ def main() -> None:
     args = p.parse_args()
 
     rows, stats = merge_templates(
-        texts_jsonl=Path(args.texts) if args.texts else None,
-        existing_paths=[Path(x) for x in args.existing],
-        consensus_paths=[Path(x) for x in args.consensus],
-        auto_resolved_paths=[Path(x) for x in args.auto_resolved],
-        arbitrated_paths=[Path(x) for x in args.arbitrated],
-        panel_override_paths=[Path(x) for x in args.panel_overrides],
-        extra_train_paths=[Path(x) for x in args.extra_train_templates],
-        backfill_paths=[Path(x) for x in args.backfill],
-        qwen_soft_cache_path=Path(args.qwen_soft_cache) if args.qwen_soft_cache else None,
+        texts_jsonl=safe_path(args.texts) if args.texts else None,
+        existing_paths=[safe_path(x) for x in args.existing],
+        consensus_paths=[safe_path(x) for x in args.consensus],
+        auto_resolved_paths=[safe_path(x) for x in args.auto_resolved],
+        arbitrated_paths=[safe_path(x) for x in args.arbitrated],
+        panel_override_paths=[safe_path(x) for x in args.panel_overrides],
+        extra_train_paths=[safe_path(x) for x in args.extra_train_templates],
+        backfill_paths=[safe_path(x) for x in args.backfill],
+        qwen_soft_cache_path=safe_path(args.qwen_soft_cache) if args.qwen_soft_cache else None,
     )
-    out = Path(args.out)
+    out = safe_path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(out.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8") as f:

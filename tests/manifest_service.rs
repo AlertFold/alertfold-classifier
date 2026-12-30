@@ -230,12 +230,5 @@ async fn handles_empty_and_ansi_only_inputs_cleanly() {
         .body(Body::from(json!({"title": ansi_only, "summary": ""}).to_string()))
         .unwrap();
     let resp_ansi = app.oneshot(req_ansi).await.unwrap();
-    assert!(
-        matches!(
-            resp_ansi.status(),
-            StatusCode::OK | StatusCode::UNPROCESSABLE_ENTITY | StatusCode::INTERNAL_SERVER_ERROR
-        ),
-        "unexpected status: {}",
-        resp_ansi.status()
-    );
+    assert_eq!(resp_ansi.status(), StatusCode::UNPROCESSABLE_ENTITY);
 }

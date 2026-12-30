@@ -19,6 +19,7 @@ import onnxruntime as ort
 from transformers import AutoTokenizer
 
 from log_preprocessor import LogPreprocessor, template_hash
+from paths import safe_path
 
 RARE_8_KINDS = frozenset({
     "success",
@@ -125,7 +126,7 @@ def score_candidates(
             {
                 "template_hash": th,
                 "item_hash": th,
-                "text": text,
+                "text": masked,
                 "source": str(row.get("source_system") or row.get("source") or "unknown"),
                 "label": current_label,
                 "v1_pred": top1,
@@ -201,12 +202,12 @@ def select_hard_examples(
 
     # 2. Reserve rare-8 quota next (most ambiguous rare-predicting items).
     if rare_quota > 0:
-        target_rare = min(rare_quota, top_k)
+        rare_picked = sum(1 for item in selected if item["touches_rare_8"])
         for item in ranked:
-            if len(selected) >= target_rare:
+            if rare_picked >= rare_quota or len(selected) >= top_k:
                 break
-            if item["touches_rare_8"]:
-                _accept(item)
+            if item["touches_rare_8"] and _accept(item):
+                rare_picked += 1
 
     # 3. Fill remaining budget strictly by global uncertainty rank.
     for item in ranked:
@@ -311,11 +312,11 @@ def main() -> None:
     p.add_argument("--out-summary", default=None)
     args = p.parse_args()
 
-    rows = [json.loads(ln) for ln in Path(args.input).open(encoding="utf-8") if ln.strip()]
-    excluded = load_human_reviewed_hashes(Path(args.exclude_cache) if args.exclude_cache else None)
+    rows = [json.loads(ln) for ln in safe_path(args.input).open(encoding="utf-8") if ln.strip()]
+    excluded = load_human_reviewed_hashes(safe_path(args.exclude_cache) if args.exclude_cache else None)
     probs, kind_labels, pp = run_onnx_probs(
-        Path(args.bundle),
-        args.model,
+        safe_path(args.bundle),
+        Path(args.model).name,
         rows,
         threads=args.threads,
         batch_size=args.batch_size,
@@ -330,7 +331,7 @@ def main() -> None:
         dedup_similar=args.dedup_similar,
     )
 
-    out_path = Path(args.out)
+    out_path = safe_path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(out_path.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8") as f:
@@ -342,7 +343,7 @@ def main() -> None:
     summary["excluded_human_count"] = len(excluded)
     print(json.dumps(summary, indent=2))
     if args.out_summary:
-        Path(args.out_summary).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        safe_path(args.out_summary).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

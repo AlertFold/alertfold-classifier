@@ -5,12 +5,11 @@ import sys
 import numpy as np
 
 from common import NATURES
-from config import SHARED
 from folds import RULES, SCRIPTS, rows, scores, show, y
-from label import ask
+from label import ASKABLE, ask
 
 both = {}
-for name in sys.argv[1:] or SHARED["labelers"]:
+for name in sys.argv[1:] or ASKABLE:
     answers = ask(name, rows)
     both[name] = np.array([[answers[row["id"]][n] for n in NATURES] for row in rows])
     show(name, [scores(both[name])])

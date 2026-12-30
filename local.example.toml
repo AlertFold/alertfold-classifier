@@ -15,6 +15,10 @@ url = "https://api.example.com"
 key = { env = "QWEN_API_KEY" }
 
 # Optional HTTP Frontier arbiter (CLI arbiters `claude-cli` / `codex-cli` need no endpoint entry).
+# `--arbiter frontier-arbiter` also needs its labeler in pipeline.toml:
+#   [labelers.frontier-arbiter]
+#   api = "chat"
+#   model = "the name the server gives it"
 [endpoints.frontier-arbiter]
 url = "https://api.example.com"
 key = { env = "FRONTIER_API_KEY" }

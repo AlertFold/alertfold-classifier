@@ -59,6 +59,26 @@ class TestLogPreprocessor(unittest.TestCase):
         self.assertIn("<EMAIL>", miner.seen[0])
         self.assertIn("<SECRET>", miner.seen[0])
 
+    def test_scrub_secrets_keeps_no_part_of_a_credential(self) -> None:
+        for text, expected in (
+            ("postgres://alice:s3cr3t@db:5432/prod", "postgres://alice:***@db:5432/prod"),
+            ("redis://:p@ss@cache.example.com/0", "redis://:***@cache.example.com/0"),
+            ('password="one two canary"', 'password="<SECRET>"'),
+            ("{'password': 'one two'}", "{'password': '<SECRET>'}"),
+            ("https://example.com:8080/a@b", "https://example.com:8080/a@b"),
+        ):
+            with self.subTest(text=text):
+                got = self.pp.scrub_secrets(text)
+                self.assertEqual(got, expected)
+                self.assertEqual(self.pp.scrub_secrets(got), got)
+
+    def test_smart_tokenize_honors_tail_tokens(self) -> None:
+        text = " ".join(f"w{i}" for i in range(30))
+        for tail in (0, 2):
+            pp = LogPreprocessor(max_length=12, head_tokens=6, tail_tokens=tail)
+            ids = pp.smart_tokenize(text, _StubHfTokenizer())["input_ids"]
+            self.assertEqual(ids, [1, *range(10, 16), *range(40 - tail, 40), 2])
+
     def test_smart_tokenize_head_tail_hf_stub(self) -> None:
         pp = LogPreprocessor(max_length=12, head_tokens=6, tail_tokens=4)
         text = " ".join(f"w{i}" for i in range(30))

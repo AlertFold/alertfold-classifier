@@ -114,15 +114,23 @@ deduplication so held-out `val` and `test` sets have zero overlap with training 
 
 ## Build it
 
+The model bundle, `onnx_artifacts/ettin17m_v2`, is not in the repository. [Train it](#train-it-again)
+first: Steps 5–8 train, export (`model-gather-i8.onnx`, `tokenizer.json`, `manifest.json` and
+`expected.json`, the outputs that the tests compare with), evaluate and download it. Then check it
+and build:
+
 ```sh
+OMP_NUM_THREADS=1 cargo run --release --bin verify_onnx -- --bundle onnx_artifacts/ettin17m_v2 \
+    --out-json onnx_artifacts/ettin17m_v2/rust_verify_report.json
 cargo test --lib
 cargo test --test manifest_service
-CLASSIFIER_MODEL=onnx_artifacts/ettin17m_v2 cargo run --release
-scripts/image.sh        # builds and tests the container image; `publish` pushes to ghcr.io
+CLASSIFIER_MODEL=onnx_artifacts/ettin17m_v2 cargo run --release --bin alertfold-classifier
+scripts/image.sh        # checks the bundle, builds and tests the container image; `publish` pushes to ghcr.io
 ```
 
 *(Note: `tests/service.rs` tests the legacy `0.0.1` `card.json` bundle in `models/small`, which is
-not committed. `Dockerfile` and `scripts/image.sh` bundle `onnx_artifacts/ettin17m_v2` directly.)*
+not committed. `Dockerfile` and `scripts/image.sh` bundle `onnx_artifacts/ettin17m_v2`; for another
+bundle, set `CLASSIFIER_MODEL_DIR` for `scripts/image.sh`.)*
 
 ## Train it again
 

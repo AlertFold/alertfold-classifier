@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
 import shutil
+import signal
 import tempfile
 import time
 from pathlib import Path
@@ -19,6 +21,8 @@ from panel_labeler.adapters.base import (
     parse_label_json,
     strip_fenced_json,
 )
+
+KILL_GRACE_S = 5.0
 
 # Built-in presets capturing each CLI's headless quirks:
 # - claude: omit --bare so logged-in OAuth works; check `is_error` before reading `.result`
@@ -130,6 +134,19 @@ def parse_cli_stdout(
     return strip_fenced_json(stdout), usage
 
 
+async def _kill_process_tree(proc: asyncio.subprocess.Process) -> None:
+    """Kill the CLI and its descendants (it leads its own session), then reap it within a bound."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+    # A descendant that left the session may still hold the pipes open: never wait for it.
+    with contextlib.suppress(asyncio.TimeoutError):
+        await asyncio.wait_for(proc.wait(), timeout=KILL_GRACE_S)
+
+
 def _write_schema_file(schema: dict[str, Any]) -> Path:
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as sf:
         json.dump(schema, sf)
@@ -204,15 +221,18 @@ class CliToolAdapter(BaseAdapter):
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 env=env,
+                start_new_session=True,
             )
             try:
                 stdout_b, stderr_b = await asyncio.wait_for(
                     proc.communicate(stdin_bytes), timeout=self.cfg.timeout_s
                 )
             except asyncio.TimeoutError as exc:
-                proc.kill()
-                await proc.wait()
+                await _kill_process_tree(proc)
                 raise AdapterError(f"CLI timed out after {self.cfg.timeout_s}s: {cmd[0]}", retryable=True) from exc
+            except asyncio.CancelledError:
+                await _kill_process_tree(proc)
+                raise
         except FileNotFoundError as exc:
             raise AdapterError(f"CLI binary not found: {cmd[0]}", retryable=False) from exc
         finally:

@@ -68,5 +68,55 @@
     "name": "ansi_escape_stripped",
     "input": "\u001b[31mERROR\u001b[0m HTTP/1.1 502 from 10.0.0.5:9000",
     "expected": "ERROR HTTP/1.1 502 from <IP>:<PORT>"
+  },
+  {
+    "name": "uri_password_with_domain_host",
+    "input": "connect postgres://alice:p%40ss@db.example.com:5432/prod failed",
+    "expected": "connect <URL> failed"
+  },
+  {
+    "name": "quoted_secret_with_spaces_and_escapes",
+    "input": "login password=\"one two \\\" three\" api_key='four five' user=bob",
+    "expected": "login password=\"<SECRET>\" api_key='<SECRET>' user=bob"
+  },
+  {
+    "name": "single_quoted_secret_key",
+    "input": "config {'password': 'hunter2', 'user': 'bob'}",
+    "expected": "config {'password': '<SECRET>', 'user': 'bob'}"
+  },
+  {
+    "name": "unterminated_quoted_secret",
+    "input": "password=\"abc rest",
+    "expected": "password=\"<SECRET> rest"
+  },
+  {
+    "name": "compressed_ipv6",
+    "input": "peer 2001:db8::1 lost, then fe80::abcd and ::1",
+    "expected": "peer <IP> lost, then <IP> and <IP>"
+  },
+  {
+    "name": "number_after_identifier_hyphen",
+    "input": "pod-123 failed at -5 degrees, node-7a stays",
+    "expected": "pod-<NUM> failed at <NUM> degrees, node-7a stays"
+  },
+  {
+    "name": "dotted_version_numbers",
+    "input": "upgrade 1.2.3 to 1.2.10-rc4",
+    "expected": "upgrade 1.<NUM> to 1.<NUM>-rc4"
+  },
+  {
+    "name": "long_number_before_word",
+    "input": "id 123456789012 hello 123456789abc",
+    "expected": "id <NUM> hello <HEX>"
+  },
+  {
+    "name": "zero_ratio_chain",
+    "input": "shards 0/0/3 and 10/0/3",
+    "expected": "shards 0/0/<NUM> and <NUM>/0/<NUM>"
+  },
+  {
+    "name": "path_after_rejected_slash",
+    "input": "a/b./var/log/x.log",
+    "expected": "a/b.<PATH>"
   }
 ]

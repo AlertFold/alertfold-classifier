@@ -21,6 +21,7 @@ FROM_STEP=1
 TO_STEP=11
 ONLY_STEP=""
 RESUME=0
+RESUME_TRAINING=0
 DRY_RUN=0
 LIST_STEPS=0
 ARBITRATED=""
@@ -40,13 +41,15 @@ Options:
   --to-step <1..11>       Last step to run (default: 11)
   --only-step <1..11>     Run a single step (shorthand for --from-step N --to-step N)
   --resume                Start at <state-dir>/last_completed_step + 1
+  --resume-training       Let Step 8 continue from its last checkpoint. --resume does it too
   --dry-run               Print commands without creating state or running them
   --list-steps            Print step table (1..11) and exit
   --arbitrated <path>     Optional arbitrated JSONL for Steps 2 and 5
   --thinking <off|low>    Qwen4 thinking mode for Step 4 issue_pairs (default: off)
   --batch-size <int>      Training batch size for Step 8 (default: 512)
   --epochs <int>          Training epochs for Step 8 (default: 4)
-  --skip-sync             Skip rsync to/from spark in Steps 7 and 11
+  --skip-sync             Skip rsync to/from spark in Steps 7 and 11 (Step 11 then
+                          checks the bundle that is here, instead of the one on spark)
   --no-systemd            Run Step 8 without systemd-run cgroup wrapper
   --state-dir <dir>       State/log directory (default: .stage1_state)
   -h, --help              Show this help and exit
@@ -77,7 +80,7 @@ validate_int() {
   case "$2" in
     ''|*[!0-9]*) die "Invalid $1 '$2' (expected positive integer)" ;;
   esac
-  if [ "$2" -le 0 ]; then
+  if [[ "$2" -le 0 ]]; then
     die "Invalid $1 '$2' (expected positive integer)"
   fi
 }
@@ -85,45 +88,47 @@ validate_int() {
 # ---------------------------------------------------------------------------
 # Parse CLI arguments
 # ---------------------------------------------------------------------------
-while [ "$#" -gt 0 ]; do
+while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --from-step)
-      [ "$#" -ge 2 ] || die "Missing value for --from-step"
+      [[ "$#" -ge 2 ]] || die "Missing value for --from-step"
       FROM_STEP="$2"; validate_step "$FROM_STEP"; shift 2 ;;
     --to-step)
-      [ "$#" -ge 2 ] || die "Missing value for --to-step"
+      [[ "$#" -ge 2 ]] || die "Missing value for --to-step"
       TO_STEP="$2"; validate_step "$TO_STEP"; shift 2 ;;
     --only-step)
-      [ "$#" -ge 2 ] || die "Missing value for --only-step"
+      [[ "$#" -ge 2 ]] || die "Missing value for --only-step"
       ONLY_STEP="$2"; validate_step "$ONLY_STEP"; shift 2 ;;
     --resume)
-      RESUME=1; shift ;;
+      RESUME=1; RESUME_TRAINING=1; shift ;;
+    --resume-training)
+      RESUME_TRAINING=1; shift ;;
     --dry-run)
       DRY_RUN=1; shift ;;
     --list-steps)
       LIST_STEPS=1; shift ;;
     --arbitrated)
-      [ "$#" -ge 2 ] || die "Missing value for --arbitrated"
+      [[ "$#" -ge 2 ]] || die "Missing value for --arbitrated"
       ARBITRATED="$2"; shift 2 ;;
     --thinking)
-      [ "$#" -ge 2 ] || die "Missing value for --thinking"
+      [[ "$#" -ge 2 ]] || die "Missing value for --thinking"
       case "$2" in
         off|low) THINKING="$2" ;;
         *) die "Invalid --thinking '$2' (expected off|low)" ;;
       esac
       shift 2 ;;
     --batch-size)
-      [ "$#" -ge 2 ] || die "Missing value for --batch-size"
+      [[ "$#" -ge 2 ]] || die "Missing value for --batch-size"
       BATCH_SIZE="$2"; validate_int "--batch-size" "$BATCH_SIZE"; shift 2 ;;
     --epochs)
-      [ "$#" -ge 2 ] || die "Missing value for --epochs"
+      [[ "$#" -ge 2 ]] || die "Missing value for --epochs"
       EPOCHS="$2"; validate_int "--epochs" "$EPOCHS"; shift 2 ;;
     --skip-sync)
       SKIP_SYNC=1; shift ;;
     --no-systemd)
       NO_SYSTEMD=1; shift ;;
     --state-dir)
-      [ "$#" -ge 2 ] || die "Missing value for --state-dir"
+      [[ "$#" -ge 2 ]] || die "Missing value for --state-dir"
       STATE_DIR="$2"; shift 2 ;;
     -h|--help)
       usage; exit 0 ;;
@@ -155,7 +160,7 @@ step_desc() {
     8) printf 'Train ettin-17m multi-task encoder on GB10' ;;
     9) printf 'Export FP32 + gather-i8 ONNX bundle' ;;
     10) printf 'Evaluate ONNX harness & write manifest.json thresholds' ;;
-    11) printf 'Pull ONNX bundle (if missing) & run Rust verify_onnx gate' ;;
+    11) printf 'Pull ONNX bundle & run Rust verify_onnx gate' ;;
   esac
 }
 
@@ -175,11 +180,11 @@ step_output() {
   esac
 }
 
-if [ "$LIST_STEPS" -eq 1 ]; then
+if [[ "$LIST_STEPS" -eq 1 ]]; then
   printf '%-4s  %-9s  %-56s  %s\n' 'STEP' 'HOST' 'DESCRIPTION' 'PRIMARY OUTPUT'
   printf '%-4s  %-9s  %-56s  %s\n' '----' '---------' '--------------------------------------------------------' '--------------'
   s=1
-  while [ "$s" -le 11 ]; do
+  while [[ "$s" -le 11 ]]; do
     printf '%-4s  %-9s  %-56s  %s\n' "$s" "$(step_host "$s")" "$(step_desc "$s")" "$(step_output "$s")"
     s=$((s + 1))
   done
@@ -189,20 +194,20 @@ fi
 # ---------------------------------------------------------------------------
 # Resolve step range (including --only-step and --resume)
 # ---------------------------------------------------------------------------
-if [ -n "$ONLY_STEP" ]; then
+if [[ -n "$ONLY_STEP" ]]; then
   FROM_STEP="$ONLY_STEP"
   TO_STEP="$ONLY_STEP"
 fi
 
 STATE_FILE="$STATE_DIR/last_completed_step"
-if [ "$RESUME" -eq 1 ]; then
-  if [ -f "$STATE_FILE" ]; then
+if [[ "$RESUME" -eq 1 ]]; then
+  if [[ -f "$STATE_FILE" ]]; then
     LAST_DONE="$(tr -d '[:space:]' < "$STATE_FILE")"
     case "$LAST_DONE" in
       ''|*[!0-9]*) die "Corrupt state file '$STATE_FILE': '$LAST_DONE'" ;;
     esac
     FROM_STEP=$((LAST_DONE + 1))
-    if [ "$FROM_STEP" -gt "$TO_STEP" ]; then
+    if [[ "$FROM_STEP" -gt "$TO_STEP" ]]; then
       printf 'All requested steps already completed (last_completed_step=%s, to_step=%s).\n' "$LAST_DONE" "$TO_STEP"
       exit 0
     fi
@@ -211,17 +216,25 @@ if [ "$RESUME" -eq 1 ]; then
   fi
 fi
 
-if [ "$FROM_STEP" -gt "$TO_STEP" ]; then
+if [[ "$FROM_STEP" -gt "$TO_STEP" ]]; then
   die "--from-step ($FROM_STEP) cannot be greater than --to-step ($TO_STEP)"
 fi
 
 # ---------------------------------------------------------------------------
 # Resolve Python executable across macOS and spark
 # ---------------------------------------------------------------------------
+# ssh and rsync start in the home directory there, and a quoted "~" is not expanded.
+# shellcheck disable=SC2088 # the "~" here is the one that was not expanded
+case "$SPARK_REPO" in
+  "~") REMOTE_REPO="." ;;
+  "~/"*) REMOTE_REPO="${SPARK_REPO#??}" ;;
+  *) REMOTE_REPO="$SPARK_REPO" ;;
+esac
+
 PY_CMD=()
-if [ -n "${PY:-}" ]; then
+if [[ -n "${PY:-}" ]]; then
   PY_CMD=("$PY")
-elif [ -x ".venv/bin/python" ]; then
+elif [[ -x ".venv/bin/python" ]]; then
   PY_CMD=("$REPO_ROOT/.venv/bin/python")
 else
   PY_CMD=("uv" "run" "python")
@@ -237,7 +250,7 @@ RUN_START_TS=""
 log_msg() {
   local line
   line="[$(date '+%Y-%m-%d %H:%M:%S')] $*"
-  if [ "$DRY_RUN" -eq 0 ] && [ -n "$LOG_FILE" ]; then
+  if [[ "$DRY_RUN" -eq 0 ]] && [[ -n "$LOG_FILE" ]]; then
     printf '%s\n' "$line" | tee -a "$LOG_FILE"
   else
     printf '%s\n' "$line"
@@ -255,28 +268,31 @@ format_cmd() {
 build_recovery_cmd() {
   local step="$1"
   local cmd="./scripts/run_stage1.sh --from-step $step"
-  if [ "$TO_STEP" -ne 11 ]; then
+  if [[ "$TO_STEP" -ne 11 ]]; then
     cmd="$cmd --to-step $TO_STEP"
   fi
-  if [ -n "$ARBITRATED" ]; then
+  if [[ -n "$ARBITRATED" ]]; then
     cmd="$cmd --arbitrated $(printf '%q' "$ARBITRATED")"
   fi
-  if [ "$THINKING" != "off" ]; then
+  if [[ "$THINKING" != "off" ]]; then
     cmd="$cmd --thinking $THINKING"
   fi
-  if [ "$BATCH_SIZE" -ne 512 ]; then
+  if [[ "$BATCH_SIZE" -ne 512 ]]; then
     cmd="$cmd --batch-size $BATCH_SIZE"
   fi
-  if [ "$EPOCHS" -ne 4 ]; then
+  if [[ "$EPOCHS" -ne 4 ]]; then
     cmd="$cmd --epochs $EPOCHS"
   fi
-  if [ "$SKIP_SYNC" -eq 1 ]; then
+  if [[ "$SKIP_SYNC" -eq 1 ]]; then
     cmd="$cmd --skip-sync"
   fi
-  if [ "$NO_SYSTEMD" -eq 1 ]; then
+  if [[ "$NO_SYSTEMD" -eq 1 ]]; then
     cmd="$cmd --no-systemd"
   fi
-  if [ "$STATE_DIR" != ".stage1_state" ]; then
+  if [[ "$RESUME_TRAINING" -eq 1 || "$step" -eq 8 ]]; then
+    cmd="$cmd --resume-training"
+  fi
+  if [[ "$STATE_DIR" != ".stage1_state" ]]; then
     cmd="$cmd --state-dir $(printf '%q' "$STATE_DIR")"
   fi
   printf '%s' "$cmd"
@@ -285,7 +301,7 @@ build_recovery_cmd() {
 on_err() {
   local rc=$?
   trap - ERR
-  if [ "$DRY_RUN" -eq 0 ] && [ "$CURRENT_STEP" -gt 0 ]; then
+  if [[ "$DRY_RUN" -eq 0 ]] && [[ "$CURRENT_STEP" -gt 0 ]]; then
     log_msg "STEP $CURRENT_STEP FAILED (exit=$rc)."
     printf '\nRecover from the failed step with:\n  %s\n' "$(build_recovery_cmd "$CURRENT_STEP")" >&2
   fi
@@ -294,7 +310,7 @@ on_err() {
 trap on_err ERR
 
 run_cmd() {
-  if [ "$DRY_RUN" -eq 1 ]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
     printf '  %s\n' "$(format_cmd "$@")"
     return 0
   fi
@@ -304,12 +320,12 @@ run_cmd() {
 run_env_cmd() {
   # Usage: run_env_cmd "KEY=VAL" ... -- cmd args...
   local env_pairs=()
-  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+  while [[ "$#" -gt 0 ]] && [[ "$1" != "--" ]]; do
     env_pairs+=("$1")
     shift
   done
-  [ "${1:-}" = "--" ] && shift
-  if [ "$DRY_RUN" -eq 1 ]; then
+  [[ "${1:-}" = "--" ]] && shift
+  if [[ "$DRY_RUN" -eq 1 ]]; then
     printf '  %s %s\n' "${env_pairs[*]}" "$(format_cmd "$@")"
     return 0
   fi
@@ -325,7 +341,7 @@ exec_step() {
 
   case "$s" in
     1)
-      if [ "$DRY_RUN" -eq 0 ] && [ ! -f "$POSTPROCESS_SCRIPT" ]; then
+      if [[ "$DRY_RUN" -eq 0 ]] && [[ ! -f "$POSTPROCESS_SCRIPT" ]]; then
         die "Post-process script not found: $POSTPROCESS_SCRIPT"
       fi
       run_cmd "${PY_CMD[@]}" "$POSTPROCESS_SCRIPT"
@@ -340,7 +356,7 @@ exec_step() {
         --labeled "$CAL_DIR/consensus_v3.jsonl"
         --labeled "$CAL_DIR/auto_resolved_qwen4.jsonl"
       )
-      if [ -n "$ARBITRATED" ]; then
+      if [[ -n "$ARBITRATED" ]]; then
         args+=(--labeled "$ARBITRATED")
       fi
       args+=(
@@ -377,12 +393,12 @@ exec_step() {
         --consensus "$CAL_DIR/consensus_v3.jsonl"
         --auto-resolved "$CAL_DIR/auto_resolved_qwen4.jsonl"
       )
-      if [ -n "$ARBITRATED" ]; then
+      if [[ -n "$ARBITRATED" ]]; then
         args+=(--arbitrated "$ARBITRATED")
       fi
-      if [ -s "data/labels/v1_rare_backfill.jsonl" ]; then
+      if [[ -s "data/labels/v1_rare_backfill.jsonl" ]]; then
         args+=(--backfill data/labels/v1_rare_backfill.jsonl)
-      elif [ "$DRY_RUN" -eq 1 ]; then
+      elif [[ "$DRY_RUN" -eq 1 ]]; then
         printf '  # note: --backfill data/labels/v1_rare_backfill.jsonl added if file exists and is non-empty\n'
       fi
       args+=(--out data/labels/v1_templates.jsonl)
@@ -405,20 +421,20 @@ exec_step() {
         --max-pairs-per-template 8 \
         --rare-min 500 \
         --out-json data/splits/v1/audit_report.json
-      if [ "$SKIP_SYNC" -eq 0 ]; then
-        run_cmd ssh -o BatchMode=yes "$SPARK_HOST" "mkdir -p '$SPARK_REPO/data/splits/v1'"
-        run_cmd rsync -avz --progress data/splits/v1/ "$SPARK_HOST:$SPARK_REPO/data/splits/v1/"
-      elif [ "$DRY_RUN" -eq 1 ]; then
+      if [[ "$SKIP_SYNC" -eq 0 ]]; then
+        run_cmd ssh -o BatchMode=yes "$SPARK_HOST" "mkdir -p -- $(printf '%q' "$REMOTE_REPO/data/splits/v1")"
+        run_cmd rsync -avz --progress data/splits/v1/ "$SPARK_HOST:$REMOTE_REPO/data/splits/v1/"
+      elif [[ "$DRY_RUN" -eq 1 ]]; then
         printf '  # skipped rsync (--skip-sync)\n'
       fi
       ;;
     8)
-      if [ "$DRY_RUN" -eq 0 ] && [ "$(uname -s)" != "Linux" ]; then
+      if [[ "$DRY_RUN" -eq 0 ]] && [[ "$(uname -s)" != "Linux" ]]; then
         printf 'ERROR: Step 8 must run on Linux/spark (detected %s).\n' "$(uname -s)" >&2
         printf 'Run on %s:\n  cd %s && ./scripts/run_stage1.sh --from-step 8 --to-step 10\n' "$SPARK_HOST" "$SPARK_REPO" >&2
         return 1
       fi
-      if [ "$DRY_RUN" -eq 1 ] && [ "$(uname -s)" != "Linux" ]; then
+      if [[ "$DRY_RUN" -eq 1 ]] && [[ "$(uname -s)" != "Linux" ]]; then
         printf '  # guard: requires Linux on spark (run --from-step 8 --to-step 10 there)\n'
       fi
       args=(
@@ -442,9 +458,12 @@ exec_step() {
         --val-dedup-pairs data/splits/v1/val_dedup_pairs.jsonl
         --val-issue-pairs data/splits/v1/val_issue_pairs.jsonl
         --output-dir checkpoints/ettin17m_v1
-        --resume
       )
-      if [ "$NO_SYSTEMD" -eq 0 ]; then
+      # Without this it trains anew. The trainer refuses a checkpoint of other data or options.
+      if [[ "$RESUME_TRAINING" -eq 1 ]]; then
+        args+=(--resume)
+      fi
+      if [[ "$NO_SYSTEMD" -eq 0 ]]; then
         run_cmd \
           systemd-run --user --wait --collect --pipe \
           --working-directory="$REPO_ROOT" \
@@ -480,9 +499,9 @@ exec_step() {
         --out onnx_artifacts/ettin17m_v1/eval_report.json
       ;;
     11)
-      if [ ! -f "onnx_artifacts/ettin17m_v1/model-gather-i8.onnx" ] && [ "$SKIP_SYNC" -eq 0 ]; then
-        run_cmd rsync -avz --progress "$SPARK_HOST:$SPARK_REPO/onnx_artifacts/ettin17m_v1/" onnx_artifacts/ettin17m_v1/
-      elif [ "$DRY_RUN" -eq 1 ] && [ "$SKIP_SYNC" -eq 1 ]; then
+      if [[ "$SKIP_SYNC" -eq 0 ]]; then
+        run_cmd rsync -avz --progress "$SPARK_HOST:$REMOTE_REPO/onnx_artifacts/ettin17m_v1/" onnx_artifacts/ettin17m_v1/
+      elif [[ "$DRY_RUN" -eq 1 ]] && [[ "$SKIP_SYNC" -eq 1 ]]; then
         printf '  # skipped rsync (--skip-sync)\n'
       fi
       run_env_cmd "OMP_NUM_THREADS=1" -- \
@@ -497,7 +516,7 @@ exec_step() {
 # ---------------------------------------------------------------------------
 # Main execution loop
 # ---------------------------------------------------------------------------
-if [ "$DRY_RUN" -eq 0 ]; then
+if [[ "$DRY_RUN" -eq 0 ]]; then
   mkdir -p "$STATE_DIR"
   RUN_START_TS="$(date '+%Y%m%d_%H%M%S')"
   LOG_FILE="$STATE_DIR/run_${RUN_START_TS}.log"
@@ -508,9 +527,9 @@ else
 fi
 
 step="$FROM_STEP"
-while [ "$step" -le "$TO_STEP" ]; do
+while [[ "$step" -le "$TO_STEP" ]]; do
   CURRENT_STEP="$step"
-  if [ "$DRY_RUN" -eq 1 ]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
     printf '\n[Step %s | %s] %s\n' "$step" "$(step_host "$step")" "$(step_desc "$step")"
     exec_step "$step"
   else
@@ -527,6 +546,6 @@ while [ "$step" -le "$TO_STEP" ]; do
 done
 
 CURRENT_STEP=0
-if [ "$DRY_RUN" -eq 0 ]; then
+if [[ "$DRY_RUN" -eq 0 ]]; then
   log_msg "Stage 1 steps ${FROM_STEP}..${TO_STEP} completed."
 fi

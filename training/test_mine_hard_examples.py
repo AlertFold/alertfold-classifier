@@ -55,20 +55,34 @@ class TestMineHardExamples(unittest.TestCase):
         ids_scored = {r["template_hash"] for r in scored}
         self.assertNotIn("h_human_done", ids_scored)
 
-        selected = mhe.select_hard_examples(scored, top_k=2, rare_quota=1, dedup_similar=0.75)
+        selected = mhe.select_hard_examples(scored, top_k=3, rare_quota=1, dedup_similar=0.75)
         sel_ids = [r["template_hash"] for r in selected]
-        self.assertEqual(len(sel_ids), 2)
+        self.assertEqual(len(sel_ids), 3)
         self.assertIn("h_rare_border", sel_ids)   # rare quota honored
         self.assertIn("h_tight_common", sel_ids)  # smallest non-excluded margin
         self.assertNotIn("h_tight_dup", sel_ids)  # near-dup dropped
 
         # Determinism check
-        selected2 = mhe.select_hard_examples(scored, top_k=2, rare_quota=1, dedup_similar=0.75)
+        selected2 = mhe.select_hard_examples(scored, top_k=3, rare_quota=1, dedup_similar=0.75)
         self.assertEqual([r["template_hash"] for r in selected2], sel_ids)
 
         summary = mhe.summarize_mined(selected)
-        self.assertEqual(summary["selected"], 2)
+        self.assertEqual(summary["selected"], 3)
         self.assertEqual(summary["rare_8_coverage"]["other"], 1)
+
+    def test_raw_only_rows_leave_masked(self) -> None:
+        rows = [{"raw_message": "login failed password=hunter2 from 10.1.2.3", "kind": "errors"}]
+        scored = mhe.score_candidates(rows, np.array([[0.6, 0.4]]), ["errors", "down"], LogPreprocessor())
+        self.assertNotIn("hunter2", scored[0]["text"])
+        self.assertNotIn("10.1.2.3", scored[0]["text"])
+
+    def test_reserved_common_rows_do_not_use_the_rare_quota(self) -> None:
+        def row(name: str, label: str, margin: float, rare: bool) -> dict:
+            return {"template_hash": name, "text": name, "label": label, "margin": margin, "entropy": 1.0, "touches_rare_8": rare}
+
+        scored = [row(f"c{i}", "errors", 0.1, False) for i in range(6)] + [row(f"r{i}", "other", 0.5, True) for i in range(4)]
+        picked = mhe.select_hard_examples(scored, top_k=6, rare_quota=3, reserve_kinds={"errors": 2})
+        self.assertEqual(sum(r["touches_rare_8"] for r in picked), 3)
 
     def test_masked_template_preferred_and_reserve_kinds(self) -> None:
         pp = LogPreprocessor()

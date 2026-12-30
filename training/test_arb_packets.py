@@ -165,6 +165,62 @@ class ArbPacketsTest(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertFalse(out_cache.exists())
 
+    def test_text_fallback_is_masked(self) -> None:
+        text = ap.masked_text({"template_hash": "h", "text": "login bob@example.com password=hunter22 failed"})
+        self.assertNotIn("bob@example.com", text)
+        self.assertNotIn("hunter22", text)
+        with self.assertRaises(ValueError):
+            ap.masked_text({"template_hash": "h", "raw_message": "x"})
+
+    def test_votes_replay_tombstones_and_keep_prompt_tags_apart(self) -> None:
+        def rec(ann: str, label: str, tag: str = "new", **extra: object) -> dict:
+            return {"item_hash": "h", "annotator_name": ann, "prompt_tag": tag, "result": {"label": label}, **extra}
+
+        def undo(ann: str, tag: str) -> dict:
+            return {"item_hash": "h", "annotator_name": ann, "prompt_tag": tag, "tombstone": True}
+
+        with tempfile.TemporaryDirectory() as td:
+            cache = Path(td) / "cache.jsonl"
+            _write_jsonl(
+                cache,
+                [
+                    rec("a", "down", "old"),
+                    rec("b", "down", "old"),
+                    rec("a", "errors"),
+                    rec("c", "slow"),
+                    undo("c", "new"),
+                    rec("human:x", "slow", is_arbiter=True),
+                    rec("arb", "slow", "old:arbiter", is_arbiter=True),
+                ],
+            )
+            with self.assertRaises(SystemExit):
+                ap.load_panel_votes([cache], frozenset())
+            votes, arbiter = ap.load_panel_votes([cache], frozenset(), "new")
+            self.assertEqual(votes, {"h": {"a": "errors"}})
+            self.assertEqual(arbiter, {"h": "slow"})
+
+            with cache.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(undo("human:x", "new")) + "\n")
+            self.assertEqual(ap.load_panel_votes([cache], frozenset(), "new")[1], {})
+
+    def test_import_strict_rejects_only_conflicting_duplicates(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({"items": {"h1": {}}}), encoding="utf-8")
+            for second, expected in (("down", 0), ("errors", 1)):
+                resp = root / f"{second}.jsonl"
+                _write_jsonl(resp, [{"h": "h1", "label": "down"}, {"h": "h1", "label": second}])
+                out = root / f"{second}.out"
+                rc = ap.main(
+                    [
+                        "import", "--manifest", str(manifest), "--responses", str(resp),
+                        "--annotator-name", "codex", "--out-cache", str(out), "--strict",
+                    ]
+                )
+                self.assertEqual(rc, expected)
+                self.assertEqual(out.exists(), expected == 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -26,7 +26,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from config import SHARED, endpoint
 from log_preprocessor import LogPreprocessor, template_hash
-from train_multitask import KIND_LABELS, KIND_TO_NATURE
+from paths import append_jsonl, safe_path
+from taxonomy import KIND_LABELS, KIND_TO_NATURE
 
 KIND_VALUES = Literal[
     "down", "unreachable", "no-data",
@@ -212,7 +213,7 @@ def assemble_issue_pairs(
 # ---------------------------------------------------------------------------
 def parse_kinds_guide() -> tuple[str, dict[str, str], str]:
     guide = KINDS_GUIDE_PATH.read_text(encoding="utf-8")
-    criteria = dict(re.findall(r"^\| `?\w+`? \| `([\w-]+)` \| (.+?) \| .+? \|$", guide, re.M))
+    criteria = dict(re.findall(r"^\| `?\w+`? \| `([\w-]+)` \| ([^|\n]+) \| [^|\n]+ \|$", guide, re.M))
     assert set(criteria) == set(KIND_LABELS), f"KINDS.md mismatch: {set(criteria) ^ set(KIND_LABELS)}"
     doubts = re.sub(r"\s+", " ", guide.split("## Doubts")[1]).strip()
     return guide, criteria, doubts
@@ -227,7 +228,7 @@ def strip_markdown_fences(text: str) -> str:
     """Strip optional ```json ... ``` fences and extract the outer JSON object."""
     cleaned = text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r"\s*```$", "", cleaned)
+    cleaned = cleaned.removesuffix("```").rstrip()
     start = cleaned.find("{")
     end = cleaned.rfind("}")
     if start != -1 and end != -1 and end > start:
@@ -316,11 +317,25 @@ def load_cache(path: Path) -> dict[tuple[str, str, str], dict[str, Any]]:
 
 
 def append_cache(path: Path, record: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
-        f.flush()
-        os.fsync(f.fileno())
+    append_jsonl(path, record)
+
+
+def arbitration_id(user_prompt: str, first: dict[str, Any], second: dict[str, Any], models: list[str]) -> str:
+    """What the arbiter was asked about: the alert, both proposals and who made them."""
+    payload = json.dumps([user_prompt, first, second, models], sort_keys=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def answers_arbitration(rec: dict[str, Any] | None, request_id: str, models: list[str]) -> bool:
+    """Whether a cached arbitration is about these proposals.
+
+    Records from before `request_id` only tell the winner, so they count while it is one of the models.
+    """
+    if not rec:
+        return False
+    if "request_id" in rec:
+        return rec["request_id"] == request_id
+    return rec.get("winner_model_id") in (*models, "neither")
 
 
 # ---------------------------------------------------------------------------
@@ -508,6 +523,14 @@ def render_decision_user(masked_template: str, safe_examples: list[str]) -> str:
     return f"Template:\n{masked_template}\n\nExamples:\n1. {ex1}\n2. {ex2}"
 
 
+def _prepare(item: dict[str, Any], pp: LogPreprocessor) -> tuple[str, str, str, list[str]]:
+    """The raw message, the masked template, its hash and the scrubbed examples."""
+    raw_msg = str(item.get("raw_message") or item["masked_template"])
+    masked = str(item.get("masked_template") or pp.mask_message(raw_msg))
+    t_hash = str(item.get("template_hash") or template_hash(masked))
+    return raw_msg, masked, t_hash, [pp.scrub_secrets(e) for e in (item.get("raw_examples") or [raw_msg])[:2]]
+
+
 def run_consensus_pipeline(
     templates: list[dict[str, Any]],
     model_a: dict[str, Any],
@@ -559,10 +582,7 @@ def run_consensus_pipeline(
         return parsed
 
     for item in templates:
-        raw_msg = str(item.get("raw_message") or item["masked_template"])
-        masked = str(item.get("masked_template") or pp.mask_message(raw_msg))
-        t_hash = str(item.get("template_hash") or template_hash(masked))
-        safe_examples = [pp.scrub_secrets(e) for e in (item.get("raw_examples") or [raw_msg])[:2]]
+        _, masked, t_hash, safe_examples = _prepare(item, pp)
 
         try:
             la = _get_decision(model_a, t_hash, masked, safe_examples)
@@ -582,7 +602,11 @@ def run_consensus_pipeline(
 
         pv_arb = prompt_sha256(sys_prompt, arbiter_schema, arbiter["model"])
         arb_key = (t_hash, pv_arb, arbiter["model"])
-        if arb_key in cache:
+        models = [model_a["model"], model_b["model"]]
+        request_id = arbitration_id(
+            render_decision_user(masked, safe_examples), la.model_dump(), lb.model_dump(), models
+        )
+        if answers_arbitration(cache.get(arb_key), request_id, models):
             stats["cache_hits"] += 1
             res = ArbiterResolution.model_validate(cache[arb_key]["parsed"])
         else:
@@ -623,6 +647,7 @@ def run_consensus_pipeline(
                 "template_hash": t_hash,
                 "prompt_version": pv_arb,
                 "model_id": arbiter["model"],
+                "request_id": request_id,
                 "swapped_ab": swapped,
                 "winner_model_id": real_winner,
                 "raw_json": raw_arb,
@@ -816,12 +841,11 @@ def run_live(
         pv_a = prompt_sha256(sys_prompt, decision_schema, SHARED["labelers"][labeler_names[0]]["model"])
         pv_b = prompt_sha256(sys_prompt, decision_schema, SHARED["labelers"][labeler_names[1]]["model"])
         pv_arb = prompt_sha256(sys_prompt, arb_schema, SHARED["labelers"][arbiter_name]["model"])
+        models = [SHARED["labelers"][name]["model"] for name in labeler_names]
         cons_rows, dis_rows = [], []
         pp = LogPreprocessor()
         for item in rows:
-            raw_msg = str(item.get("raw_message") or item["masked_template"])
-            masked = str(item.get("masked_template") or pp.mask_message(raw_msg))
-            th = str(item.get("template_hash") or template_hash(masked))
+            raw_msg, masked, th, safe_examples = _prepare(item, pp)
             ra = cache.get((th, pv_a, SHARED["labelers"][labeler_names[0]]["model"]))
             rb = cache.get((th, pv_b, SHARED["labelers"][labeler_names[1]]["model"]))
             if not ra or not rb:
@@ -832,6 +856,9 @@ def run_live(
                 cons_rows.append({"template_hash": th, "raw_message": raw_msg, "kind": la["kind"], "also": la.get("also"), "source": "consensus"})
             else:
                 rarb = cache.get((th, pv_arb, SHARED["labelers"][arbiter_name]["model"]))
+                request_id = arbitration_id(render_decision_user(masked, safe_examples), la, lb, models)
+                if not answers_arbitration(rarb, request_id, models):
+                    rarb = None
                 if rarb and not rarb["parsed"].get("drop_sample"):
                     cons_rows.append({"template_hash": th, "raw_message": raw_msg, "kind": rarb["parsed"]["kind"], "also": rarb["parsed"].get("also"), "source": f"arbiter:{arbiter_name}"})
                 dis_rows.append({"template_hash": th, "raw_message": raw_msg, "masked_template": masked, "model_a": la, "model_b": lb, "arbiter": rarb["parsed"] if rarb else None})
@@ -862,12 +889,12 @@ def main() -> None:
         return
     if args.live:
         run_live(
-            Path(args.templates),
-            Path(args.cache),
+            safe_path(args.templates),
+            safe_path(args.cache),
             args.arbiter,
             args.limit,
-            Path(args.export_consensus) if args.export_consensus else None,
-            Path(args.export_disagreements) if args.export_disagreements else None,
+            safe_path(args.export_consensus) if args.export_consensus else None,
+            safe_path(args.export_disagreements) if args.export_disagreements else None,
         )
         return
     raise SystemExit("Pass --dry-run-check or --live [--arbiter <name>].")

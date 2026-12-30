@@ -73,13 +73,26 @@ def summarize_actual_usage_and_cost(
     cfg: LabelerConfig,
     cache: JsonlCache,
     catalog: dict[str, Any],
+    *,
+    item_hashes: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], float]:
-    """Compute per-annotator token, reasoning-token, cached-token, latency, and real USD cost."""
+    """Compute per-annotator token, reasoning-token, cached-token, latency, and real USD cost.
+
+    Counts only the configured panel under its current prompt tags, and only `item_hashes` when
+    given: the cache may also hold entries of earlier samples.
+    """
+    active = {(name, cfg.task.prompt_tag) for name in cfg.panel.annotators}
+    if cfg.panel.arbiter:
+        active.add((cfg.panel.arbiter, cfg.arbiter_tag))
     agg: dict[str, dict[str, float]] = defaultdict(
         lambda: {"n": 0, "in": 0, "cached": 0, "out": 0, "reas": 0, "ms": 0.0}
     )
     for rec in cache.all_entries():
         ann = str(rec.get("annotator_name", "?"))
+        if (ann, str(rec.get("prompt_tag"))) not in active:
+            continue
+        if item_hashes is not None and str(rec.get("item_hash")) not in item_hashes:
+            continue
         res = rec.get("result") or {}
         u = res.get("usage") or {}
         d = u.get("completion_tokens_details") or {}
@@ -101,9 +114,10 @@ def summarize_actual_usage_and_cost(
         usd: float | None = None
         if price is not None:
             uncached = max(0.0, s["in"] - s["cached"])
+            cached_price = price.input_per_m if price.cache_read_per_m is None else price.cache_read_per_m
             usd = (
                 uncached * price.input_per_m
-                + s["cached"] * (price.cache_read_per_m or 0.0)
+                + s["cached"] * cached_price
                 + s["out"] * price.output_per_m
             ) / 1_000_000.0
             grand += usd

@@ -151,6 +151,10 @@ class LabelerConfig(BaseModel):
     panel: PanelConfig
     config_dir: Path = Field(default_factory=Path.cwd, exclude=True)
 
+    @property
+    def arbiter_tag(self) -> str:
+        return self.panel.arbiter_prompt_tag or f"{self.task.prompt_tag}:arbiter"
+
     @model_validator(mode="after")
     def _validate_refs(self) -> "LabelerConfig":
         missing = [name for name in self.panel.annotators if name not in self.annotators]

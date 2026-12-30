@@ -17,6 +17,7 @@ if str(TRAINING_DIR) not in sys.path:
     sys.path.insert(0, str(TRAINING_DIR))
 
 import taxonomy  # noqa: E402
+from log_preprocessor import LogPreprocessor  # noqa: E402
 
 DEFAULT_WEIGHTS: dict[str, float] = {
     "kimi-k3.2-flash": 1.6,
@@ -74,38 +75,71 @@ def item_hash(row: dict[str, Any]) -> str:
 
 
 def masked_text(row: dict[str, Any]) -> str:
-    """Strictly read masked_template first; never fall back to raw_message."""
+    """Strictly read masked_template first; mask `text`, which may be raw; never fall back to raw_message."""
     val = row.get("masked_template")
     if isinstance(val, str) and val.strip():
         return " ".join(val.split())
     val = row.get("text")
     if isinstance(val, str) and val.strip():
-        return " ".join(val.split())
+        return " ".join(LogPreprocessor.mask_message(val).split())
     raise ValueError(f"Item {item_hash(row)} missing masked_template/text (refusing raw_message)")
+
+
+def load_cache_entries(path: Path) -> list[dict[str, Any]]:
+    """Replay a panel cache like JsonlCache: the last record of a key wins and a tombstone removes it."""
+    entries: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for rec in load_jsonl_tolerant(path):
+        ann, ih = rec.get("annotator_name"), rec.get("item_hash")
+        if not ann or not ih:
+            continue
+        key = (str(ih), str(ann), str(rec.get("prompt_tag") or ""))
+        entries.pop(key, None)
+        if not rec.get("tombstone") and (rec.get("result") or {}).get("label"):
+            entries[key] = rec
+    return list(entries.values())
 
 
 def load_panel_votes(
     cache_paths: list[Path],
     exclude_annotators: frozenset[str],
+    source_prompt_tag: str | None = None,
+    arbiter_prompt_tag: str = DEFAULT_ARBITER_PROMPT_TAG,
 ) -> tuple[dict[str, dict[str, str]], dict[str, str]]:
-    """Return (votes_by_item[hash][annotator]=label, arbiter_votes[hash]=label)."""
-    by_item: dict[str, dict[str, str]] = defaultdict(dict)
-    arbiter_votes: dict[str, str] = {}
+    """Return (votes_by_item[hash][annotator]=label, arbiter_votes[hash]=label) of one prompt tag.
+
+    Without `source_prompt_tag` the caches must hold votes of a single tag: votes given to different
+    prompts never belonged to the same panel.
+    """
+    records: list[dict[str, Any]] = []
     for path in cache_paths:
         if not path.is_file():
             raise FileNotFoundError(f"Cache file not found: {path}")
-        for rec in load_jsonl_tolerant(path):
-            ann = rec.get("annotator_name")
-            ih = rec.get("item_hash")
-            res = rec.get("result") or {}
-            lbl = res.get("label")
-            if not ann or not ih or not lbl:
-                continue
-            if rec.get("is_arbiter"):
-                arbiter_votes[str(ih)] = str(lbl)
-            if str(ann) in exclude_annotators or rec.get("is_arbiter"):
-                continue
-            by_item[str(ih)][str(ann)] = str(lbl)
+        records.extend(load_cache_entries(path))
+
+    def tag_of(rec: dict[str, Any]) -> str:
+        return str(rec.get("prompt_tag") or "")
+
+    votes = [
+        r for r in records if not r.get("is_arbiter") and str(r["annotator_name"]) not in exclude_annotators
+    ]
+    if source_prompt_tag is None:
+        tags = sorted({tag_of(r) for r in votes})
+        if len(tags) > 1:
+            raise SystemExit(f"Caches hold votes of several prompt tags {tags}; choose one with --source-prompt-tag")
+        source_prompt_tag = tags[0] if tags else ""
+
+    by_item: dict[str, dict[str, str]] = defaultdict(dict)
+    for rec in votes:
+        if tag_of(rec) == source_prompt_tag:
+            by_item[str(rec["item_hash"])][str(rec["annotator_name"])] = str(rec["result"]["label"])
+
+    # Human reviews are stored as arbiter decisions under the tag of the panel itself.
+    arbiter_tags = {source_prompt_tag, f"{source_prompt_tag}:arbiter", arbiter_prompt_tag}
+    arbiter_votes = {
+        str(r["item_hash"]): str(r["result"]["label"])
+        for r in records
+        if r.get("is_arbiter") and tag_of(r) in arbiter_tags
+    }
     return by_item, arbiter_votes
 
 
@@ -231,7 +265,9 @@ def cmd_export(args: argparse.Namespace) -> int:
     if not input_rows:
         raise SystemExit(f"No rows loaded from {args.input}")
 
-    by_item, arbiter_votes = load_panel_votes([Path(p) for p in args.cache], exclude)
+    by_item, arbiter_votes = load_panel_votes(
+        [Path(p) for p in args.cache], exclude, args.source_prompt_tag, args.prompt_tag
+    )
     min_models = args.min_models
     if min_models <= 0:
         counts = Counter(len(v) for v in by_item.values())
@@ -380,9 +416,6 @@ def cmd_import(args: argparse.Namespace) -> int:
             if h not in expected:
                 unknown.append(h)
                 continue
-            if h in parsed:
-                duplicates.append(h)
-                continue
             lbl = str(obj.get("label") or obj.get("kind") or "").strip()
             if lbl not in VALID_KINDS:
                 errors.append(f"{resp_path.name}: invalid label '{lbl}' for {h}")
@@ -392,6 +425,15 @@ def cmd_import(args: argparse.Namespace) -> int:
                 also = normalize_also(raw_also, lbl)
             except ValueError as exc:
                 errors.append(f"{resp_path.name}: {h}: {exc}")
+                continue
+            if h in parsed:
+                duplicates.append(h)
+                first = parsed[h]
+                if (first["label"], first["secondary"]) != (lbl, also):
+                    errors.append(
+                        f"{resp_path.name}: conflicting answers for {h}: "
+                        f"{first['label']}/{first['secondary']} and {lbl}/{also}"
+                    )
                 continue
             rationale = str(obj.get("r") or obj.get("rationale") or "").strip()
             parsed[h] = {
@@ -421,11 +463,9 @@ def cmd_import(args: argparse.Namespace) -> int:
     arb_votes: dict[str, str] = {}
     if args.compare_cache:
         for cp in args.compare_cache:
-            for rec in load_jsonl_tolerant(Path(cp)):
-                if rec.get("is_arbiter") and rec.get("item_hash"):
-                    lbl = (rec.get("result") or {}).get("label")
-                    if lbl:
-                        arb_votes[str(rec["item_hash"])] = str(lbl)
+            for rec in load_cache_entries(Path(cp)):
+                if rec.get("is_arbiter"):
+                    arb_votes[str(rec["item_hash"])] = str(rec["result"]["label"])
 
     top_agree = 0
     arb_agree = arb_tot = 0
@@ -492,6 +532,11 @@ def build_parser() -> argparse.ArgumentParser:
     pe.add_argument("--out-dir", required=True, help="Directory to write packet_*.md + manifest.json")
     pe.add_argument("--kinds-md", default=str(REPO_ROOT / "data/KINDS.md"))
     pe.add_argument("--prompt-tag", default=DEFAULT_ARBITER_PROMPT_TAG)
+    pe.add_argument(
+        "--source-prompt-tag",
+        default=None,
+        help="Prompt tag of the votes to combine; required when the caches hold several",
+    )
     pe.add_argument("--weights", default=None, help="Comma-separated name=weight overrides")
     pe.add_argument("--min-consensus-ratio", type=float, default=0.60)
     pe.add_argument("--min-models", type=int, default=0, help="0 = auto (modal annotator count)")

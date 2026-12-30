@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from log_preprocessor import LogPreprocessor, template_hash
+from paths import safe_path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_FORMATS_PATH = ROOT / "data/formats.toml"
@@ -215,6 +216,17 @@ def _find_format(
     return None
 
 
+def _counterparts(by_tool: dict[str, list[tuple[str, str, str]]]) -> set[frozenset[str]]:
+    """The template groups that are the firing and the resolved message of one alert."""
+    pairs: set[frozenset[str]] = set()
+    for tool, ff, ft, rf, rt in FIRING_RESOLVED_SPECS:
+        fmts = by_tool.get(tool, [])
+        firing, resolved = _find_format(fmts, ff, ft), _find_format(fmts, rf, rt)
+        if firing and resolved:
+            pairs.add(frozenset(f"{tool}#{fmts.index(fmt)}" for fmt in (firing, resolved)))
+    return pairs
+
+
 def _find_by_title(
     formats: list[tuple[str, str, str]], title_substr: str
 ) -> tuple[str, str, str] | None:
@@ -238,6 +250,7 @@ def build_pairs(
 
     dedup_pairs: list[dict[str, Any]] = []
     issue_pairs: list[dict[str, Any]] = []
+    counterparts = _counterparts(by_tool)
     fr_matched = 0
     fr_missing: list[str] = []
 
@@ -277,6 +290,8 @@ def build_pairs(
             neg_target = min(len(fmts) * 2, 24)
             for _ in range(neg_target):
                 ga, gb = rng.sample(groups, 2)
+                if frozenset((ga, gb)) in counterparts:
+                    continue
                 dedup_pairs.append({
                     "a": rng.choice(by_g[ga]),
                     "b": rng.choice(by_g[gb]),
@@ -454,7 +469,7 @@ def main() -> None:
     args = p.parse_args()
 
     dedup, issue, stats = build_pairs(
-        Path(args.formats),
+        safe_path(args.formats),
         seed=args.seed,
         samples_per_format=args.samples_per_format,
         samples_per_fr_pair=args.samples_per_fr_pair,
@@ -476,8 +491,8 @@ def main() -> None:
 
     print(json.dumps(stats, indent=2))
     if not args.dry_run:
-        _write_jsonl(Path(args.out_dedup), dedup)
-        _write_jsonl(Path(args.out_issue), issue)
+        _write_jsonl(safe_path(args.out_dedup), dedup)
+        _write_jsonl(safe_path(args.out_issue), issue)
         print(f"Wrote {len(dedup)} dedup pairs -> {args.out_dedup}")
         print(f"Wrote {len(issue)} issue pairs -> {args.out_issue}")
 

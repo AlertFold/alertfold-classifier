@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -86,6 +87,7 @@ class TriageArbitrateTest(unittest.TestCase):
 
         with (
             mock.patch.object(sys, "argv", ["triage_arbitrate.py", *argv]),
+            mock.patch("paths.EXTRA", os.path.realpath(tempfile.gettempdir())),
             mock.patch("builtins.input", side_effect=fake_input),
             contextlib.redirect_stdout(buf),
             contextlib.redirect_stderr(buf),

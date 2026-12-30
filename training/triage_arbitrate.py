@@ -12,13 +12,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-DEFAULT_CAL_DIR = Path(
-    "/Users/leon/.gemini/antigravity-cli/brain/"
-    "d9461a64-1abb-4810-91d3-f31071ca22a0/scratch/unmatched_v3"
-)
-DEFAULT_REPO_TRAINING = Path(
-    "/Users/leon/code/alertfold-classifier-log-encoder/training"
-)
+from paths import ROOT, safe_path
+
+DEFAULT_CAL_DIR = Path(ROOT) / "data/labels/unmatched_v3"
 
 
 def load_taxonomy(taxonomy_dir: Path) -> tuple[dict[str, str], frozenset[str]]:
@@ -305,11 +301,7 @@ def parse_tiers(spec: str) -> set[int] | None:
 
 
 def parse_args() -> argparse.Namespace:
-    default_tax = (
-        Path(__file__).resolve().parent
-        if (Path(__file__).resolve().parent / "taxonomy.py").is_file()
-        else DEFAULT_REPO_TRAINING
-    )
+    default_tax = Path(__file__).resolve().parent
     p = argparse.ArgumentParser(
         description="Step interactively through Tier 1 rows in to_arbitrate_ranked.jsonl."
     )
@@ -384,9 +376,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    input_path = args.input or (args.cal_dir / "to_arbitrate_ranked.jsonl")
-    output_path = args.output or (args.cal_dir / "arbitrated_self.jsonl")
-    skip_path = args.skip_log or output_path.with_name(f"{output_path.stem}.skipped.jsonl")
+    args.cal_dir = safe_path(args.cal_dir)
+    args.taxonomy_dir = safe_path(args.taxonomy_dir)
+    input_path = safe_path(args.input or (args.cal_dir / "to_arbitrate_ranked.jsonl"))
+    output_path = safe_path(args.output or (args.cal_dir / "arbitrated_self.jsonl"))
+    skip_path = safe_path(args.skip_log or output_path.with_name(f"{output_path.stem}.skipped.jsonl"))
 
     tier_filter = parse_tiers(args.tiers)
     kind_to_nature, nature_set = load_taxonomy(args.taxonomy_dir)

@@ -6,6 +6,7 @@ description = "Finds the nature of an alert when its source doesn't say it"
 license = "AGPL-3.0-only"
 repository = "https://github.com/AlertFold/alertfold-classifier"
 publish = false
+default-run = "alertfold-classifier"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }

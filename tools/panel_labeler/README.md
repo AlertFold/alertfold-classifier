@@ -43,8 +43,14 @@ uv run --directory tools/panel_labeler panel-labeler review --config ../../confi
 
 > **Note:** Automating third-party CLI tools via the `cli` adapter is subject to each provider's Terms of Service and usage limits. Prefer official HTTP APIs for high-volume production runs.
 
+## Exit Status and Resuming
+
+`run` exits with 1 when more than `--max-errors` annotation calls failed (default 0) and with 130 when it was interrupted. Answers already received stay in the cache, so running it again asks only for the missing ones. Splits without a decision are not failures.
+
+A cached answer is reused only for the same request: system prompt, rendered user prompt (for the arbiter, with all proposals), schema and model. Entries from before this check have no `fingerprint` and are still reused, except an arbitration older than one of the proposals it covers.
+
 ## Development
 
 ```bash
-uv run --directory tools/panel_labeler pytest -v
+uv run --directory tools/panel_labeler --extra dev pytest -v
 ```

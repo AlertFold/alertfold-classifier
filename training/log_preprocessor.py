@@ -15,6 +15,13 @@ _SENTINEL_RE = re.compile(r"\x00P(\d+)\x00")
 
 # Run before URL masking and before any LLM call (including on stored raw_examples).
 _SECRET_PII_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
+    # First, or the email rule would take `password@host`. The mark has no angle brackets, so
+    # the URL rule still sees one URL.
+    (
+        "uri_password",
+        re.compile(r"(://[^\s:/?#@\"'<>]*:)[^\s/?#\"'<>]+@"),
+        r"\1***@",
+    ),
     (
         "bearer_jwt",
         re.compile(
@@ -32,7 +39,9 @@ _SECRET_PII_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
             r"|\bghp_[A-Za-z0-9]{20,}\b"
             r"|\bglpat-[A-Za-z0-9_\-]{20,}\b"
             r"|\bxox[baprs]-[A-Za-z0-9\-]{10,}\b"
-            r"|(\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\"?\s*[=:]\s*[\"']?)[^\s\"'&;,}]+",
+            # A quoted value goes up to its closing quote; without one, up to the first space.
+            r"|(\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)[\"']?\s*[=:]\s*)"
+            r"(?:\"(?:[^\"\\\r\n]|\\.)+\"|'(?:[^'\\\r\n]|\\.)+'|[\"']?[^\s\"'&;,}]+)",
             re.IGNORECASE,
         ),
         "<SECRET>",
@@ -49,7 +58,7 @@ _PROTECT_RULES: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.IGNORECASE),
     re.compile(r"\bHTTP/\d\.\d\s+[1-5]\d{2}\b", re.IGNORECASE),
     re.compile(r"\b(?:status|code|http_status)\s*[=:]\s*[1-5]\d{2}\b", re.IGNORECASE),
-    re.compile(r"\b(?:exit[_ ]code|rc|errno)\s*[=:]?\s*\d{1,3}\b", re.IGNORECASE),
+    re.compile(r"\b(?:exit[_ ]code|rc|errno)\s*(?:[=:]\s*)?\d{1,3}\b", re.IGNORECASE),
     re.compile(r"\bSIG[A-Z0-9]{2,8}\b"),
     re.compile(r"\(\d{1,3}:\s+[A-Za-z][^)]{2,40}\)"),
     re.compile(r"(?<![\w.])(?:100|0)%"),
@@ -137,7 +146,7 @@ _MASK_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "port_kv",
-        re.compile(r"\b(port\s*[=:]?\s*)\d{1,5}\b", re.IGNORECASE),
+        re.compile(r"\b(port\s*(?:[=:]\s*)?)\d{1,5}\b", re.IGNORECASE),
         r"\1<PORT>",
     ),
     (
@@ -149,7 +158,7 @@ _MASK_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "hex",
         re.compile(
             r"\b0[xX][0-9a-fA-F]+\b"
-            r"|\b(?=[0-9a-fA-F]{12,64}\b)(?=.*[a-fA-F])[0-9a-fA-F]{12,64}\b"
+            r"|\b(?=[0-9a-fA-F]{12,64}\b)(?=[0-9]*[a-fA-F])[0-9a-fA-F]{12,64}\b"
         ),
         "<HEX>",
     ),
@@ -179,6 +188,17 @@ class LogRecord:
     raw_message: str
 
 
+def _hide_secret(match: re.Match[str]) -> str:
+    """Keep the key and the quotes around the value."""
+    prefix = match.group(1)
+    if prefix is None:
+        return "<SECRET>"
+    value = match.group(0)[len(prefix) :]
+    opening = value[0] if value[0] in "\"'" else ""
+    closing = opening if value.endswith(opening) else ""
+    return f"{prefix}{opening}<SECRET>{closing}"
+
+
 class LogPreprocessor:
     """Deterministic text-only preprocessor shared across Drain3, training, and inference."""
 
@@ -199,13 +219,11 @@ class LogPreprocessor:
 
     @staticmethod
     def scrub_secrets(text: str) -> str:
-        """Scrub ANSI escapes, credentials (incl. JSON-quoted), tokens, and emails."""
+        """Scrub ANSI escapes, credentials (incl. quoted and in URIs), tokens, and emails."""
         cleaned = _ANSI_RE.sub("", text).replace("\x00", "")
         for name, pattern, replacement in _SECRET_PII_RULES:
             if name == "api_secret":
-                cleaned = pattern.sub(
-                    lambda m: f"{m.group(1) or ''}<SECRET>", cleaned
-                )
+                cleaned = pattern.sub(_hide_secret, cleaned)
             else:
                 cleaned = pattern.sub(replacement, cleaned)
         return cleaned
@@ -274,7 +292,7 @@ class LogPreprocessor:
         if len(ids) <= budget:
             return ids
         head = min(self.head_tokens, budget)
-        tail = budget - head
+        tail = min(self.tail_tokens, budget - head)
         return (ids[:head] + ids[-tail:]) if tail > 0 else ids[:head]
 
 

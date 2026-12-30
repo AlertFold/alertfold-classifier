@@ -13,7 +13,6 @@ Checks:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import statistics
 import sys
@@ -24,7 +23,11 @@ from typing import Any
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from taxonomy import canonical_nature
+from log_preprocessor import LogPreprocessor, template_hash  # noqa: E402
+from paths import safe_path  # noqa: E402
+from taxonomy import canonical_nature  # noqa: E402
+
+_PP = LogPreprocessor()
 
 SPLITS = ("train", "val", "test")
 RARE_8_KINDS = (
@@ -69,7 +72,16 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def _hash_text(text: str) -> str:
-    return "txt:" + hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+    """The identity that split_dataset.py gives to the same text."""
+    return template_hash(_PP.mask_message(text))
+
+
+def _endpoint_hash(value: Any) -> str | None:
+    if isinstance(value, dict):
+        if value.get("template_hash"):
+            return str(value["template_hash"])
+        value = value.get("raw_message")
+    return _hash_text(value) if isinstance(value, str) and value.strip() else None
 
 
 def extract_template_hash(row: dict[str, Any]) -> tuple[str | None, bool]:
@@ -77,7 +89,7 @@ def extract_template_hash(row: dict[str, Any]) -> tuple[str | None, bool]:
         val = row.get(key)
         if isinstance(val, str) and val.strip():
             return val.strip(), False
-    for key in ("text", "template", "alert_text"):
+    for key in ("raw_message", "masked_template", "text", "template", "alert_text"):
         val = row.get(key)
         if isinstance(val, str) and val.strip():
             return _hash_text(val), True
@@ -109,9 +121,9 @@ def extract_pair_hashes(row: dict[str, Any]) -> tuple[list[str], bool]:
         ("sentence1", "sentence2"),
         ("left", "right"),
     ):
-        va, vb = row.get(ka), row.get(kb)
-        if isinstance(va, str) and va.strip() and isinstance(vb, str) and vb.strip():
-            return [_hash_text(va), _hash_text(vb)], True
+        ha, hb = _endpoint_hash(row.get(ka)), _endpoint_hash(row.get(kb))
+        if ha and hb:
+            return [ha, hb], True
 
     return [], False
 
@@ -494,7 +506,7 @@ def main() -> int:
     args = parser.parse_args()
 
     passed, report = audit_splits(
-        splits_dir=args.splits_dir,
+        splits_dir=safe_path(args.splits_dir),
         max_pairs_per_template=args.max_pairs_per_template,
         rare_min=args.rare_min,
         strict_rare=args.strict_rare,
@@ -502,9 +514,10 @@ def main() -> int:
     print_report(report)
 
     if args.out_json:
-        args.out_json.parent.mkdir(parents=True, exist_ok=True)
-        args.out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
-        print(f"\nWrote JSON audit report to {args.out_json}")
+        out_json = safe_path(args.out_json)
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(f"\nWrote JSON audit report to {out_json}")
 
     return 0 if passed else 1
 
