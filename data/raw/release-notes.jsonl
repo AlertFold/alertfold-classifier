@@ -1,10 +1,9 @@
 {"repo": "0x2E/fusion", "tag": "v1.3.1", "text": "Fixes an authentication bypass in deployments that use OIDC without a password (FUSION_OIDC_* set, FUSION_PASSWORD empty). Everyone running that setup should upgrade.", "license": "MIT"}
 {"repo": "0x2E/fusion", "tag": "v1.0.0", "text": "Notes: Back up your database files before use!", "license": "MIT"}
-{"repo": "0xERR0R/blocky", "tag": "v0.39.0", "text": "Blocky is free and open source, developed in my spare time — no telemetry, no ads, no hidden filtering. If it's useful to you, please consider supporting its continued development:", "license": "Apache-2.0"}
+{"repo": "0xERR0R/blocky", "tag": "v0.39.0", "text": "Blocky is free and open source, developed in my spare time — no telemetry, no ads, no hidden filtering.", "license": "Apache-2.0"}
 {"repo": "0xJacky/nginx-ui", "tag": "v3.6.0", "text": "After the update: 1. Deploy targets that are bound to all certificates now also receive self-signed certificates.", "license": "AGPL-3.0"}
 {"repo": "0xJacky/nginx-ui", "tag": "v3.5.0", "text": "After the update: 1. Upgrade all nodes, the controllers as well as the child nodes.", "license": "AGPL-3.0"}
 {"repo": "0xJacky/nginx-ui", "tag": "v3.4.0", "text": "After the update: 1. Reload every page of Nginx UI that was open during the update.", "license": "AGPL-3.0"}
-{"repo": "1Panel-dev/1Panel", "tag": "v1.10.35-lts", "text": "Execute the script below and follow the prompts to install 1Panel:", "license": "GPL-3.0"}
 {"repo": "1technophile/OpenMQTTGateway", "tag": "v1.9.0", "text": "OpenMQTTGateway v1.9.0 moves to the Arduino ESP32 core 3.x, ships Theengs Decoder 2.5.0, and adds a large set of security hardening fixes. Updating is recommended for all users.", "license": "GPL-3.0"}
 {"repo": "1technophile/OpenMQTTGateway", "tag": "v1.7.0", "text": "1 - New product We released the Theengs Bridge, an ESP32 based BLE gateway with an external antenna and an Ethernet RJ45 port. If you want to extend the range of your BLE network, the Theengs Bridge will help you reach further sensors than traditional embedded antennas.", "license": "GPL-3.0"}
 {"repo": "1technophile/OpenMQTTGateway", "tag": "v1.6.0", "text": "Significant features in this release include a webUI to control your gateway and directly see the sensor's data, access logs, and change the basic configuration without a controller!", "license": "GPL-3.0"}
@@ -27,7 +26,6 @@
 {"repo": "AlexxIT/go2rtc", "tag": "v1.11.0", "text": "The release turned out to be so big that I had to write a detailed blog post about the new features: v1.11.0 — A second wind.", "license": "MIT"}
 {"repo": "AlexxIT/go2rtc", "tag": "v1.10.0", "text": "_A huge release with lots of bug fixes. Of course, the AI helped me figure it out.", "license": "MIT"}
 {"repo": "AlexxIT/go2rtc", "tag": "v1.9.14", "text": "Support for modern cameras has been significantly improved, and limited support for older Xiaomi cameras has been added.", "license": "MIT"}
-{"repo": "AlkaidLab/foundation-sunshine", "tag": "v2026.1202.61647.杂鱼", "text": "This is the first step of a series of major updates to AlkaidLab Streaming:", "license": "GPL-3.0"}
 {"repo": "AlkaidLab/foundation-sunshine", "tag": "v2026.1031.121458.杂鱼", "text": "本次更新重点完善了 DualSense 触觉反馈、虚拟显示器、显示缩放与 HDR 状态恢复，同时加入实验性的 MAT 实时音频采集能力，并改进 WebUI、默认应用多语言和剪贴板会话隔离。", "license": "GPL-3.0"}
 {"repo": "AlkaidLab/foundation-sunshine", "tag": "v2026.911.85650.杂鱼", "text": "本次更新重点完善了远程 USB 转发、远程输入法、客户端手柄选择和 NVIDIA RTX HDR，同时修复了显示设置重试导致串流黑屏、新手引导重置配置等问题。", "license": "GPL-3.0"}
 {"repo": "Amigoer/mq-studio", "tag": "v0.4.2", "text": "修复 1280x800 窗口下的几处布局问题：列表旁打开详情面板时的列宽、RocketMQ Topic 面 板的按钮，以及两处被截断或重复的文字。", "license": "Apache-2.0"}
@@ -36,7 +34,6 @@
 {"repo": "Andre0512/hon", "tag": "v0.12.0", "text": "Starting cooperation with Haier, read all about it here", "license": "MIT"}
 {"repo": "Andre0512/hon", "tag": "v0.11.0", "text": "This update was just to inform about the takedown notice, no deactivation or relevant code changes!", "license": "MIT"}
 {"repo": "ArchiveBox/ArchiveBox", "tag": "v0.9.77", "text": "A small follow-up release with fixes found while checking fresh installations and live captures.", "license": "MIT"}
-{"repo": "ArchiveBox/ArchiveBox", "tag": "v0.9.36", "text": "For Docker Compose, update your docker-compose.yml first, then:", "license": "MIT"}
 {"repo": "ArchiveBox/ArchiveBox", "tag": "v0.7.4", "text": "This is an update for the archivebox/archivebox:latest Docker container's internal dependencies and the 0.7.x package metadata/lockfiles.", "license": "MIT"}
 {"repo": "ArnasDon/wacrm", "tag": "v0.8.2", "text": "It contains the fixes merged after v0.8.0. There are four new database migrations, and this time the app is updated before they run.", "license": "MIT"}
 {"repo": "AtalayaLabs/OxiCloud", "tag": "v0.8.0", "text": "The entire frontend — every screen, every interaction — was torn out and rebuilt from scratch in SvelteKit. Photos learned where your pictures were taken and who's in them.", "license": "MIT"}
@@ -54,11 +51,10 @@
 {"repo": "Bubka/2FAuth", "tag": "v9.0.2", "text": "⚠️ This is a security release for both 2FAuth and the official Docker image", "license": "AGPL-3.0"}
 {"repo": "BuddySirJava/SSH-Studio", "tag": "1.3.0", "text": "Mac version can be built using the brew formula.", "license": "GPL-3.0"}
 {"repo": "BuddySirJava/SSH-Studio", "tag": "1.2.2", "text": "This release improves installation and UI.", "license": "GPL-3.0"}
-{"repo": "C4illin/ConvertX", "tag": "v0.19.0", "text": "Long overdue release with many bugfixes. Now the container can be ran as user, take the time to set:", "license": "AGPL-3.0"}
+{"repo": "C4illin/ConvertX", "tag": "v0.19.0", "text": "Long overdue release with many bugfixes.", "license": "AGPL-3.0"}
 {"repo": "C4illin/ConvertX", "tag": "v0.16.1", "text": "Just a small update to fix the version in the footer", "license": "AGPL-3.0"}
 {"repo": "C4illin/ConvertX", "tag": "v0.15.1", "text": "Publish package correctly. See v0.15.0 for changelog", "license": "AGPL-3.0"}
 {"repo": "CISOfy/lynis", "tag": "3.1.3", "text": "This release introduces additional documentation in the form of blog articles to support the (missing) control information on the website.", "license": "GPL-3.0"}
-{"repo": "Chrisser73/ps4-host-offline-goldhen", "tag": "V1.3.1", "text": "You may need to update and recreate your Docker container:", "license": "MIT"}
 {"repo": "ChuckerTeam/chucker", "tag": "4.1.0", "text": "This a new minor release of Chucker. It contains several bugfixes, as well as aligning with Kotlin 2.0.x, Android API level 35 and much more!", "license": "Apache-2.0"}
 {"repo": "ChuckerTeam/chucker", "tag": "4.0.0", "text": "We're excited to share a new major release of Chucker: v4.0.0 🎉", "license": "Apache-2.0"}
 {"repo": "ChuckerTeam/chucker", "tag": "3.5.2", "text": "This release is a re-deployment of 3.5.1, since in that release aar file didn't upload properly on Maven Central, so 3.5.1 wasn't available to projects getting Chucker from Maven Central.", "license": "Apache-2.0"}
@@ -73,9 +69,6 @@
 {"repo": "Clooos/Bubble-Card", "tag": "v3.4.1", "text": "This release fixes the regressions reported after v3.4.0, and a few older issues as well. It also brings a new pop-up option many of you asked for as soon as the new swipe to close was out, you can now limit the gesture to the header of a pop-up, or turn it off completely 👌", "license": "MIT"}
 {"repo": "CocoaLumberjack/CocoaLumberjack", "tag": "3.8.2", "text": "For more please check the CHANGELOG file.", "license": "BSD-3-Clause"}
 {"repo": "CocoaLumberjack/CocoaLumberjack", "tag": "3.7.4", "text": "This is a quick bugfix follow-up release to fix a breakage in Release 3.7.3. For further changes see Release 3.7.3", "license": "BSD-3-Clause"}
-{"repo": "CodingWonders/DISMTools", "tag": "v0.8.2_upd2", "text": "This is the December 2026 Update of DISMTools 0.8.2, with enhancements from preview releases of version 0.9:", "license": "GPL-3.0"}
-{"repo": "CodingWonders/DISMTools", "tag": "v0.8.2_upd1", "text": "This is the November 2026 Update of DISMTools 0.8.2, with enhancements from preview releases of version 0.9:", "license": "GPL-3.0"}
-{"repo": "CodingWonders/DISMTools", "tag": "v0.8.2_stable", "text": "DISMTools 0.8.2 is now available as a stable version, with new features and enhancements:", "license": "GPL-3.0"}
 {"repo": "DNSCrypt/dnscrypt-proxy", "tag": "2.1.13", "text": "MacOS binaries are going to be built later.", "license": "ISC"}
 {"repo": "DNSCrypt/dnscrypt-proxy", "tag": "2.1.11", "text": "Updated a dependency to fix a bug causing the cache to crash.", "license": "ISC"}
 {"repo": "DNSCrypt/dnscrypt-proxy", "tag": "2.1.10", "text": "This is a massive release with significant improvements.", "license": "ISC"}
@@ -85,7 +78,7 @@
 {"repo": "Dictionarry-Hub/profilarr", "tag": "v2.3.1", "text": "Profilarr v2.3.1 bumps Deno to 2.9.8 to address the eMudhra intermediate CA compromise. You can read more about the incident here.", "license": "AGPL-3.0"}
 {"repo": "Dictionarry-Hub/profilarr", "tag": "v2.3.0", "text": "Profilarr v2.3.0 adds experimental Sonarr v5 support, scoped API keys, password and SSO login together, and Basic Auth for Arr instances behind a reverse proxy. It also substantially reduces memory use and image size.", "license": "AGPL-3.0"}
 {"repo": "Dictionarry-Hub/profilarr", "tag": "v1.1.5", "text": "Profilarr v1 is no longer maintained. This is the final v1 release.", "license": "AGPL-3.0"}
-{"repo": "DrewThomasson/ebook2audiobook", "tag": "v26.6.26", "text": "IMPORTANT!! IF YOU UPDATE with \"git pull\" DELETE THE CONTENT OF ./tmp and ./run FOLDER BEFORE INSTALLING THIS VERSION. after that if you stilll have errors on installation, remove Miniforge3 and scoop if possible (windows only) from your user root directory.", "license": "Apache-2.0"}
+{"repo": "DrewThomasson/ebook2audiobook", "tag": "v26.6.26", "text": "IF YOU UPDATE with \"git pull\" DELETE THE CONTENT OF ./tmp and ./run FOLDER BEFORE INSTALLING THIS VERSION. after that if you stilll have errors on installation, remove Miniforge3 and scoop if possible (windows only) from your user root directory.", "license": "Apache-2.0"}
 {"repo": "DroppedNeedle/DroppedNeedle", "tag": "v3.3.0", "text": "A follow-up release focused on library copies, one-click album organization, reliable download cleanup, and security hardening.", "license": "AGPL-3.0"}
 {"repo": "DroppedNeedle/DroppedNeedle", "tag": "v3.2.0", "text": "A big release. Discover is rebuilt around a weekly set of picks with real reasons, sound analysis brings endless radio by sound and smarter Daily Mixes, Deemix joins as a download source, the web player gets gapless playback, crossfade and loudness levelling, Spotify playlists stay in sync, and releases now ship native .deb and .rpm packages alongside Docker.", "license": "AGPL-3.0"}
 {"repo": "DroppedNeedle/DroppedNeedle", "tag": "v3.1.0", "text": "The first update since 3.0.0. Playlists can be shared with chosen people and moved in and out as files, search finds songs you don't own yet and forgives typos, and NZBGet joins SABnzbd.", "license": "AGPL-3.0"}
@@ -116,7 +109,7 @@
 {"repo": "Forceu/Gokapi", "tag": "v2.2.1", "text": "If your reverse proxy does not connect from 127.0.0.1, add its IP address to the GOKAPI_TRUSTED_PROXIES environment variable (comma-separated if there are multiple).", "license": "AGPL-3.0"}
 {"repo": "FoundatioFx/Foundatio", "tag": "v13.0.5", "text": "Feature and maintenance release building on v13.0.4.", "license": "Apache-2.0"}
 {"repo": "FoundatioFx/Foundatio", "tag": "v13.0.4", "text": "Maintenance and documentation release building on v13.0.2.", "license": "Apache-2.0"}
-{"repo": "FoundatioFx/Foundatio", "tag": "v13.0.1", "text": "This is a major release with 368 files changed across the entire Foundatio codebase. Here are the themes that define v13:", "license": "Apache-2.0"}
+{"repo": "FoundatioFx/Foundatio", "tag": "v13.0.1", "text": "This is a major release with 368 files changed across the entire Foundatio codebase.", "license": "Apache-2.0"}
 {"repo": "Foundry376/Mailspring", "tag": "2.0.2", "text": "Describe what you need, like a package tracker, a chart of what you spend on takeout, or a HubSpot panel beside each email, and Mailspring builds it for you.", "license": "GPL-3.0"}
 {"repo": "Foundry376/Mailspring", "tag": "1.24.0", "text": "Note: The Flatpak version of Mailspring now uses Portal for secret storage, and you may be prompted to re-authenticate accounts after upgrading.", "license": "GPL-3.0"}
 {"repo": "FreeCAD/FreeCAD", "tag": "26.3", "text": "Some defaults and behaviours changed so it is worth reading the release notes and start with a fresh configuration.", "license": "LGPL-2.1"}
@@ -153,7 +146,7 @@
 {"repo": "HarshitKumar9030/home-server", "tag": "android-v0.3.0", "text": "The APK updates the existing com.folioo.homeserver package.", "license": "MIT"}
 {"repo": "HarshitKumar9030/home-server", "tag": "android-v0.2.0", "text": "Native Kotlin app for your Home Server. Enter your LAN address or HTTPS dashboard URL, then sign in to view system metrics, browse storage, see apps, and control Pterodactyl servers.", "license": "MIT"}
 {"repo": "HeyWillow/willow", "tag": "0.4.0", "text": "This release is dedicated to the memory of Kristian Kielhofner, the founder of Willow, who sadly passed away last year. His passion and vision laid the foundation for this project.", "license": "Apache-2.0"}
-{"repo": "HeyWillow/willow", "tag": "0.3.1", "text": "The Willow team is proud to present Willow 0.3.1. Changes since 0.3.0:", "license": "Apache-2.0"}
+{"repo": "HeyWillow/willow", "tag": "0.3.1", "text": "The Willow team is proud to present Willow 0.3.1.", "license": "Apache-2.0"}
 {"repo": "HuskerMinion/techo5", "tag": "v1.6.81", "text": "This release changes nothing else. Units other than the Show 8 2nd gen can take it or stay on v1.6.80.", "license": "MIT"}
 {"repo": "HyNetworks/hysteria", "tag": "app/v2.9.2", "text": "This release contains important security fixes and we strongly encourage everyone to upgrade.", "license": "MIT"}
 {"repo": "HyNetworks/hysteria", "tag": "app/v2.9.1", "text": "No public IP? No problem.", "license": "MIT"}
@@ -179,12 +172,11 @@
 {"repo": "KartoffelToby/better_thermostat", "tag": "1.9.3", "text": "On Home Assistant 2026.10, earlier versions of Better Thermostat lose their memory every time your system restarts. Your thermostats come back up on generic defaults — forgetting your target temperature, heating mode (Heat/Off), presets (Eco, Comfort, Sleep), and the thermal speeds your rooms have learned.", "license": "AGPL-3.0"}
 {"repo": "KnifeLemon/Filee", "tag": "v2.7.0", "text": "Fixes for three advisories. Please update.", "license": "MIT"}
 {"repo": "KnifeLemon/Filee", "tag": "v2.4.1", "text": "A fix for engine downloads, on top of 2.4.0.", "license": "MIT"}
-{"repo": "Kovah/LinkAce", "tag": "v2.6.1", "text": "This is an important security release which contains updated dependencies as well as the following fixes:", "license": "GPL-3.0"}
 {"repo": "Kovah/LinkAce", "tag": "v2.6.0", "text": "Please read upgrade guide for detailed instructions.", "license": "GPL-3.0"}
 {"repo": "Kovah/LinkAce", "tag": "v2.5.4", "text": "This is needed to mitigate a possible security issue if you don't have trusted proxies configured, which is the default for LinkAce. Not adding this setting will break some features such as password reset emails.", "license": "GPL-3.0"}
 {"repo": "LAB02-Research/HASS.Agent", "tag": "2022.14.0", "text": "This is a small 'in between' release with just bugfixes & improvements, no new functionality. As it goes with fixing bugs in complex environments - it always creates new ones, so please keep notifying me if you find any :)", "license": "MIT"}
 {"repo": "LAB02-Research/HASS.Agent", "tag": "2022.13.0", "text": "Heads up: this is quite the release, so you might want to click the 'Release Page' link to open the notes in a browser (easier to read). You'll still be able to use the 'Install Update' button afterwards.", "license": "MIT"}
-{"repo": "LAB02-Research/HASS.Agent", "tag": "2022.12.0", "text": "This release contains two major new features: the mediaplayer integration, and the webview component. I'll give them both a short introduction:", "license": "MIT"}
+{"repo": "LAB02-Research/HASS.Agent", "tag": "2022.12.0", "text": "This release contains two major new features: the mediaplayer integration, and the webview component.", "license": "MIT"}
 {"repo": "LINBIT/linstor-server", "tag": "v1.36.0", "text": "Here is the final release of linstor-server 1.36.0.", "license": "GPL-3.0"}
 {"repo": "LINBIT/linstor-server", "tag": "v1.35.3", "text": "This is a bigger bug fix release for the 1.35 branch, with a few important fixes.", "license": "GPL-3.0"}
 {"repo": "LINBIT/linstor-server", "tag": "v1.35.2", "text": "The automatic database export introduced in 1.35.1 leaked a database connection on every run, so after a number of exports the controller's connection pool was exhausted. If you are running 1.35.1 you should upgrade or set AutoDbExport/Cron to \"off\" until you can.", "license": "GPL-3.0"}
@@ -231,10 +223,7 @@
 {"repo": "OAuthSwift/OAuthSwift", "tag": "3.1.0", "text": "No public API was removed or renamed, and the requirements are the same as 3.0.0: the code of an application written for 3.0 compiles without change. See From 3.0 to 3.1 in the migration guide.", "license": "MIT"}
 {"repo": "OAuthSwift/OAuthSwift", "tag": "2.0.0", "text": "Big breaking change on callback closure!", "license": "MIT"}
 {"repo": "OAuthSwift/OAuthSwift", "tag": "1.4.0", "text": "Fix #492 : option useRFC3986ToEncodeToken on OAutSwift1 Fix #509 : change on error domain, no more use of URLErrorDomain Fix #522 : now authorizeURLHandler attribute are \"weak\" to break cycle -> you must retain your object elsewhere to not be deallocated", "license": "MIT"}
-{"repo": "OMG-Software/Merovingian", "tag": "v1.0.2", "text": "This tag publishes hardened-profile x86_64 packages built by GitHub Actions, the same set the rolling latest release carries. Every package names the platform it installs on, and installs only on that release:", "license": "GPL-3.0"}
-{"repo": "OpenCCU/OpenCCU", "tag": "3.89.16.20261223", "text": "This is release 3.89.16.20261223 of OpenCCU which is a MAJOR release with the following bugfixes and feature changes:", "license": "Apache-2.0"}
-{"repo": "OpenCCU/OpenCCU", "tag": "3.89.14.20261121", "text": "This is release 3.89.14.20261121 of OpenCCU which is a MAJOR release with the following comprehensive bugfixes and feature changes:", "license": "Apache-2.0"}
-{"repo": "OpenCCU/OpenCCU", "tag": "3.89.11.20260919", "text": "This is release 3.89.11.20260919 of OpenCCU which is a security bugfix release with the following bugfixes and feature changes:", "license": "Apache-2.0"}
+{"repo": "OMG-Software/Merovingian", "tag": "v1.0.2", "text": "This tag publishes hardened-profile x86_64 packages built by GitHub Actions, the same set the rolling latest release carries.", "license": "GPL-3.0"}
 {"repo": "PegaProx/project-pegaprox", "tag": "v1.6.0", "text": "PegaProx 1.6.0 is a hardening release. Most of its work went into permissions, into running large installations lighter, and into the paths an update takes, and the changes since 1.5.1 went through a security review.", "license": "AGPL-3.0"}
 {"repo": "PegaProx/project-pegaprox", "tag": "v1.5.1", "text": "PegaProx 1.5.1 makes PegaProx ready for Proxmox VE 9.3, fixes a rolling update that could install on a node while its guests were still on it, closes a security issue that let an unauthenticated client stop the whole PegaProx process, and brings an experimental federation of PegaProx instances behind a switch that stays off unless you turn it on.", "license": "AGPL-3.0"}
 {"repo": "PegaProx/project-pegaprox", "tag": "v1.4.1", "text": "PegaProx 1.4.1 is a security and fix release on top of 1.4.0. It ships a patched Brotli decoder and Pillow, makes IPv6 work across SSH, HA and PBS, keeps the history pages fast at 3,000 and 10,000 guests, and adds an OVA appliance for ESXi.", "license": "AGPL-3.0"}
@@ -248,22 +237,16 @@
 {"repo": "Python-roborock/local_roborock_server", "tag": "v1.0.1", "text": "Fix bug where no devices would show up on the ios Roborock app because of new v4 home data endpoint.", "license": "MIT"}
 {"repo": "Python-roborock/local_roborock_server", "tag": "v1.0.0", "text": "This is the release I have been working towards, I finally think the process is easy enough that MOST users should be able to do it. It will handle updates better, has auth, etc.", "license": "MIT"}
 {"repo": "Python-roborock/local_roborock_server", "tag": "v0.0.6", "text": "Inching closer and closer to the V1 release! this fixes some bugs during my release cycle.", "license": "MIT"}
-{"repo": "Python3WebSpider/ProxyPool", "tag": "20230301", "text": "Adding one proxy source and fix build bugs:", "license": "MIT"}
-{"repo": "Qihoo360/huststore", "tag": "v1.9", "text": "A summary of what is in this release since 1.8:", "license": "LGPL-3.0"}
-{"repo": "Qihoo360/huststore", "tag": "v1.1", "text": "This is the first stable release, with important bug fixes and a few new features:", "license": "LGPL-3.0"}
 {"repo": "Quenary/tugtainer", "tag": "v1.45.3", "text": "If you use OIDC_ALLOWED_EMAILS, an email match now requires email_verified=true from your IdP. If OIDC login stops working after the upgrade, enable email verification in the provider or switch to OIDC_ALLOWED_SUBJECTS.", "license": "MIT"}
 {"repo": "RackulaLives/Rackula", "tag": "v26.12.2", "text": "One of the busybox fixes in this release is CVE-2026-124747. They used to have four digits.", "license": "MIT"}
 {"repo": "RackulaLives/Rackula", "tag": "v26.11.1", "text": "The labels were white. There was a black outline painted right on top of them, so they looked black.", "license": "MIT"}
 {"repo": "RackulaLives/Rackula", "tag": "v26.10.1", "text": "One U is forty-four and a half millimetres. Forty-four and a half!", "license": "MIT"}
 {"repo": "RafalWilinski/express-status-monitor", "tag": "1.0.0", "text": "After fixing some security issues and automating release process, we've decided to release new version using semantic versioning.", "license": "MIT"}
 {"repo": "RafalWilinski/express-status-monitor", "tag": "0.1.3", "text": "In this release we're proud to introduce you Status Codes chart and bring some fixes. In addition, example does contain tester.js script which acts like benchmark but it's more like a tool for testing how does status works.", "license": "MIT"}
-{"repo": "Ralve-org/RabbitScout", "tag": "v2.0.0", "text": "A ground-up modernization of RabbitScout. Highlights:", "license": "MIT"}
+{"repo": "Ralve-org/RabbitScout", "tag": "v2.0.0", "text": "A ground-up modernization of RabbitScout.", "license": "MIT"}
 {"repo": "RandyNorthrup/WinAppMigrator", "tag": "v0.7.7", "text": "WinAppMigrator turns an app installed on one Windows PC into a single installer you can run on another, even when the app's own installer is long gone.", "license": "MIT"}
 {"repo": "RandyNorthrup/WinAppMigrator", "tag": "v0.6.0", "text": "WinAppMigrator v0.6.0 - portable Windows x64 build. A single elevated app (winappmigrator.exe) that carries the self-extracting installer stub inside it.", "license": "MIT"}
 {"repo": "RayLabsHQ/gitea-mirror", "tag": "v3.102.0", "text": "As always, back up your Gitea before upgrading.", "license": "AGPL-3.0"}
-{"repo": "ReagentX/imessage-exporter", "tag": "5.0.1", "text": "iMessage Exporter 5.0.1: Speckled Clarkia) contains the following fixes and improvements:", "license": "GPL-3.0"}
-{"repo": "ReagentX/imessage-exporter", "tag": "4.3.0", "text": "iMessage Exporter 4.3.0: Shining Willow) contains the following fixes and improvements:", "license": "GPL-3.0"}
-{"repo": "ReagentX/imessage-exporter", "tag": "4.2.0", "text": "iMessage Exporter 4.2.0: Stream Orchid) contains the following fixes and improvements:", "license": "GPL-3.0"}
 {"repo": "RockBlack-VPN/ip-address", "tag": "ip-address-v1.5", "text": "⚠️ Если раньше загружали старые версии файлов — загрузите актуальные из архива или по отдельности.", "license": "MIT"}
 {"repo": "RockBlack-VPN/ip-address", "tag": "ip-address-v1.4", "text": "⚠️ Если раньше загружали старые версии файлов — удалите их маршруты в роутере и загрузите новый объединённый файл.", "license": "MIT"}
 {"repo": "RockBlack-VPN/ip-address", "tag": "ip-adress-v0.4", "text": "add patreon.com update Instagram, TikTok, LinkedIn, SoundCloud, Spotify, Youtube", "license": "MIT"}
@@ -286,7 +269,6 @@
 {"repo": "TNTcraftHIM/Piik", "tag": "v3.2.1", "text": "With Piik Tunnel, friends can use the same address after you restart your channel. You can also use a temporary address or your own domain.", "license": "MIT"}
 {"repo": "TNTcraftHIM/Piik", "tag": "v3.1.1", "text": "Enter a six-digit room code on the channel home page. In Piik App, choose what to show before starting or switching a share.", "license": "MIT"}
 {"repo": "TNTcraftHIM/Piik", "tag": "v3.0.4", "text": "Send friends a room link. They can join in a browser, talk and share their screens without installing Piik.", "license": "MIT"}
-{"repo": "Tanq16/ExpenseOwl", "tag": "v4.1", "text": "Adds contributions from the community for minor improvements:", "license": "MIT"}
 {"repo": "Tanq16/ExpenseOwl", "tag": "v4.0", "text": "Release v4.0 adds a completely refactored backend, with partial refactoring of the frontend to add a number of bug fixes and features.", "license": "MIT"}
 {"repo": "Tanq16/ExpenseOwl", "tag": "v3.20", "text": "This release brings a couple enhancements and addresses a few issues raised on github.", "license": "MIT"}
 {"repo": "Tautulli/Tautulli", "tag": "v2.19.2", "text": "🛡 VirusTotal GitHub Action analysis: * Tautulli-macos-v2.19.2-arm64.pkg * Tautulli-macos-v2.19.2-x86_64.pkg * Tautulli-windows-v2.19.2-x64.exe", "license": "GPL-3.0"}
@@ -345,13 +327,10 @@
 {"repo": "YunoHost/yunohost", "tag": "debian/13.0.13", "text": "Refer to the debian changelog for details.", "license": "AGPL-3.0"}
 {"repo": "Zeyi-Lin/HivisionIDPhotos", "tag": "v1.2.5", "text": "Gradio Demo增加： 1. 新增了人脸旋转矫正模块 2. 新增了自定义尺寸（毫米单位）的选择 3. 新增了饱和度调节模块 4. 改进了DPI设置模块，可以下载设置好DPI的标准、高清和六寸排版照", "license": "Apache-2.0"}
 {"repo": "ZimengXiong/ExcaliDash", "tag": "v0.7.0", "text": "release notes in a bit but mostly performance improvements, like a lot of them. you should notice noticable improvements to reactiveness. excalidash go brrrr 🚀🚀🚀", "license": "LGPL-3.0"}
-{"repo": "ZimengXiong/ExcaliDash", "tag": "v0.6.9", "text": "more bug fixes + follow mode and a system theme:", "license": "LGPL-3.0"}
-{"repo": "ZimengXiong/ExcaliDash", "tag": "v0.6.8", "text": "this release was mainly bug fixes, more and some features in the next one:", "license": "LGPL-3.0"}
 {"repo": "ZimengXiong/PancakeSlicer", "tag": "v0.5.14", "text": "you should upgrade your pancakeslicer instance to this version", "license": "AGPL-3.0"}
 {"repo": "ZimengXiong/PancakeSlicer", "tag": "v0.5.13", "text": "mcp/cli improvements (built in gcode previewing) + bugfixes", "license": "AGPL-3.0"}
 {"repo": "a597873885/webfunny_monitor", "tag": "3.0.5", "text": "【 重要通知！！！ 】 尊敬的webfunny用户，你好： 由于近期升级的失误，导致目前2.9.2 - 3.0.4之间的版本存在严重的缺陷，希望在此版本范围的用户尽快升级至3.0.5，以免影响您的使用。 具体问题表现为：1. 接口请求的日志无法入库；2. 新建的探针报错无法执行；", "license": "Apache-2.0"}
 {"repo": "a597873885/webfunny_monitor", "tag": "2.9.2beta", "text": "J: 增加来源分析 F: 如果页面url不是localhost, 而接口是localhost，要给予提醒 G: 开启消息队列的时候，项目关闭，没有判断好，日志会继续入库。 I: 创建新项目的时候，判断webmonitorId是否重复 K: 定期清理无效的表，webmonitorId不存在的表都应该清理掉 B: 从服务器无法同步登录信息，如（验证码，登录的token）（太平养老）（待测试） B1: 从服务，消息队列有消息，消费了，但是不入库 D: 自动更新表字段，或者自动根据版本号，生成更新字段的sql，方便用户升级。 在机器人中，增加一个升级预览吧（平滑升级方案） 1. 删除第二天的表 2. 设置所有的表结构，根据版本生成表结构更新代码 3. 根据最新代码生成第二天的所有表 (这个地方要测试) 4. 设置重启时间为：23:59分（好像不需要重启了）", "license": "Apache-2.0"}
-{"repo": "abarichello/godot-ci", "tag": "4.8-stable", "text": "Report bugs on GitHub after checking that they haven't been reported:", "license": "MIT"}
 {"repo": "abderazak-py/retro-homepage", "tag": "v1.0.1", "text": "This release fixes critical bugs when running Retro Homepage under reverse proxies, Cloudflare Tunnels, and systemd services.", "license": "MIT"}
 {"repo": "abderazak-py/retro-homepage", "tag": "v1.0.0", "text": "Initial release of Retro Homepage — a retro CRT dashboard for your homelab.", "license": "MIT"}
 {"repo": "abiosoft/colima", "tag": "v0.10.3", "text": "This is an hotfix release to address a regression for Kubernetes runtime.", "license": "MIT"}
@@ -382,7 +361,6 @@
 {"repo": "alexandrosnt/Reach", "tag": "v0.9.7", "text": "Right-clicking a file no longer downloads it.", "license": "MIT"}
 {"repo": "alexandrosnt/Reach", "tag": "v0.9.6", "text": "Your last sessions open again when you start Reach.", "license": "MIT"}
 {"repo": "alexpfau/calendar-card-pro", "tag": "v7.2.0", "text": "Also new: the words in an event's title can give it an icon or a color, a tap on a day can open a page with just that day, a new event can go to several calendars at once, a Monday-to-Friday card moves on a week at a time, and the card can show your home's time while you travel.", "license": "MIT"}
-{"repo": "alexta69/metube", "tag": "2026.12.25", "text": "Docker images have been built and pushed:", "license": "AGPL-3.0"}
 {"repo": "alibaba/loongcollector", "tag": "v3.4.4", "text": "LoongCollector v3.4.4 重点提升了日志采集吞吐量。本版包含自 v3.4.1 以来的 43 个主线提交。使用旧版 Go 插件、gRPC 接收端或固定尾读窗口的用户，请先阅读下方升级说明。", "license": "Apache-2.0"}
 {"repo": "alibaba/loongcollector", "tag": "v3.4.1", "text": "LoongCollector v3.4.1 是继 v3.3.5 之后的功能与稳定性版本，覆盖约 48 个提交。本版本重点增强 LLM 可观测（AgentSight）、eBPF CPU Profiling、原生/Go 混合流水线 与 自监控闭环，并修复一批文件采集、Checkpoint、Kubernetes 与安全相关问题。", "license": "Apache-2.0"}
 {"repo": "alibaba/loongcollector", "tag": "v3.3.5", "text": "LoongCollector v3.3.5 是继 v3.3.2 之后的功能版本，覆盖约 29 个提交。本版本首次引入 AgentSight（LLM 可观测） 与 Windows ETW 采集，恢复 Linux arm64 制品，并增强多行 whole_file、K8s 实体与 SPL。", "license": "Apache-2.0"}
@@ -394,8 +372,7 @@
 {"repo": "amir20/dozzle", "tag": "v11.6.7", "text": "This is the last Dozzle release of the year, and what a year it was. Three major versions, 80 releases, and code from more than 90 people.", "license": "MIT"}
 {"repo": "amir20/dozzle", "tag": "v11.6.0", "text": "Also: filter the sidebar, scale a Swarm service from its merged view, one icon rail on desktop, OIDC goes straight to the provider, Hindi.", "license": "MIT"}
 {"repo": "amir20/dozzle", "tag": "v11.3.4", "text": "Sorry y'all for the back-to-back releases. We had to fix a critical bug in MCP server.", "license": "MIT"}
-{"repo": "ammarahm-ed/react-native-mmkv-storage", "tag": "v13.0.0", "text": "After upgrading, update the MMKV pod. A plain pod install fails on the old lockfile:", "license": "MIT"}
-{"repo": "ammarahm-ed/react-native-mmkv-storage", "tag": "v0.8.0", "text": "You can install it directly from plugin manager:", "license": "MIT"}
+{"repo": "ammarahm-ed/react-native-mmkv-storage", "tag": "v13.0.0", "text": "After upgrading, update the MMKV pod.", "license": "MIT"}
 {"repo": "ammarahm-ed/react-native-mmkv-storage", "tag": "v0.7.5", "text": "Fix: set defaultValue parameter in useMMKVStorage hook optional", "license": "MIT"}
 {"repo": "amoffat/sh", "tag": "2.0.7", "text": "Merge pull request #726 from amoffat/develop", "license": "MIT"}
 {"repo": "ancsemi/Haven", "tag": "v4.33.0", "text": "Updating is recommended for everyone: this release includes the security fixes from 4.32.1.", "license": "AGPL-3.0"}
@@ -415,17 +392,15 @@
 {"repo": "apache/ozone", "tag": "ozone-2.2.1", "text": "Apache Ozone 2.2.1 is a maintenance release on top of Ozone 2.2.0 with bug fixes, performance improvements, and dependency updates.", "license": "Apache-2.0"}
 {"repo": "apache/pouchdb", "tag": "9.0.0", "text": "The PouchDB developers are *delighted* to announce the immediate availability of PouchDB 9.0.0. This is a major release with 202 PRs merged since the last version.", "license": "Apache-2.0"}
 {"repo": "apache/pouchdb", "tag": "8.0.0", "text": "We have started the process of moving to ES6+ syntax. We made refactors to use native JS classes instead of prototypes, deprecated some packages that implemented features that are now built in the language (inherits, argsarray), and started in packages such as pouchdb-abstract-mapreduce and pouchdb-adapter-http.", "license": "Apache-2.0"}
-{"repo": "apache/pouchdb", "tag": "7.3.0", "text": "We have been investing _lots_ of time into our test suites, with around 36 commits, 112 files changed, 3314 insertions and 2064 deletions made about this topic. We have:", "license": "Apache-2.0"}
+{"repo": "apache/pouchdb", "tag": "7.3.0", "text": "We have been investing _lots_ of time into our test suites, with around 36 commits, 112 files changed, 3314 insertions and 2064 deletions made about this topic.", "license": "Apache-2.0"}
 {"repo": "apache/skywalking", "tag": "v11.1.0", "text": "All issues and pull requests are here", "license": "Apache-2.0"}
 {"repo": "apache/skywalking", "tag": "v10.4.0", "text": "On JDK 25+, all 11 thread pools above share ~9 carrier threads instead of up to 1,400+ platform threads.", "license": "Apache-2.0"}
-{"repo": "apple/swift-nio", "tag": "2.106.0", "text": "This release contains fixes for the following security advisories:", "license": "Apache-2.0"}
 {"repo": "appsmithorg/appsmith", "tag": "v2.8.1", "text": "To restore access, set APPSMITH_DISABLE_MONGODB_SSRF_FILTER=true and restart Appsmith. This disables the SSRF filter and lets MongoDB datasources reach any address the server can, including internal services.", "license": "Apache-2.0"}
 {"repo": "appsmithorg/appsmith", "tag": "v2.8.0", "text": "MongoDB datasources now block connections to the hosts and addresses used by Appsmith's own MongoDB on every installation type, regardless of the database name or port. Existing apps that use these connections will no longer be able to run those queries. (#42742)", "license": "Apache-2.0"}
 {"repo": "appsmithorg/appsmith", "tag": "v2.6.0", "text": "Appsmith is moving to a new workflow engine. Runs that started on the old Temporal engine cannot be relied on to resume or finish after upgrading to v2.6.0.", "license": "Apache-2.0"}
 {"repo": "appwrite/appwrite", "tag": "2.8.2", "text": "Appwrite 2.8.2 is a security release. It fixes an upsert that could overwrite another user's document, along with several smaller access and disclosure issues in databases, accounts, webhooks and builds.", "license": "BSD-3-Clause"}
 {"repo": "appwrite/appwrite", "tag": "2.8.1", "text": "Appwrite 2.8.1 is a security release. It moves the server and the executor to PHP 8.5.14, the 2026-12-17 PHP security release, which fixes 15 advisories.", "license": "BSD-3-Clause"}
 {"repo": "appwrite/appwrite", "tag": "2.8.0", "text": "Appwrite 2.8 does two big things for self-hosted: it starts Appwrite's move to Rust, and it brings the products we launched at Init 5 to your own server.", "license": "BSD-3-Clause"}
-{"repo": "aquasecurity/trivy", "tag": "v0.76.2", "text": "Trivy v0.76.2 bundles several security fixes:", "license": "Apache-2.0"}
 {"repo": "aquasecurity/trivy", "tag": "v0.76.1", "text": "Trivy v0.76.1 includes mitigations for the eMudhra intermediate CA key compromise.", "license": "Apache-2.0"}
 {"repo": "arabcoders/watchstate", "tag": "v1.11.3", "text": "PS: sorry about v1.11.2, the tag missed some external packages update.", "license": "MIT"}
 {"repo": "argoproj/argo-cd", "tag": "v3.4.19", "text": "All Argo CD container images are signed by cosign. A Provenance is generated for container images and CLI binaries which meet the SLSA Level 3 specifications.", "license": "Apache-2.0"}
@@ -435,9 +410,7 @@
 {"repo": "armanlife/arman-vpn-client", "tag": "v1.0.24", "text": "System Download Android Android TV Windows macOS Linux", "license": "GPL-3.0"}
 {"repo": "arnegiacomo/fugleramme", "tag": "v1.3.0", "text": "To everyone who received a fugleramme, gave one away or built their own this Christmas: I hope you had a great holiday, and that everything is working smoothly. I'm excited for next year and hope to continue growing this project!", "license": "MIT"}
 {"repo": "arnegiacomo/fugleramme", "tag": "v1.2.0", "text": "I said in v1.1.0 that it would likely be the last release before Christmas, but here we are.", "license": "MIT"}
-{"repo": "arnegiacomo/fugleramme", "tag": "v1.1.0", "text": "Coverage increasements from 1.0.0 to now:", "license": "MIT"}
 {"repo": "arxdeus/xcross", "tag": "v2.4.3", "text": "Run xcross --help for the available commands and xcross flutter doctor or xcross compose doctor to check a project. See the installation guide, the command reference and the archive verification instructions.", "license": "AGPL-3.0"}
-{"repo": "arxdeus/xcross", "tag": "v2.1.3", "text": "Every archive below carries a signed SLSA build provenance attestation binding it to commit d618293e1ac349a82a0002ad67f31392f2980817 and to this repository's release workflow:", "license": "AGPL-3.0"}
 {"repo": "asciinema/asciinema-server", "tag": "v20261206", "text": "A little something for the end of the year: a new release of asciinema server!", "license": "Apache-2.0"}
 {"repo": "asciinema/asciinema-server", "tag": "v20260626", "text": "This release brings a brand new NixOS module and quite a lot of bug fixes and improvements.", "license": "Apache-2.0"}
 {"repo": "asciinema/asciinema-server", "tag": "v20260616", "text": "This release is quite packed, with a new admin panel, safer account/CLI flows, recording storage improvements, and lots of rendering and performance work.", "license": "Apache-2.0"}
@@ -511,8 +484,6 @@
 {"repo": "brunnojob/patchscope", "tag": "v2.0.1", "text": "PatchScope turns Git diffs into actionable human review checklists with Markdown, JSON and SARIF reports. Free, MIT licensed, no AI keys.", "license": "MIT"}
 {"repo": "btraceio/btrace", "tag": "v3.0.0", "text": "BTrace 3.0.0 is the first major release since 2.2.6 (November 2024): a new package namespace, a new license, a single-jar distribution, an extension framework with permissions, a much shorter script syntax, a binary wire protocol, and instrumentation that keeps working on class files newer than the validated ASM ceiling.", "license": "Apache-2.0"}
 {"repo": "btraceio/btrace", "tag": "v2.1.0", "text": "\\* *This Changelog was automatically generated by github_changelog_generator*", "license": "Apache-2.0"}
-{"repo": "build-trust/ockam", "tag": "ockam_v0.157.0", "text": "To install this release using Homebrew:", "license": "Apache-2.0"}
-{"repo": "build-trust/ockam", "tag": "ockam_v0.147.0", "text": "To install Ockam Command using our install script:", "license": "Apache-2.0"}
 {"repo": "bunkerity/bunkerweb", "tag": "v1.6.20", "text": "If you applied the temporary workarounds from #4293 (SSL_PROTOCOLS=TLSv1.2, HTTP3=no, underscore headers off), you can revert them once you run 1.6.20. Keep them on Fedora 44 and 45, which still run NGINX 1.30.8.", "license": "AGPL-3.0"}
 {"repo": "cailurus/Hearth", "tag": "v0.9.4", "text": "The daily quote now sits above a centered row with the author, source, update time and refresh button. Longer quotes wrap to fit smaller screens.", "license": "MIT"}
 {"repo": "cailurus/Hearth", "tag": "v0.9.3", "text": "Hearth can now find tab icons on router and self-hosted service pages that use an immediate HTML redirect.", "license": "MIT"}
@@ -528,7 +499,7 @@
 {"repo": "celery/kombu", "tag": "v5.6.0", "text": "Prevent Out Of Memory crashes when queues flood with ETA/countdown tasks. The new optional max_prefetch parameter caps how many messages workers hold in memory.", "license": "BSD-3-Clause"}
 {"repo": "certimate-go/certimate", "tag": "v0.4.40", "text": "受主流证书颁发机构策略影响，现将默认的证书密钥算法由 RSA2048 改为 EC384、默认的 ACME 账户密钥算法由 EC256 改为 EC384。这将影响新建的工作流和 ACME 账户，已有密钥不会被自动轮换。", "license": "MIT"}
 {"repo": "chaitin/SafeLine", "tag": "v9.3.9", "text": "This release focuses on security hardening, an upgrade to the Threat Intelligence Sharing program, and several stability and user experience fixes. Community Edition users are advised to update promptly.", "license": "GPL-3.0"}
-{"repo": "charmbracelet/log", "tag": "v2.0.1", "text": "P.S. It is still aligned with the shorter variants (INFO, WARN)", "license": "MIT"}
+{"repo": "charmbracelet/log", "tag": "v2.0.1", "text": "It is still aligned with the shorter variants (INFO, WARN)", "license": "MIT"}
 {"repo": "charmbracelet/log", "tag": "v2.0.0", "text": "We're excited to announce the second major release of Log!", "license": "MIT"}
 {"repo": "charmbracelet/log", "tag": "v0.4.2", "text": "This release fixes an issue when using the JSON logger as a slog handler logging error type messages. It ensures we extract the error from the message when the error does not implement json.Marshaler.", "license": "MIT"}
 {"repo": "chef/chef", "tag": "v15.8.23", "text": "Chef Infra Client now includes a new notify_group feature that can be used to extract multiple common notifies out of individual resources to reduce duplicate code in your cookbooks and custom resources. Previously cookbook authors would often use a log resource to achieve a similar outcome, but using the log resource results in unnecessary Chef Infra Client log output.", "license": "Apache-2.0"}
@@ -540,7 +511,6 @@
 {"repo": "clash-verge-rev/clash-verge-rev", "tag": "v2.5.10", "text": "Created at Tue Nov 3 18:04:20 CST 2026.", "license": "GPL-3.0"}
 {"repo": "clash-verge-rev/clash-verge-rev", "tag": "v2.5.9", "text": "Created at Mon Nov 2 18:09:15 CST 2026.", "license": "GPL-3.0"}
 {"repo": "clemcer/LoggiFly", "tag": "v2.2.0", "text": "It has been a while since the last release. Unfortunately I don't have the time to work on new features at the moment but I will try my best to keep maintaining LoggiFly and fix any issues that arise.", "license": "MIT"}
-{"repo": "clemcer/LoggiFly", "tag": "v2.1.1", "text": "When connecting to Docker over HTTP or HTTPS, commonly through a socket proxy, LoggiFly could emit warnings such as:", "license": "MIT"}
 {"repo": "clemcer/LoggiFly", "tag": "v2.1.0", "text": "This release adds trigger buffering for log matches and container events, plus a more robust search and filtering pipeline under the hood.", "license": "MIT"}
 {"repo": "cloud-in-a-bottle/cloud-in-a-bottle", "tag": "v0.3.8", "text": "Cloud in a Bottle v0.3.8. VM images below.", "license": "AGPL-3.0"}
 {"repo": "cloud-in-a-bottle/cloud-in-a-bottle", "tag": "v0.3.3", "text": "Existing saved UTC schedules are migrated without moving their time. Choose a local timezone in Settings if you want future runs to follow that timezone's clock.", "license": "AGPL-3.0"}
@@ -551,7 +521,7 @@
 {"repo": "cloudamqp/lavinmq", "tag": "v2.10.7", "text": "This release fixes a bug that wrote a frame with a wrong size to definitions.amqp when a durable x-federation-upstream exchange was declared manually #2813. The fix does not repair a file that already has the wrong frame.", "license": "Apache-2.0"}
 {"repo": "cloudamqp/lavinmq", "tag": "v2.11.0", "text": "This release adds the x-mqtt-topic exchange type, automatic retries with backoff for rejected messages, and the tcp_send_timeout, tls_ciphersuites and syncfs_threshold config options. The management UI charts are redrawn on uPlot, and a refresh control in the header pauses, resumes and paces auto-refresh.", "license": "Apache-2.0"}
 {"repo": "cloudnative-pg/cloudnative-pg", "tag": "v1.31.0", "text": "Upgrading to 1.31.0 triggers a one-time rolling update of every cluster, because two changes below modify the Pod definition: the liveness probe grace period and the ServiceAccount token. Each change below has a section in \"Upgrading to 1.31.0\" in the documentation.", "license": "Apache-2.0"}
-{"repo": "cloudnative-pg/cloudnative-pg", "tag": "v1.29.3", "text": ":::warning This is the final release in the 1.29.x series. Users are strongly encouraged to upgrade to a newer minor version, as 1.29 is no longer supported. :::", "license": "Apache-2.0"}
+{"repo": "cloudnative-pg/cloudnative-pg", "tag": "v1.29.3", "text": ":::warning This is the final release in the 1.29.x series.", "license": "Apache-2.0"}
 {"repo": "cloudnative-pg/cloudnative-pg", "tag": "v1.29.1", "text": "Upgrade impact: custom monitoring queries that read user-owned tables, or use target_databases: '*' against databases where PUBLIC CONNECT has been revoked, need explicit GRANT statements to cnpg_metrics_exporter. See \"Custom query privileges and safety\" and \"Manually creating the metrics exporter role\" in the monitoring documentation.", "license": "Apache-2.0"}
 {"repo": "colanode/colanode", "tag": "v0.4.0", "text": "We're excited to announce Colanode v0.4.0, a significant release that brings major improvements to both the server and client applications. This release focuses on simplifying server configuration, improving client-side navigation, and enhancing the overall user experience.", "license": "Apache-2.0"}
 {"repo": "concord-net/FlClash", "tag": "v0.9.7", "text": "OS Download Android Windows macOS Linux", "license": "GPL-3.0"}
@@ -561,10 +531,8 @@
 {"repo": "containerd/containerd", "tag": "v2.0.15", "text": "Welcome to the v2.0.15 release of containerd!", "license": "Apache-2.0"}
 {"repo": "containernetworking/cni", "tag": "v1.3.0", "text": "This adds a new config flag loadPluginsFromFolder - if present, for a given named network bar, plugin configuration objects will be loaded from /bar/xxx.conf. This may be useful for vendors providing chained plugins: you can add your plugin to a chain without needing to edit the file in-place.", "license": "Apache-2.0"}
 {"repo": "containernetworking/cni", "tag": "v1.2.3", "text": "This is a minor release to correct a divergence between the specification and libcni. In this case, the specification was updated, as it concerns a new feature, GC, that is not yet deployed.", "license": "Apache-2.0"}
-{"repo": "containernetworking/cni", "tag": "v1.2.1", "text": "This is a minor release that fixes some small bugs:", "license": "Apache-2.0"}
 {"repo": "coollabsio/coolify", "tag": "v4.7.12", "text": "This release fixes multiple critical CVEs in dependencies that Coolify uses. Update immediately.", "license": "Apache-2.0"}
 {"repo": "coollabsio/coolify", "tag": "v4.7.11", "text": "And more than 100 other fixes. Read the full list in CHANGELOG.md.", "license": "Apache-2.0"}
-{"repo": "cortexproject/cortex", "tag": "v1.22.0", "text": "Some notable changes in this release are:", "license": "Apache-2.0"}
 {"repo": "cossacklabs/themis", "tag": "0.15.0", "text": "This is technically a breaking change, but most reasonble implementations should be Send already. Please raise an issue if your code fails to build.", "license": "Apache-2.0"}
 {"repo": "cozystack/cozystack", "tag": "v1.8.1", "text": "Cozystack v1.8.1 is a patch release on the v1.8 line. It updates Keycloak to 26.8.4 for CVE-2026-127227, lets backups trust a private-CA S3 endpoint, fixes etcd backups, the VPC NAT gateway image, Gateway API TLSRoute v1 support, single-replica NATS, LINSTOR volume and controller handling, and adds logs-store disk alerts to monitoring.", "license": "Apache-2.0"}
 {"repo": "cozystack/cozystack", "tag": "v1.6.9", "text": "A patch release for the v1.6 line that fixes how tenant quotas apply to sub-tenants.", "license": "Apache-2.0"}
@@ -573,7 +541,7 @@
 {"repo": "creativeprojects/resticprofile", "tag": "v0.34.0", "text": "On this day in 1933, Hugh Gray was walking with his dog along the shore of Scotland’s Loch Ness, near the mouth of the River Foyers, when he saw _an object of considerable dimensions_. Luckily, Gray had a Kodak box camera with him and took several photos.", "license": "GPL-3.0"}
 {"repo": "creativeprojects/resticprofile", "tag": "v0.33.1", "text": "Fix crash on new Apple M5 Pro/Max hardware due to an old dependency #628", "license": "GPL-3.0"}
 {"repo": "crocodilestick/Calibre-Web-Automated", "tag": "v5.0.0", "text": "Hi everyone, it’s been a while :)", "license": "GPL-3.0"}
-{"repo": "crocodilestick/Calibre-Web-Automated", "tag": "v4.0.8", "text": "CWA is and always will be free and open source. If it makes your library life easier and you're able to support development, contributions go directly to:", "license": "GPL-3.0"}
+{"repo": "crocodilestick/Calibre-Web-Automated", "tag": "v4.0.8", "text": "CWA is and always will be free and open source.", "license": "GPL-3.0"}
 {"repo": "crocodilestick/Calibre-Web-Automated", "tag": "v4.0.1", "text": "This release is a hotfix that mainly focuses on database stability, EPUB compatibility, and automated maintenance while fixing numerous other bugs. I’ve also addressed critical race conditions during migrations and improved how the application handles metadata synchronization and ingest workflows (mainly for those running the new NETWORK_SHARE_MODE.", "license": "GPL-3.0"}
 {"repo": "crossplane/crossplane", "tag": "v2.3.8", "text": "v2.3.8 is a patch release scoped to fixing issues reported by users of Crossplane v2.3 and fixing security related issues in Crossplane's dependencies.", "license": "Apache-2.0"}
 {"repo": "crossplane/crossplane", "tag": "v1.20.14", "text": "v1.20.14 is a patch release scoped to fixing security related issues in Crossplane's dependencies.", "license": "Apache-2.0"}
@@ -619,7 +587,6 @@
 {"repo": "dgtlmoon/changedetection.io", "tag": "0.71.1", "text": "The group errors only affect installs already using the new group fetch/proxy/recheck settings from this same release, so in practice that item matters mostly to people who were running master or a dev build. If you want the block shorter, that's the one to cut.", "license": "Apache-2.0"}
 {"repo": "dianping/cat", "tag": "v3.0.0", "text": "Project code and war package of CAT 3.0.0", "license": "Apache-2.0"}
 {"repo": "didi/DoKit", "tag": "android_dokit_v3.6.8", "text": "1、新增一机多控功能 2、新增自动化测试功能 3、修改 Dokit 窗口部分 BUG", "license": "Apache-2.0"}
-{"repo": "dimonomid/nerdlog", "tag": "v1.12.0", "text": "Better support for log files with anomalies (malformed and/or reordered logs):", "license": "BSD-2-Clause"}
 {"repo": "dimonomid/nerdlog", "tag": "v1.8.0", "text": "Also, doesn't affect the actual app functionality, but the whole core package is now covered with tests (as opposed to just the agent script), and these tests run on CI on Linux, FreeBSD and MacOS.", "license": "BSD-2-Clause"}
 {"repo": "diskoverdata/diskover-community", "tag": "v2.3.0", "text": "diskover community edition (ce) v2.3.0 see changelogs for release notes", "license": "Apache-2.0"}
 {"repo": "django-commons/django-silk", "tag": "5.5.2", "text": "This is a re-release of 5.5.1 due to build/release issues.", "license": "MIT"}
@@ -628,7 +595,6 @@
 {"repo": "dmellok/tesserae", "tag": "v0.581.0", "text": "Build a control panel from Home Assistant, try it in the browser and fit it to your touch screen. Enable Native screens in Settings → System → Features, then choose Dashboards → New dashboard → Control panel.", "license": "AGPL-3.0"}
 {"repo": "docker/compose", "tag": "v5.8.0", "text": "ℹ️ Scheduled jobs are now supported. A job is a one-shot unit of work declared in the top-level jobs: element of your Compose file, run on demand or on a schedule.", "license": "Apache-2.0"}
 {"repo": "docker/compose", "tag": "v5.7.0", "text": "ℹ️ Heads-up for users of Compose as a library: Up now runs its Create and Start phases as a single plan over a single daemon snapshot, for up -d (#14290) and interactive up (#14305), as scale, watch rebuilds and start already do (#14291, #14296). The CLI behaves as before.", "license": "Apache-2.0"}
-{"repo": "docker/compose", "tag": "v5.6.1", "text": "update to go1.26.10 These releases include 1 security fix following the security policy:", "license": "Apache-2.0"}
 {"repo": "docmirror/dev-sidecar", "tag": "v2.3.5", "text": "v2.3.5 是修复版本：解决 2.3.4 打开代理即报 secretVault.migrate is not a function、点「安装证书」没有任何反应、全新安装时无证书可装、P2P 节点分享验签失败等问题。安装包从 132 MB 减小到约 107 MB（移除未使用依赖、原生模块按目标架构裁剪），Electron 升级到 42.11.18，内置官方配置补上 Grok 的 ECH 规则。本版 Windows 安装包未签名。", "license": "MPL-2.0"}
 {"repo": "docmirror/dev-sidecar", "tag": "v2.3.3", "text": "v2.3.3 修复了开启 npm 加速时代理进程因无限递归而崩溃的问题，并集中处理了安装、更新与证书信任三块：安装器和卸载器现在每次都会给出「是否删除用户数据」的选项；Windows 增量更新遇到 Program Files 不可写时会请求 UAC 提权；CA 环境变量改为指向「系统根证书 + DS CA」的合并包，不再只信任 DS 自己的证书。功能上新增了 Xget 加速插件和一键反馈（打包日志、运行参数并预填 issue），并修复了网页诊断页报错、npm 缺失时的错误提示等问题。", "license": "MPL-2.0"}
 {"repo": "docmirror/dev-sidecar", "tag": "v2.3.2", "text": "v2.3.2 在 v2.3.1 的基础上补齐了界面侧的大块改动：新增「服务分组」「网页诊断」两个页面，底栏支持切换共享/个人远程配置的历史版本；安装器增加可选的「全新安装 / 完全卸载」。这一版也集中修了更新链路和网络解析上的问题：代理未开启时不再误报检查更新失败，更新检查更快也更省流量，ECH 失败的回退与 DNS 兜底都更稳，Steam 商店图片这类不支持 ECH 的站点不会再因握手失败而加载不出来。", "license": "MPL-2.0"}
@@ -649,8 +615,6 @@
 {"repo": "dromara/MaxKey", "tag": "4.2.0", "text": "Dromara MaxKey 单点登录认证系统是 业界领先的IAM-IDaas身份管理和认证产品 ，谐音为马克思的钥匙，寓意它能够像一把万能钥匙(最大钥匙)一样，解锁复杂的企业安全需求，提供简洁而高效的解决方案。产品支持OAuth 2.x/OpenID Connect、SAML 2.0、JWT、CAS、SCIM等标准协议，提供 安全、标准和开放 的用户身份管理(IDM)、身份认证(AM)、单点登录(SSO)、RBAC权限管理和资源管理等。", "license": "Apache-2.0"}
 {"repo": "dromara/MaxKey", "tag": "4.1.3", "text": "MaxKey 单点登录认证系统是 业界领先的IAM-IDaas身份管理和认证产品 ，谐音为马克思的钥匙，寓意它能够像一把万能钥匙(最大钥匙)一样，解锁复杂的企业安全需求，提供简洁而高效的解决方案。产品支持OAuth 2.x/OpenID Connect、SAML 2.0、JWT、CAS、SCIM等标准协议，提供 安全、标准和开放 的用户身份管理(IDM)、身份认证(AM)、单点登录(SSO)、RBAC权限管理和资源管理等。", "license": "Apache-2.0"}
 {"repo": "dsheiko/puppetry", "tag": "v3.2.3", "text": "NOTE: If you have assertions with template expressions, please open each and re-save it", "license": "MIT"}
-{"repo": "dstotijn/hetty", "tag": "v0.6.0", "text": "This release has two improvements that should make Hetty easier to work with:", "license": "MIT"}
-{"repo": "dstotijn/hetty", "tag": "v0.5.0", "text": "This release adds a new “Sender” module to easily create, edit and replay HTTP requests:", "license": "MIT"}
 {"repo": "dstotijn/hetty", "tag": "v0.4.0", "text": "The major change in this release is yet another database switch: from SQLite to BadgerDB. With BadgerDB, the project is now \"pure Go\" and can be built with CGO_ENABLED=0. 🎉", "license": "MIT"}
 {"repo": "duckdb/duckdb", "tag": "v2.0.1", "text": "This is a bug fix release for various issues discovered after we released v2.0.0.", "license": "MIT"}
 {"repo": "duckdb/duckdb", "tag": "v2.0.0", "text": "This release of DuckDB is named \"Cyanoptera\" after Spatula Cyanoptera, a species of duck found in western North and South America.", "license": "MIT"}
@@ -716,9 +680,7 @@
 {"repo": "flyfish-dev/file-viewer", "tag": "v3.4.3", "text": "If you serve Workers or other viewer assets yourself, update them alongside the viewer packages. See the 3.4.3 changes and verification.", "license": "Apache-2.0"}
 {"repo": "flyfish-dev/file-viewer", "tag": "v3.4.1", "text": "When self-hosting, update the runtime, Workers and static assets together.", "license": "Apache-2.0"}
 {"repo": "fossar/selfoss", "tag": "2.19", "text": "To demonstrate, if you previously had", "license": "GPL-3.0"}
-{"repo": "framps/raspiBackup", "tag": "v0.7.4.2", "text": "The directories deleted in current directory where raspiBackup was started:", "license": "GPL-3.0"}
 {"repo": "framps/raspiBackup", "tag": "v0.7.4", "text": "This release is identical to 0.7.3.1 from a coding point of view. The major difference is all code is now downloaded from github.", "license": "GPL-3.0"}
-{"repo": "framps/raspiBackup", "tag": "v0.7.1.1", "text": "To update local raspiBackup use either way:", "license": "GPL-3.0"}
 {"repo": "francescopace/espectre", "tag": "3.2.3", "text": "ESPectre 3.2.3 fixes issues with CSI reception, motion detection, Wi-Fi recovery, device discovery, and firmware updates. New diagnostics help you trace missing CSI samples from the Wi-Fi link to the detector.", "license": "GPL-3.0"}
 {"repo": "francescopace/espectre", "tag": "3.2.2", "text": "ESPectre 3.2.2 is a patch release that fixes issues with raw Wi-Fi targeting, CSI streaming, MQTT commands, and USB provisioning.", "license": "GPL-3.0"}
 {"repo": "francescopace/espectre", "tag": "3.2.1", "text": "ESPectre 3.2.1 brings the Direct API add-on to ESPHome 2026.11 and lets SDK projects connect to a plaintext MQTT broker without bundling CA certificates.", "license": "GPL-3.0"}
@@ -736,7 +698,6 @@
 {"repo": "fujiapple852/trippy", "tag": "0.13.0", "text": "The 0.13.0 release of Trippy includes several enhancements related to Type of Service (ToS) and adds new Dscp and Ecn columns.", "license": "Apache-2.0"}
 {"repo": "fujiapple852/trippy", "tag": "0.12.2", "text": "This maintenance release of Trippy fixes a bug introduced in 0.12.0 which causes a tracer panic if --first-ttl is set to be greater than one. The release also addresses a longstanding bug which causes --dns-resolve-method resolv to ignore any value provided for --addr-family and therefore always use the default value of ipv4.", "license": "Apache-2.0"}
 {"repo": "fujiapple852/trippy", "tag": "0.12.1", "text": "See the main 0.12.0 release note.", "license": "Apache-2.0"}
-{"repo": "gamosoft/NoteDiscovery", "tag": "v0.37.0", "text": "This release is available as a Docker image:", "license": "MIT"}
 {"repo": "gao-sun/eul", "tag": "v1.5.14", "text": "a lot of things happened these days. but the good news is i'm back.", "license": "MIT"}
 {"repo": "geldata/gel", "tag": "v4.0", "text": "This is a major version release of EdgeDB. The changelog is rather extensive and can be found here.", "license": "Apache-2.0"}
 {"repo": "geldata/gel", "tag": "v2.12", "text": "The twelfth bugfix release of the 2.x series. All users of 2.x are encouraged to upgrade using edgedb project upgrade --to-latest or edgedb instance upgrade --to-latest for instances that are not linked to a project.", "license": "Apache-2.0"}
@@ -759,7 +720,7 @@
 {"repo": "glanceapp/glance", "tag": "v0.7.12", "text": "Fixed server crash in some configurations when a widget is provided with a single resource to fetch instead of multiple", "license": "AGPL-3.0"}
 {"repo": "gluesql/gluesql", "tag": "v0.21.0", "text": "GlueSQL v0.21 adds two storage backends. SlateDB lets applications store tables in an Amazon S3 or Cloudflare R2 bucket and update them in SQL transactions.", "license": "Apache-2.0"}
 {"repo": "gluesql/gluesql", "tag": "v0.20.0", "text": "GlueSQL v0.20.0 makes the Rust core synchronous, introduces StatementPlan and a typed query execution pipeline, and adds a clearer upgrade path for persistent storage. It also brings struct-based inserts, PostgreSQL-style regular-expression operators, and important correctness and performance improvements.", "license": "Apache-2.0"}
-{"repo": "gluesql/gluesql", "tag": "v0.19.0", "text": "The Planner trait transforms Statement -> Statement. Core provides these building blocks:", "license": "Apache-2.0"}
+{"repo": "gluesql/gluesql", "tag": "v0.19.0", "text": "The Planner trait transforms Statement -> Statement.", "license": "Apache-2.0"}
 {"repo": "gmemstr/Platypus", "tag": "3.1.0", "text": "Some small, quality of life tweaks", "license": "GPL-3.0"}
 {"repo": "gmemstr/Platypus", "tag": "3.0.0", "text": "Complete rewrite from the ground up in Golang", "license": "GPL-3.0"}
 {"repo": "gmemstr/Platypus", "tag": "2.1.4", "text": "Fixed issue where setup.py could not import modules from src directory.", "license": "GPL-3.0"}
@@ -774,7 +735,6 @@
 {"repo": "go-vikunja/vikunja", "tag": "v2.8.0", "text": "🦙 Vikunja 2.8.0 is out! It fixes 19 security issues, so please update soon 🔒", "license": "AGPL-3.0"}
 {"repo": "go-vikunja/vikunja", "tag": "v2.7.1", "text": "🔒 A whopping 41(!) security fixes from community reports and an automated audit, reworked attachment previews, signed Docker images and a pile of bugfixes.", "license": "AGPL-3.0"}
 {"repo": "gobackup/gobackup", "tag": "v3.1.2", "text": "This release makes the API use the web password, retries failed deletes of expired backups, and fixes a working directory problem after compression.", "license": "MIT"}
-{"repo": "gobackup/gobackup", "tag": "v3.0.0", "text": "Some config key has been changed name:", "license": "MIT"}
 {"repo": "gocd/gocd", "tag": "26.1.0", "text": "This release has important security fixes believed to affect all prior GoCD versions. It is strongly recommended for most users to upgrade ASAP.", "license": "Apache-2.0"}
 {"repo": "gofr-dev/gofr", "tag": "v1.67.0", "text": "WS_MAX_MESSAGE_BYTES limits the size of a message a client can send over a WebSocket. To allow messages up to 1 MiB, set", "license": "Apache-2.0"}
 {"repo": "gofr-dev/gofr", "tag": "v1.66.0", "text": "🔹 Context-Aware Transactions on the DB Resolver", "license": "Apache-2.0"}
@@ -791,17 +751,15 @@
 {"repo": "google/osv-scanner", "tag": "v2.3.0", "text": "This release migrates to the new osv.dev and osv-schema proto bindings for its internal data models (#2328). This is primarily an internal change and should not impact users.", "license": "Apache-2.0"}
 {"repo": "goss-org/goss", "tag": "v0.4.10", "text": "This release updates any dependencies while completing the migration of the pipelines from Travis CI to Github Actions. It also migrates the documentation from MkDocs to Zensical and fixes memory leaks when running Goss as a daemon.", "license": "Apache-2.0"}
 {"repo": "goss-org/goss", "tag": "v0.4.0", "text": "v4 introduced the ability to compare different types and more advanced string matching. See matchers section in the manual for more information.", "license": "Apache-2.0"}
-{"repo": "grafana/alloy", "tag": "v1.23.0", "text": "Read the [release notes] for specific instructions on upgrading from older versions:", "license": "Apache-2.0"}
 {"repo": "grafana/pyroscope", "tag": "v2.4.5", "text": "This release updates UI build and lint dependencies. None of these packages are included in the Pyroscope binary or container image.", "license": "AGPL-3.0"}
 {"repo": "grafana/pyroscope", "tag": "v2.5.0", "text": "Grafana Pyroscope 2.5.0 improves dataset lookup, compaction memory management, and time series queries. It adds tenant-scoped dataset deletion, temporary capture of incoming profiles, and object storage support for profile replay.", "license": "AGPL-3.0"}
-{"repo": "grafana/pyroscope", "tag": "v2.4.4", "text": "As always, feedback is more than welcome, feel free to open issues/discussions. You can reach out to the team using:", "license": "AGPL-3.0"}
+{"repo": "grafana/pyroscope", "tag": "v2.4.4", "text": "As always, feedback is more than welcome, feel free to open issues/discussions.", "license": "AGPL-3.0"}
 {"repo": "gravitational/teleport", "tag": "v18.11.10", "text": "Download the current release of Teleport plugins from the links below.", "license": "AGPL-3.0"}
 {"repo": "gravitational/teleport", "tag": "v18.10.0", "text": "Teleport now supports sharing multiple directories in a single RDP session. In addition, users will be able to unmount shared directories without terminating the session.", "license": "AGPL-3.0"}
 {"repo": "gravitational/teleport", "tag": "v17.7.26", "text": "Access to the Kubernetes API server pods/{name}/proxy/{path}, services/{name}/proxy/{path}, and nodes/{name}/proxy/{path} endpoints now requires the new proxy verb in kubernetes_resources. Previously these endpoints were authorized as the get verb.", "license": "AGPL-3.0"}
 {"repo": "greenpau/caddy-security", "tag": "v1.8.0", "text": "github.com/greenpau/go-authcrunch was updated from v1.6.0 to v1.7.1.", "license": "Apache-2.0"}
 {"repo": "greenpau/caddy-security", "tag": "v1.7.0", "text": "Caddy Security v1.7.0 upgrades go-authcrunch from v1.5.0 to v1.6.0 and brings identity-bound profile, password-management, and encrypted Documents workflows to the optional SQLite identity backend.", "license": "Apache-2.0"}
 {"repo": "greenpau/caddy-security", "tag": "v1.6.2", "text": "This release upgrades go-authcrunch from v1.4.1 to v1.5.0, bringing refreshed embedded portal applications and improved application routing to Caddy. Dependency update.", "license": "Apache-2.0"}
-{"repo": "grimmory-tools/grimmory", "tag": "v3.7.0", "text": "Grimmory 3.7.0 is primarily focused on resolving a variety of security issues that have been reported:", "license": "AGPL-3.0"}
 {"repo": "grimmory-tools/grimmory", "tag": "v3.6.0", "text": "This is a minor release that reworks the foundation of Grimmory to drastically improve browsing performance. The paginated API endpoints, redesigned book library, author, dashboard, and statistics pages all lead to a better user experience with larger libraries.", "license": "AGPL-3.0"}
 {"repo": "grimmory-tools/grimmory", "tag": "v3.5.1", "text": "This patch release mitigates CVE-2026-114938 by adding the -XX:-UseBASE64Intrinsics flag to the startup command for the Docker Image.", "license": "AGPL-3.0"}
 {"repo": "grocy/grocy", "tag": "v4.7.0", "text": "⚠️ Authentication middleware was reorganized, review your AUTH_CLASS setting (see the default reference in config-dist.php as usual)", "license": "MIT"}
@@ -809,7 +767,7 @@
 {"repo": "grocy/grocy", "tag": "v4.1.0", "text": "💡 PHP 8.3 is from now on (additionally to PHP 8.2) supported. ⚠️ PHP 8.1 is no longer supported.", "license": "MIT"}
 {"repo": "grpc-ecosystem/go-grpc-middleware", "tag": "v2.0.0", "text": "This is the first stable release of the new v2 release branch 🎉", "license": "Apache-2.0"}
 {"repo": "gruns/ImmortalDB", "tag": "v1.1.1", "text": "Fixed: Updated dependencies to resolve security vulnerabilities.", "license": "MIT"}
-{"repo": "gruntwork-io/terragrunt", "tag": "v1.2.4", "text": "Terragrunt does not track a file read in a part of a config it evaluates only when it runs the unit: inputs, generate, remote_state, the hooks and extra_arguments of terraform, and the inputs of a variables block. A unit with this configuration is not selected by --filter 'reading=shared/provider.tf' or by a Git filter when shared/provider.tf changes:", "license": "MIT"}
+{"repo": "gruntwork-io/terragrunt", "tag": "v1.2.4", "text": "Terragrunt does not track a file read in a part of a config it evaluates only when it runs the unit: inputs, generate, remote_state, the hooks and extra_arguments of terraform, and the inputs of a variables block.", "license": "MIT"}
 {"repo": "gruntwork-io/terragrunt", "tag": "v1.2.3", "text": "run --all plan takes up to 63% less time than in v1.2.2 and uses up to 18% less peak memory, measured at up to 1,000 units.", "license": "MIT"}
 {"repo": "gruntwork-io/terragrunt", "tag": "v1.2.2", "text": "run --all, and find or list with --dependencies, are faster in large repositories, including ones with no dependency blocks. The time spent linking units to their dependencies now grows linearly with the number of units instead of quadratically.", "license": "MIT"}
 {"repo": "gruntwork-io/terratest", "tag": "modules/core/v2.0.0", "text": "Terratest v2.0.0 is the first stable release of v2. All 16 modules are tagged at v2.0.0 in lockstep, and each one installs on its own.", "license": "Apache-2.0"}
@@ -824,11 +782,9 @@
 {"repo": "gvisor/gvisor", "tag": "release-20261229.0", "text": "Binaries are also available from the apt repository and the release bucket; see Installation.", "license": "Apache-2.0"}
 {"repo": "ha0y/xiaomi_miot_raw", "tag": "v1.4.3", "text": "This update fixes the error of fan entities.", "license": "Apache-2.0"}
 {"repo": "ha0y/xiaomi_miot_raw", "tag": "v1.4.1", "text": "本次更新消除了 Custom_component implements device_state_attributes. 的警告。如果您将 Xiaomi MIoT 与 Home Assistant 2021.12 及以后的版本配合使用，则会在日志中看到此警告；您可以通过更新 Xiaomi MIoT 至此版本来消除警告。如果您未看到此警告，则无需更新此版本。", "license": "Apache-2.0"}
-{"repo": "hacs/integration", "tag": "2.0.0", "text": "As a major version bump, this release includes breaking changes:", "license": "MIT"}
 {"repo": "hacs/integration", "tag": "1.30.0", "text": "If you are using experimental features, this version of HACS contains the most significant change in how HACS works since the initial version, this is done by adding a new data source (you can read more about how that works here )", "license": "MIT"}
 {"repo": "hairyhenderson/gomplate", "tag": "v4.0.1", "text": "This release is mainly to fix #2121 - a bug preventing gomplate v4.0.0 from working on 32-bit systems.", "license": "MIT"}
 {"repo": "hairyhenderson/gomplate", "tag": "v4.0.0", "text": "🥳 It's finally here! Welcome to gomplate v4.0.0!", "license": "MIT"}
-{"repo": "hasura/gitkube", "tag": "v0.2.0", "text": "Execute the following commands to update existing Gitkube installation to the latest version:", "license": "Apache-2.0"}
 {"repo": "haydenbleasel/files-sdk", "tag": "files-sdk@3.3.2", "text": "You're affected if you pass raw key bytes (a Uint8Array, Buffer or ArrayBuffer) and then clear or reuse that memory, for example with key.fill(0). A CryptoKey, or bytes you leave alone, were always fine.", "license": "MIT"}
 {"repo": "haydenbleasel/files-sdk", "tag": "files-sdk@3.3.1", "text": "Upgrade if your gateway or fs adapter takes keys from people you don't trust and stores files on one of those filesystems. S3 and other case-sensitive stores weren't affected.", "license": "MIT"}
 {"repo": "haydenbleasel/files-sdk", "tag": "files-sdk@3.1.3", "text": "A slice the signal or timeout cuts off ends the delete: its keys and those of the slices not yet sent are reported in errors instead of rejecting the whole call, and the keys earlier slices deleted stay in results. No further slice reaches the adapter, so a cut-off slice that is still running never overlaps the next.", "license": "MIT"}
@@ -856,7 +812,6 @@
 {"repo": "home-assistant/operating-system", "tag": "18.4", "text": "Home Assistant OS 18.4 is a bugfix and security release, mainly addressing kernel regressions found in 18.3. It fixes VLAN networking on Realtek adapters and RTL8761B (0bda:a728) Bluetooth adapters, which stopped working with kernel 6.18.45.", "license": "Apache-2.0"}
 {"repo": "home-assistant/operating-system", "tag": "18.3", "text": "Home Assistant OS 18.3 is a bugfix release with several reliability improvements. Container image layers are now synced to disk right after they are unpacked, which prevents corrupted images when the power is cut shortly after an update.", "license": "Apache-2.0"}
 {"repo": "home-assistant/supervisor", "tag": "2026.12.2", "text": "This release replaces orjson with meteorjson (#7586).", "license": "Apache-2.0"}
-{"repo": "homer-dashboard/homer", "tag": "v26.12.2", "text": "If you build Homer yourself or keep a fork, a few things changed:", "license": "Apache-2.0"}
 {"repo": "homer-dashboard/homer", "tag": "v26.12.1", "text": "HTML returned by message.url is now cleaned before it's shown, so the endpoint can't run scripts on your dashboard. Formatting, links, images and inline styles still work.", "license": "Apache-2.0"}
 {"repo": "hslr-s/sun-panel", "tag": "v2.0.3", "text": "This release includes important security improvements. Updating is strongly recommended.", "license": "MIT"}
 {"repo": "hslr-s/sun-panel", "tag": "v2.0.2", "text": "Must Read Before Upgrading to the Official V2 - You can upgrade directly to v2 without losing data. However, to avoid unexpected issues, it is recommended to first export a backup package from V1 or manually back up your mount directories. - To roll back to v1 after upgrading, see Roll back from V2 to V1. - For more details, see the Update Instructions and Version Notes.", "license": "MIT"}
@@ -871,8 +826,6 @@
 {"repo": "iMerica/dj-rest-auth", "tag": "7.3.1", "text": "See the security advisory for details and a workaround if you can't upgrade yet.", "license": "MIT"}
 {"repo": "iMerica/dj-rest-auth", "tag": "7.3.0", "text": "Users can now register passkeys, sign in with WebAuthn and manage their saved credentials. Passkeys are optional.", "license": "MIT"}
 {"repo": "iib0011/omni-tools", "tag": "v0.7.0", "text": "This release introduces 25 new tools across converters, image processing, JSON, numbers, PDF, text, time, and video utilities.", "license": "MIT"}
-{"repo": "imsnif/bandwhich", "tag": "v0.23.1", "text": "This is a maintainance release with a bug fix and dependency bumps:", "license": "MIT"}
-{"repo": "imsnif/bandwhich", "tag": "v0.23.0", "text": "This release is mostly bug fixes and maintainability changes with 1 minor feature:", "license": "MIT"}
 {"repo": "imsnif/bandwhich", "tag": "v0.22.2", "text": "This is a hotfix to re-add completion & manpage, this time auto-generated at compile time and up to date.", "license": "MIT"}
 {"repo": "influxdata/influxdb", "tag": "v3.12.4", "text": "The following are some highlighted updates with the newest release for InfluxDB 3. Learn more via our full Release Notes.", "license": "Apache-2.0"}
 {"repo": "influxdata/influxdb", "tag": "v2.10.3", "text": "In addition to the list of changes below, please also see the official release notes for other important information about this release.", "license": "Apache-2.0"}
@@ -892,7 +845,6 @@
 {"repo": "jaywcjlove/reference", "tag": "v1.48.0", "text": "轻松通过 docker 部署 Quick Reference 网站。", "license": "MIT"}
 {"repo": "jazwa/rackstack", "tag": "v1.2.0", "text": "Fix all sideModules. This should simplify assembly by removing some awkward geometries.", "license": "MIT"}
 {"repo": "jazwa/rackstack", "tag": "v1.1.1", "text": "Small fix for screw slack configuration.", "license": "MIT"}
-{"repo": "jazwa/rackstack", "tag": "v1.1.0", "text": "This release gives some much needed love to /rack-mount:", "license": "MIT"}
 {"repo": "jazzband/django-two-factor-auth", "tag": "1.12.1", "text": "No changes in this release. Pushed new version to PyPI dropping the plaintext warning.", "license": "MIT"}
 {"repo": "jedisct1/dsvpn", "tag": "1.0.0", "text": "The wire protocol is unchanged: 1.0.0 interoperates with 0.1.5.", "license": "MIT"}
 {"repo": "jedisct1/dsvpn", "tag": "0.1.5", "text": "No major changes, since dsvpn remains secure and rock solid.", "license": "MIT"}
@@ -934,7 +886,6 @@
 {"repo": "k8up-io/k8up", "tag": "v2.15.0", "text": "This version of K8up changes the system requirements. Please consult the docs for more information.", "license": "Apache-2.0"}
 {"repo": "kafka-ops/julie", "tag": "v4.4.1", "text": "JulieOps is here to help you out with all your Kafka automation.", "license": "MIT"}
 {"repo": "kalkih/mini-graph-card", "tag": "v0.14.1", "text": "Fixed color_thresholds related issues. Fixed align_states: center related issue.", "license": "MIT"}
-{"repo": "kalkih/mini-graph-card", "tag": "v0.14.0", "text": "bars + static line (see below about static lines):", "license": "MIT"}
 {"repo": "kanboard/kanboard", "tag": "v1.2.56", "text": "Upgrade the Docker image and runtime configuration from PHP 8.4 to PHP 8.5.", "license": "MIT"}
 {"repo": "kanidm/kanidm", "tag": "v1.12.4", "text": "This update resolves 1 security issue which may allow a user to ssh to a system as a local user or root when not authorised to do so. We have no evidence that this is in active exploitation, however due to the ease of the attack we recommend updating or that mitigations are applied.", "license": "MPL-2.0"}
 {"repo": "kanidm/kanidm", "tag": "v1.12.2", "text": "This update resolves 1 security issue which may allow denial of service by an unauthenticated user. We have no evidence that this is in active exploitation.", "license": "MPL-2.0"}
@@ -980,7 +931,6 @@
 {"repo": "komi-store/komi-store", "tag": "v1.9.4", "text": "A fix-up release for 1.9.3. If app pages froze in Classic, this update is for you.", "license": "Apache-2.0"}
 {"repo": "komi-store/komi-store", "tag": "v1.9.1", "text": "Following 1.9.0's big design overhaul, 1.9.1 is mainly the rename plus a batch of new browsing features and stability fixes.", "license": "Apache-2.0"}
 {"repo": "komi-store/komi-store", "tag": "v1.8.2", "text": "Foundation Sprint reliability + survey-driven polish.", "license": "Apache-2.0"}
-{"repo": "kopia/kopia", "tag": "v0.19.0", "text": "Kopia v0.19 improves support for notifications, including:", "license": "Apache-2.0"}
 {"repo": "kopia/kopia", "tag": "v0.18.2", "text": "Kopia v0.18.2 is a hot fix release which fixes compatibility with repository server clients which were connected using previous versions.", "license": "Apache-2.0"}
 {"repo": "kopia/kopia", "tag": "v0.18.0", "text": "You can now define notification profiles to be notified whenever errors occur.", "license": "Apache-2.0"}
 {"repo": "krezio/roomy", "tag": "v0.1.9", "text": "Windows may show an \"unknown publisher\" warning for the GitHub downloads because they aren't code signed. Choose More info → Run anyway, or use the Microsoft Store version.", "license": "MIT"}
@@ -1011,7 +961,6 @@
 {"repo": "kubernetes/kube-state-metrics", "tag": "v2.14.0", "text": "This release builds with Golang v1.23.3 This release builds with k8s.io/client-go: v0.31.2 This release removes kube_endpoint_address_not_ready and kube_endpoint_address_available which have been deprecated in 2022. Please use kube_endpoint_addressas a replacement.", "license": "Apache-2.0"}
 {"repo": "kubernetes/kubernetes", "tag": "v1.38.0", "text": "See kubernetes-announce@. Additional binary downloads are linked in the CHANGELOG.", "license": "Apache-2.0"}
 {"repo": "kubernetes/minikube", "tag": "v1.38.1", "text": "Check out our contributions leaderboard for this release!", "license": "Apache-2.0"}
-{"repo": "kubernetes/minikube", "tag": "v1.38.0", "text": "minikube infra structure is under heavy migration to k8s-infra here are some related PRs:", "license": "Apache-2.0"}
 {"repo": "kubernetes/minikube", "tag": "v1.36.0", "text": "For a more detailed changelog, including changes occurring in pre-release versions, see CHANGELOG.md.", "license": "Apache-2.0"}
 {"repo": "kubero-dev/kubero", "tag": "v3.0.0", "text": "This is a major release. Make sure to run operator version on your cluster.", "license": "GPL-3.0"}
 {"repo": "kubeshark/kubeshark", "tag": "v53.6.0", "text": "Cloud snapshots now work against S3-compatible stores signed by a private CA, a trace log level makes authorization and snapshot failures diagnosable without a debugger, and three long-standing worker and Hub noise sources are gone.", "license": "Apache-2.0"}
@@ -1035,7 +984,6 @@
 {"repo": "libp2p/rust-libp2p", "tag": "libp2p-v0.56.0", "text": "Notably, we've removed support for async-std in all crates, as async-std has been discontinued. Users should switch to using tokio instead.", "license": "MIT"}
 {"repo": "libp2p/rust-libp2p", "tag": "libp2p-v0.53.0", "text": "The most ergonomic version of rust-libp2p yet!", "license": "MIT"}
 {"repo": "libpnet/libpnet", "tag": "v0.26.0", "text": "This is bug fix and maintenance release. All of topics are listed here libpnet 0.26.0 milestone.", "license": "Apache-2.0"}
-{"repo": "libreddit/libreddit", "tag": "v0.29.3", "text": "Addresses the following layout bugs in mobile view:", "license": "AGPL-3.0"}
 {"repo": "libreddit/libreddit", "tag": "v0.28.1", "text": "Remove font-weight associated with instance info button, which made the icon look ghastly in Chrome. 9bf6194b096e95123ca94ada887e8a14bcd24a90", "license": "AGPL-3.0"}
 {"repo": "librepods-org/librepods", "tag": "v1.0.2", "text": "Install the .zip files in your root manager app if you want to grant the app BLUETOOTH_PRIVILEGED and MODIFY_PHONE_STATE permissions to allow the app to - Disable audio output when no AirPods are worn - Set Metadata like icon and battery status to make it available in system settings/widget", "license": "GPL-3.0"}
 {"repo": "liftbridge-io/liftbridge", "tag": "v26.01.1", "text": "See the Telemetry Documentation for full details.", "license": "Apache-2.0"}
@@ -1049,11 +997,10 @@
 {"repo": "linkwarden/linkwarden", "tag": "v2.18.0", "text": "Today, we’re excited to announce Linkwarden 2.18, with updates across the web app and the mobile app. Many of you told us that search and archival had a lot of room for improvement, so most of the focus in this release went into those two.", "license": "AGPL-3.0"}
 {"repo": "linkwarden/linkwarden", "tag": "v2.16.0", "text": "Today, we’re excited to announce a new Linkwarden release across web and mobile.", "license": "AGPL-3.0"}
 {"repo": "linkwarden/linkwarden", "tag": "v2.15.0", "text": "Today, we’re excited to announce that Linkwarden is getting one of its largest mobile updates so far, along with a web app that’s much lighter to run.", "license": "AGPL-3.0"}
-{"repo": "lissy93/dashy", "tag": "4.7.0", "text": "Dashy 4.7.0... Just a few small fixes, features, updates and incremental improvements :)", "license": "MIT"}
+{"repo": "lissy93/dashy", "tag": "4.7.0", "text": "Just a few small fixes, features, updates and incremental improvements :)", "license": "MIT"}
 {"repo": "lissy93/dashy", "tag": "4.6.0", "text": "Happy Friday everyone! 4.6.0 is out, nothing major here just a few QoL features, fixes, bumps and docs :)", "license": "MIT"}
 {"repo": "lissy93/dashy", "tag": "4.5.0", "text": "For full details, see discussion #2277 - any questions or feedback, drop them there :)", "license": "MIT"}
 {"repo": "lissy93/networking-toolbox", "tag": "v1.4.0", "text": "Invert the loop to correctly find the smallest CIDR.", "license": "MIT"}
-{"repo": "lissy93/networking-toolbox", "tag": "v1.3.0", "text": "Extracts common state management patterns into reusable composables:", "license": "MIT"}
 {"repo": "lissy93/portainer-templates", "tag": "v1.5.0", "text": "v1.5.0 includes 896 stacks and apps from upstream sources", "license": "MIT"}
 {"repo": "lissy93/web-check", "tag": "1.0.0", "text": "This is the stable version of Web Check, built as a React app with the backend made up of a series of lambda functions. Can be deployed to Vercel, Netlify or any Docker-compatible service.", "license": "MIT"}
 {"repo": "lklynet/aurral", "tag": "v3.4.1", "text": "This security update fixes CVE-2026-143945 by upgrading the Node.js runtime in the Docker image and Linux desktop packages to 26.15.1. Malformed JSON can crash affected servers and may allow remote code execution.", "license": "MIT"}
@@ -1067,13 +1014,12 @@
 {"repo": "lmittmann/tint", "tag": "v1.1.1", "text": "Bug-fix release with performance improvements for time value handling.", "license": "MIT"}
 {"repo": "lmittmann/tint", "tag": "v1.1.0", "text": "This release adds a much-requested feature: function tint.Attr(color uint8, attr slog.Attr) writes colored attributes. Like tint.Err, which writes red-colored errors, tint.Attr can be used with other slog handlers (e.g. slog.JSONHandler) and does not emit raw ANSI codes.", "license": "MIT"}
 {"repo": "localForage/localForage", "tag": "1.9.0", "text": "This was shipped as a minor release as it has the potential to break TypeScript checks that weren't checking for a null return value from getItem. Note that this version otherwise introduces no new features, so you can upgrade later when you're ready to fix code to check for null return values for getItem calls.", "license": "Apache-2.0"}
-{"repo": "localForage/localForage", "tag": "1.8.0", "text": "No changes to code, but added a module field in package.json for better ESM support. See: #940.", "license": "Apache-2.0"}
+{"repo": "localForage/localForage", "tag": "1.8.0", "text": "No changes to code, but added a module field in package.json for better ESM support.", "license": "Apache-2.0"}
 {"repo": "localForage/localForage", "tag": "1.7.3", "text": "This release adds an .npmignore file to reduce the package size of localForage when installed via NPM. That's it! 😄", "license": "Apache-2.0"}
 {"repo": "logdyhq/logdy-core", "tag": "v0.23.1", "text": "A patch release with two community fixes, the timestamp column correction that came out of discussion #173, and two flaky tests fixed.", "license": "Apache-2.0"}
 {"repo": "logdyhq/logdy-core", "tag": "v0.23.0", "text": "After the agent release we went through the issue tracker: the ten requests still open were the ones that had waited. This release is all of them.", "license": "Apache-2.0"}
 {"repo": "logdyhq/logdy-core", "tag": "v0.22.0", "text": "Logdy has had a read API for a while: /api/v1/records, /api/v1/facets, /api/v1/signatures and friends, the bounded pages an agent can ask for. What it did not have was a way for an agent to discover it.", "license": "Apache-2.0"}
 {"repo": "logto-io/logto", "tag": "v1.47.0", "text": "Deploy the database alterations with the v1.47.0 CLI before starting the new version. Allow extra time for backfills on large databases.", "license": "MPL-2.0"}
-{"repo": "logto-io/logto", "tag": "v1.46.0", "text": "OIDC clients can now ask for a recent or stronger sign-in:", "license": "MPL-2.0"}
 {"repo": "logto-io/logto", "tag": "v1.45.0", "text": "Self-hosted Logto deployments can now install and activate subscription licenses (such as Self-Hosted Pro) to unlock advanced capabilities while running entirely within their own infrastructure.", "license": "MPL-2.0"}
 {"repo": "longhorn/longhorn", "tag": "v1.13.1", "text": "Longhorn v1.13.1 introduces important improvements and bug fixes that enhance system quality, resilience, stability, and security.", "license": "Apache-2.0"}
 {"repo": "longhorn/longhorn", "tag": "v1.10.5", "text": "Longhorn 1.10.5 introduces several improvements and bug fixes that are intended to improve system quality, resilience, stability and security.", "license": "Apache-2.0"}
@@ -1102,15 +1048,13 @@
 {"repo": "mampfes/hacs_waste_collection_schedule", "tag": "v2.37.1", "text": "This is a patch release with fixes only: one source fix and five fixes to the config flow, YAML loading and calendar. There are no breaking changes and no action is needed.", "license": "MIT"}
 {"repo": "mampfes/hacs_waste_collection_schedule", "tag": "v2.37.0", "text": "This release adds Landkreis Neuwied, Gmina Kórnik and Hallein to existing sources, adds several new bin types, and fixes about 60 sources whose providers changed their websites or APIs.", "license": "MIT"}
 {"repo": "margelo/react-native-mmkv", "tag": "v4.2.0", "text": "This release of react-native-mmkv requires react-native-nitro-modules 0.35.0 or higher.", "license": "MIT"}
-{"repo": "margelo/react-native-mmkv", "tag": "v4.0.0", "text": "react-native-mmkv V4 is the next major evolution of the library - it features:", "license": "MIT"}
 {"repo": "marktext/marktext", "tag": "v0.21.0", "text": "The macOS arm64 assets below crash immediately on launch with EXC_BAD_ACCESS (Code Signature Invalid). A newly added Electron fuse rewrote the Electron Framework binary, which invalidated its ad-hoc signature, and the build was not re-signed afterwards.", "license": "MIT"}
-{"repo": "marvinvr/docktail", "tag": "1.9.4", "text": "HTTP and HTTPS backends can now receive the app capabilities your tailnet policy grants to a caller, without a separate Tailscale sidecar. Set the new label:", "license": "AGPL-3.0"}
+{"repo": "marvinvr/docktail", "tag": "1.9.4", "text": "HTTP and HTTPS backends can now receive the app capabilities your tailnet policy grants to a caller, without a separate Tailscale sidecar.", "license": "AGPL-3.0"}
 {"repo": "marvinvr/docktail", "tag": "1.9.3", "text": "Security fix for Funnels left over from while DockTail was not running. DockTail only remembered its Funnels in memory.", "license": "AGPL-3.0"}
 {"repo": "marvinvr/docktail", "tag": "1.9.2", "text": "Security fix for TCP and TLS-terminated TCP Funnels (docktail.funnel.protocol=tcp or tls-terminated-tcp). DockTail could not read the Tailscale status of such a Funnel and lost track of it.", "license": "AGPL-3.0"}
 {"repo": "masterking32/MasterDnsVPN", "tag": "v2026.11.18.210322-7198b45", "text": "Automated release created by workflow run 44397432714 for commit 7198b45b86c7def2e226e41bcca3eca8ca2ea502", "license": "MIT"}
 {"repo": "masterking32/MasterDnsVPN", "tag": "v2026.10.26.100415-5f83ee9", "text": "Automated release created by workflow run 40304480846 for commit 5f83ee9a1690a968f9edf495d3a7e00a2043b0bd", "license": "MIT"}
 {"repo": "masterking32/MasterDnsVPN", "tag": "v2026.06.13.234407-7de2476", "text": "Automated release created by workflow run 27482590364 for commit 7de2476f1c33e69eec35360c52810dab43c5c986", "license": "MIT"}
-{"repo": "mastodon/mastodon", "tag": "v5.0.4", "text": "This release contains upgrade notes that deviate from the norm:", "license": "AGPL-3.0"}
 {"repo": "mastodon/mastodon", "tag": "v4.4.33", "text": "Mastodon 4.4 is unsupported and some of its dependencies contain known security issues. Please update to a newer Mastodon version as soon as possible.", "license": "AGPL-3.0"}
 {"repo": "mastodon/mastodon", "tag": "v4.5.26", "text": "While we do our best to support Mastodon 4.5 until 2027-02-20, there are known security issues in some of the dependencies we use. We recommend administrators to update to a newer Mastodon version when they can, especially if you use OpenStack Swift for object storage.", "license": "AGPL-3.0"}
 {"repo": "maxcountryman/flask-login", "tag": "0.6.3", "text": "This fixes compatibility with Flask 3 and Werkzeug 3.", "license": "MIT"}
@@ -1119,9 +1063,9 @@
 {"repo": "maziggy/bambuddy", "tag": "v1.4.0", "text": "Much of the work doesn't show on screen. Close to two full weeks of this cycle went into the code alone, with no new features: making the backend sturdier, fixing what that turned up, and testing it.", "license": "AGPL-3.0"}
 {"repo": "maziggy/bambuddy", "tag": "v1.3.2", "text": "A fix release on top of 1.3.1: four new features, three changes and 29 fixes. Eight community PRs went in, and 26 people are credited.", "license": "AGPL-3.0"}
 {"repo": "mealie-recipes/mealie", "tag": "v3.33.0", "text": "We recommend you update to this version of Mealie as soon as you can to resolve these security vulnerabilities.", "license": "AGPL-3.0"}
-{"repo": "mealie-recipes/mealie", "tag": "v3.32.0", "text": "!!! Need to source this from GitHub's auto generated release notes !!!", "license": "AGPL-3.0"}
+{"repo": "mealie-recipes/mealie", "tag": "v3.32.0", "text": "Need to source this from GitHub's auto generated release notes !!!", "license": "AGPL-3.0"}
 {"repo": "mealie-recipes/mealie", "tag": "v3.30.0", "text": "Happy Halloween! Hopefully everyone's got some spooky recipes to try out today.", "license": "AGPL-3.0"}
-{"repo": "message-db/message-db", "tag": "v1.3.0", "text": "This version requires the use of an update script for existing installations. For instructions, see:", "license": "MIT"}
+{"repo": "message-db/message-db", "tag": "v1.3.0", "text": "This version requires the use of an update script for existing installations.", "license": "MIT"}
 {"repo": "message-db/message-db", "tag": "v1.2.4", "text": "This version should not be considered an update to an existing database. It requires a new installation of the database, and therefore its advantages will only apply to new databases.", "license": "MIT"}
 {"repo": "micrometer-metrics/micrometer", "tag": "v1.17.0", "text": "See also the 1.17 migration guide and the release notes for 1.17.0-RC1, 1.17.0-M3, 1.17.0-M2, 1.17.0-M1.", "license": "Apache-2.0"}
 {"repo": "microsoft/FASTER", "tag": "v2.6.5", "text": "This list of changes was auto generated.", "license": "MIT"}
@@ -1131,27 +1075,20 @@
 {"repo": "milesmcc/shynet", "tag": "v0.10.0", "text": "This release replaces the old list of countries with an annotated world map, adds relative bars to the tables to help visualize relative stats, and includes several bug fixes and upstream security improvements.", "license": "Apache-2.0"}
 {"repo": "milesmcc/shynet", "tag": "v0.9.1", "text": "This release will be our first to be deployed using GitHub Actions (and therefore to support an arm build).", "license": "Apache-2.0"}
 {"repo": "milesmcc/shynet", "tag": "v0.8.2", "text": "This small patch update splits a particularly troublesome migration into _two_ migrations so that users with complex deployment setups are able to migrate without any special work.", "license": "Apache-2.0"}
-{"repo": "mizrael/OpenSleigh", "tag": "v3.0.7", "text": "Breaking Change: If you have custom code that accesses SagaDescriptor.InitiatorType:", "license": "Apache-2.0"}
-{"repo": "mizrael/OpenSleigh", "tag": "v2.0.7", "text": "You can download this release from Nuget:", "license": "Apache-2.0"}
 {"repo": "mjknowles/matrix-mcp-server", "tag": "v0.1.0", "text": "✅ All 11 MCP tools fully tested and working ✅ Authentication flows validated ✅ Rate limiting and error handling verified ✅ Production deployment ready", "license": "MIT"}
 {"repo": "moabukar/miniblue", "tag": "v0.8.0", "text": "Full VM lifecycle backed by real Docker containers, plus multi-service deployment, log streaming, run-command, interactive SSH and managed-identity attestation. miniblue now emulates 28 Azure services.", "license": "MIT"}
 {"repo": "moabukar/miniblue", "tag": "v0.7.0", "text": "az deployment group create --template-file main.bicep now works end to end against miniblue.", "license": "MIT"}
-{"repo": "moabukar/miniblue", "tag": "v0.6.0", "text": "Microsoft.ContainerService/managedClusters ARM management plane with two backends:", "license": "MIT"}
-{"repo": "moby/moby", "tag": "docker-v29.10.2", "text": "For a full list of pull requests and changes in this release, refer to the relevant GitHub milestones:", "license": "Apache-2.0"}
 {"repo": "moby/moby", "tag": "api/v1.57.0", "text": "The Engine API specification now uses OpenAPI 3.2 as its source format, in api/openapi.yaml. A Swagger 2.0 specification generated from it is still published for existing tooling, in api/swagger.yaml.", "license": "Apache-2.0"}
 {"repo": "monitoror/monitoror", "tag": "4.0.1", "text": "This version fixes GitLab Merge Request pipeline status.", "license": "MIT"}
 {"repo": "monitoror/monitoror", "tag": "4.0.0", "text": "This version introduces GitLab support as asked by many of you 🎉", "license": "MIT"}
 {"repo": "monitoror/monitoror", "tag": "3.0.0", "text": "We are proud to launch the first public version of Monitoror.", "license": "MIT"}
 {"repo": "mosn/mosn", "tag": "v0.26.0", "text": "For implementing new protocols more nature, XProtocol is no longer as a protocol and no subprotocol any more. XProtocol is a framework to implement protocol easier now.", "license": "Apache-2.0"}
-{"repo": "mrlt8/docker-wyze-bridge", "tag": "v2.10.1", "text": "Simplify default credentials for the WebUI:", "license": "AGPL-3.0"}
 {"repo": "mrlt8/docker-wyze-bridge", "tag": "v2.9.8", "text": "KNOWN BUG: stream path may become unresponsive after stopping when ON_DEMAND is enabled until the onDemand timeout clears (60s).", "license": "AGPL-3.0"}
 {"repo": "mrlt8/docker-wyze-bridge", "tag": "v2.9.1", "text": "WebUI and stream authentication will be enabled by default to prevent unintentional access.", "license": "AGPL-3.0"}
 {"repo": "mtkennerly/ludusavi", "tag": "v0.32.1", "text": "Note: v0.32.0 was skipped due to a Linux build issue (and yanked from crates.io). v0.32.1 fixes that build issue and includes all of the changes from v0.32.0 below.", "license": "MIT"}
 {"repo": "mtkennerly/ludusavi", "tag": "v0.27.0", "text": "To better conform, Ludusavi now reports its ID as com.mtkennerly.ludusavi (except for Flatpak, which will use com.github.mtkennerly.ludusavi for legacy reasons). If you need to preserve the original behavior, you can set LUDUSAVI_LINUX_APP_ID=ludusavi in your environment variables.", "license": "MIT"}
 {"repo": "mtkennerly/ludusavi", "tag": "v0.26.0", "text": "The Linux and Mac downloads are now provided in .tar.gz format to better preserve the files' executable permissions.", "license": "MIT"}
-{"repo": "muety/wakapi", "tag": "2.20.1", "text": "Don't forget to drop it after the migration had run (because never needed again and otherwise just wastes storage space):", "license": "MIT"}
-{"repo": "muety/wakapi", "tag": "2.19.0", "text": ":bulb: As #1010 introduces a new column on the heartbeats table, the AutoMigrate running on first startup of this new version will take very long for large instances. To prevent long down times, you may want to run the following query manually _before_ upgrading:", "license": "MIT"}
-{"repo": "mullvad/mullvadvpn-app", "tag": "android/2026.14", "text": "Here is a list of all changes since last stable release android/2026.13:", "license": "GPL-3.0"}
+{"repo": "muety/wakapi", "tag": "2.19.0", "text": ":bulb: As #1010 introduces a new column on the heartbeats table, the AutoMigrate running on first startup of this new version will take very long for large instances.", "license": "MIT"}
 {"repo": "mullvad/mullvadvpn-app", "tag": "2026.6", "text": "The GitHub release contains artifacts for both 2026.6-beta1 and 2026.6. Choose 2026.6 to install the latest version.", "license": "GPL-3.0"}
 {"repo": "mullvad/mullvadvpn-app", "tag": "android/2026.10", "text": "This and previous releases contains issue that in some cases causes the first connection attempt to fail when using features such as Quantum-resistant tunnels or DAITA. A fix for this will be included in a future release.", "license": "GPL-3.0"}
 {"repo": "nakabonne/ali", "tag": "v0.8.0", "text": "Use --export-to to persist load test results for downstream processing.", "license": "MIT"}
@@ -1175,11 +1112,10 @@
 {"repo": "nginx-proxy/nginx-proxy", "tag": "1.11.3", "text": "This version is affected by #2759 and won't work with podman. Please use 1.11.4 instead.", "license": "MIT"}
 {"repo": "nhost/hasura-backend-plus", "tag": "v2.7.1", "text": "Hotfix for production docker container to build properly.", "license": "MIT"}
 {"repo": "nhost/hasura-backend-plus", "tag": "v2.7.0", "text": "Today, we are excited to share the 2.7.0 stable release 🎉", "license": "MIT"}
-{"repo": "nhost/hasura-backend-plus", "tag": "v2.2.4", "text": "This patch release fixes two issues:", "license": "MIT"}
 {"repo": "nicotsx/zerobyte", "tag": "v0.47.0", "text": "If you use remote agents, update the server and all agents together. Zerobyte v0.47.0 uses agent protocol 3.", "license": "AGPL-3.0"}
 {"repo": "nicotsx/zerobyte", "tag": "v0.46.0", "text": "Remote agents are still opt-in. To back up a remote Linux machine, enable ENABLE_REMOTE_AGENTS and follow the remote agents guide.", "license": "AGPL-3.0"}
 {"repo": "nicotsx/zerobyte", "tag": "v0.45.0", "text": "Remote agents are available as a feature behind an environment flag. Read the documentation to get started and start backing up remote Linux machine with Zerobyte.", "license": "AGPL-3.0"}
-{"repo": "niieani/bash-oo-framework", "tag": "1.0.0", "text": "There's a great new way to include the framework in your scripts. If you don't mind a slightly slower startup of your script and know that an internet connection will be available at the time of execution, you can put this one-liner in front of your script to include the framework:", "license": "MIT"}
+{"repo": "niieani/bash-oo-framework", "tag": "1.0.0", "text": "There's a great new way to include the framework in your scripts.", "license": "MIT"}
 {"repo": "nooblk-98/portbridge", "tag": "v1.5.0", "text": "Your browser asks GitHub's public releases API at most every six hours and sends nothing about your installation, and the page's security policy allows that one address only when the check is on. Release notes are shown as plain text, never as HTML.", "license": "MIT"}
 {"repo": "nosqlclient/nosqlclient", "tag": "4.0.0", "text": "This release is just to keep new commits as a docker tag. We don't have time to build electron packages sorry about that, so no desktop distribution is supported now, just docker builds.", "license": "AGPL-3.0"}
 {"repo": "nosqlclient/nosqlclient", "tag": "1.5.0", "text": "Check here for issues, and here's the history file", "license": "AGPL-3.0"}
@@ -1217,7 +1153,6 @@
 {"repo": "open-telemetry/opentelemetry-rust", "tag": "opentelemetry-0.33.1", "text": "The OTLP exporters for Logs and Metrics are now stable.", "license": "Apache-2.0"}
 {"repo": "open-telemetry/opentelemetry-rust", "tag": "opentelemetry-propagator-b3-0.33.0", "text": "First release of opentelemetry-propagator-b3, providing B3 trace context propagation for OpenTelemetry Rust.", "license": "Apache-2.0"}
 {"repo": "open-telemetry/opentelemetry-rust", "tag": "opentelemetry-0.33.0", "text": "See the 0.33.0 release notes and migration guidance.", "license": "Apache-2.0"}
-{"repo": "opencurve/curve", "tag": "v1.5.0-rc0", "text": "The relevant functions provided by local cloning are as follows:", "license": "Apache-2.0"}
 {"repo": "openebs/mayastor", "tag": "v2.12.2", "text": "OpenEBS Replicated PV Mayastor version 2.12.2 is a patch release on top of v2.12.1. It switches Loki's MinIO images to the OpenEBS mirror on Docker Hub, as the upstream images can no longer be pulled anonymously from quay.io.", "license": "Apache-2.0"}
 {"repo": "openebs/mayastor", "tag": "v2.12.1", "text": "OpenEBS Replicated PV Mayastor version 2.12.1 is a patch release on top of v2.12.0, delivering targeted fixes and minor enhancements.", "license": "Apache-2.0"}
 {"repo": "openebs/mayastor", "tag": "v2.12.0", "text": "OpenEBS Replicated PV Mayastor version 2.12.0 introduces new features, enhancements, and several functional fixes.", "license": "Apache-2.0"}
@@ -1240,17 +1175,13 @@
 {"repo": "openziti/ziti", "tag": "v2.0.9", "text": "This release addresses two security advisories. See the linked GitHub Security Advisories for full details, impact, and affected versions.", "license": "Apache-2.0"}
 {"repo": "openziti/ziti", "tag": "v1.5.18", "text": "Update libraries and build with the latest Go version.", "license": "Apache-2.0"}
 {"repo": "operacle/checkcle", "tag": "v1.5.0", "text": "We're excited to announce the release of our Powerful CheckCle Notification System - a comprehensive, multi-channel notification infrastructure that revolutionizes how you stay informed about your infrastructure health, service status, SSL certificates, and maintenance activities.", "license": "MIT"}
-{"repo": "operacle/checkcle", "tag": "v1.3.0", "text": "The project consists of 3 main Go services:", "license": "MIT"}
-{"repo": "operacle/checkcle", "tag": "v1.0.0", "text": "This release marks the first official version of the project, providing core features for uptime monitoring and incident management. Key highlights include:", "license": "MIT"}
+{"repo": "operacle/checkcle", "tag": "v1.0.0", "text": "This release marks the first official version of the project, providing core features for uptime monitoring and incident management.", "license": "MIT"}
 {"repo": "oras-project/oras", "tag": "v1.5.0", "text": "Release artifacts are signed with the ORAS project release key C6FC42F0DE84A345FAADB742F44418110791EF37. Signatures (.asc files) are attached to this release.", "license": "Apache-2.0"}
 {"repo": "oras-project/oras", "tag": "v1.3.4", "text": "ORAS CLI v1.3.4 is a security-focused maintenance release. It scopes registry credentials — mTLS client certificates, custom --header values, and --debug trace output — strictly to the configured registry origin, and adds an opt-in --force copy mode for registries that report incomplete content as present.", "license": "Apache-2.0"}
 {"repo": "oras-project/oras", "tag": "v1.3.3", "text": "ORAS CLI v1.3.3 is a maintenance release focused on security hardening, dependency updates, and a few user-facing improvements to oras attach.", "license": "Apache-2.0"}
 {"repo": "orbitinghail/graft", "tag": "v0.2.0", "text": "This is the end of a long journey. For the summer of 2025, I dedicated myself to building a version of Graft that worked without any middleman servers between the client and object storage.", "license": "Apache-2.0"}
-{"repo": "orbitinghail/graft", "tag": "v0.1.4", "text": "Graft docker images for the metastore and pagestore have been published to the GitHub Container Registry:", "license": "Apache-2.0"}
-{"repo": "orbitinghail/graft", "tag": "v0.1.3", "text": "The two client-facing changes in this release are:", "license": "Apache-2.0"}
 {"repo": "orhanobut/hawk", "tag": "v1.13", "text": "More improvement for the key creation", "license": "Apache-2.0"}
 {"repo": "orhanobut/hawk", "tag": "v1.12", "text": "backup algorithm improvement Hawk.init(context) provides less secure but way faster solution", "license": "Apache-2.0"}
-{"repo": "ory/fosite", "tag": "v0.47.0", "text": "BREAKING CHANGES: Going forward, please instantiate the HMACSHAStrategy using oauth2.NewHMACSHAStrategy():", "license": "Apache-2.0"}
 {"repo": "ory/hydra", "tag": "v26.2.0", "text": "Artifacts can be verified with cosign using this public key.", "license": "Apache-2.0"}
 {"repo": "ory/hydra", "tag": "v2.3.0", "text": "Ory Hydra now supports graceful refresh token rotation, making OAuth2 and OpenID Connect refresh flows significantly more resilient in scenarios such as Single Page Apps and IoT. Even in highly distributed or concurrent environments, Hydra gracefully handles token refreshes reliably, ensuring tokens are not dropped or double-used.", "license": "Apache-2.0"}
 {"repo": "ory/hydra", "tag": "v2.2.0", "text": "Ory Hydra, the OAuth2 and OpenID Connect server designed for web-scale deployments introduces over 6x higher OAuth2 throughput on a single PostgreSQL instance!", "license": "Apache-2.0"}
@@ -1296,8 +1227,7 @@
 {"repo": "pimterry/loglevel", "tag": "v1.6.6", "text": "Fix bugs in v1.6.5, which caused issues in node.js & IE < 9", "license": "MIT"}
 {"repo": "pimterry/loglevel", "tag": "v1.6.5", "text": "Ensure the provided message is included when calling trace() in IE11", "license": "MIT"}
 {"repo": "pimterry/loglevel", "tag": "v1.6.4", "text": "Ensure package.json's 'main' is a fully qualified path, to fix webpack issues", "license": "MIT"}
-{"repo": "pinpoint-apm/pinpoint", "tag": "v4.0.1", "text": "Binaries are attached to this release:", "license": "Apache-2.0"}
-{"repo": "pinpoint-apm/pinpoint", "tag": "v4.0.0", "text": "Pinpoint 4.0.0 is a major release that opens the 4.x line. It has three highlights:", "license": "Apache-2.0"}
+{"repo": "pinpoint-apm/pinpoint", "tag": "v4.0.0", "text": "Pinpoint 4.0.0 is a major release that opens the 4.x line.", "license": "Apache-2.0"}
 {"repo": "pinpoint-apm/pinpoint", "tag": "v3.1.1", "text": "Pinpoint 3.1.1 is a maintenance release of the 3.1.x line. It focuses on agent stability and overhead on reactive and coroutine workloads (Reactor / WebFlux / reactor-netty / Kotlin coroutines), Spring Framework 7 compatibility, and security hardening of the Web and Batch modules.", "license": "Apache-2.0"}
 {"repo": "pinry/pinry", "tag": "v2.2.1", "text": "Pinry now runs on Django 5.2 LTS, Pillow 11 and Python 3.12. Django 2.2, used until now, no longer gets security fixes.", "license": "BSD-2-Clause"}
 {"repo": "pinry/pinry", "tag": "v2.1.17", "text": "Security release. All users should upgrade, preferably straight to v2.2.1, which includes these fixes.", "license": "BSD-2-Clause"}
@@ -1327,7 +1257,7 @@
 {"repo": "pranshuparmar/witr", "tag": "v0.5.0", "text": "For scripts that read witr's exit code, its text or its JSON. No JSON field was renamed.", "license": "Apache-2.0"}
 {"repo": "prathameshkhade/SysAdmin", "tag": "v1.0.28", "text": "fix: Version numbers & assets not uploading", "license": "GPL-3.0"}
 {"repo": "prathameshkhade/SysAdmin", "tag": "v1.0.27", "text": "feat: Rebrand app with new logo and updated assets", "license": "GPL-3.0"}
-{"repo": "prathameshkhade/SysAdmin", "tag": "v1.0.24", "text": "This release brings a host of improvements and bug fixes, focusing on enhanced system monitoring, a smoother user experience, and overall app stability. Here's what's new:", "license": "GPL-3.0"}
+{"repo": "prathameshkhade/SysAdmin", "tag": "v1.0.24", "text": "This release brings a host of improvements and bug fixes, focusing on enhanced system monitoring, a smoother user experience, and overall app stability.", "license": "GPL-3.0"}
 {"repo": "prest/prest", "tag": "v2.8.2", "text": "This release fixes six security issues. We recommend that everyone upgrades.", "license": "MIT"}
 {"repo": "prisma/orm", "tag": "v8.0.1", "text": "This is release 8.0, the first stable release of Prisma 8. It is published as 8.0.1; there is no 8.0.0.", "license": "Apache-2.0"}
 {"repo": "prisma/orm", "tag": "7.10.1", "text": "Prisma ORM 7.10.1 is a patch release. It fixes a bug where a nested interactive transaction could make later, unrelated transactions run inside the wrong transaction.", "license": "Apache-2.0"}
@@ -1355,12 +1285,11 @@
 {"repo": "pubkey/rxdb", "tag": "17.7.0", "text": "This release has more changes than fit here. See all changes in the changelog.", "license": "Apache-2.0"}
 {"repo": "pulsejet/memories", "tag": "v11.1.2", "text": "Hotfix release for v11.1.1. See the changelog.", "license": "AGPL-3.0"}
 {"repo": "pypyr/pypyr", "tag": "v5.9.1", "text": "This change forces the ruamel yaml library dependency to upgrade - as of version 5.9.0 pypyr depends on ruamel.yaml >= 0.17.32.", "license": "Apache-2.0"}
-{"repo": "pypyr/pypyr", "tag": "v5.3.0", "text": "So if you have a pipeline you normally run like this:", "license": "Apache-2.0"}
 {"repo": "pypyr/pypyr", "tag": "v5.0.0", "text": "Implement adr2 relative pipelines + api changes.", "license": "Apache-2.0"}
 {"repo": "qier222/YesPlayMusic", "tag": "v3.0.0", "text": "Long time no see! YesPlayMusic is finally back (and no, it's not dead).", "license": "GPL-3.0"}
 {"repo": "qier222/YesPlayMusic", "tag": "v0.4.8-2", "text": "This release aims to resolve the blank screen problem when logging in.", "license": "GPL-3.0"}
 {"repo": "qier222/YesPlayMusic", "tag": "v0.4.8", "text": "Some fixes and enhancements by awesome contributors!", "license": "GPL-3.0"}
-{"repo": "queen-mq/queen", "tag": "clients/client-cli/v2.12.2", "text": "Download the archive for your platform below and put queenctl on your $PATH. On a Mac with Apple silicon:", "license": "Apache-2.0"}
+{"repo": "queen-mq/queen", "tag": "clients/client-cli/v2.12.2", "text": "Download the archive for your platform below and put queenctl on your $PATH.", "license": "Apache-2.0"}
 {"repo": "queen-mq/queen", "tag": "v2.9.0", "text": "A stream's .to() writes a link when its result is its input message unchanged ({ link: false } writes copies), and the feed shows a reading queue's and a link target's messages read through their links. A link a partition already holds is a no-op, not a duplicate rollback.", "license": "Apache-2.0"}
 {"repo": "queen-mq/queen", "tag": "v2.7.0", "text": "Supervisor fixes made after supervisor 0.8.1, which PHP client 2.5.0 pins: they ship with the next supervisor release.", "license": "Apache-2.0"}
 {"repo": "questdb/questdb", "tag": "10.4.0", "text": "QuestDB 10.4.0 makes materialized views easier to operate: you can change them in place, they stay valid through base table changes, and an invalid view recovers without a rebuild. It also speeds up many join queries and makes QWP ingestion up to 76% faster on servers that receive ILP data at the same time.", "license": "Apache-2.0"}
@@ -1379,11 +1308,9 @@
 {"repo": "rancher/rancher", "tag": "v2.16.0", "text": "Rancher Community v2.16.0 is the latest minor release. This is a Community version release that introduces new features, enhancements, and various updates.", "license": "Apache-2.0"}
 {"repo": "rathole-org/rathole", "tag": "v0.4.8", "text": "This release fixes the build by upgrading dependencies.", "license": "Apache-2.0"}
 {"repo": "raysan5/raylib", "tag": "6.2", "text": "After almost 6 months since latest raylib release, here it is a new installment of the library. It was supposed to be just a patch version to address an issue with CMake build system but it took way longer than expected and included +300 changes and improvements.", "license": "Zlib"}
-{"repo": "raysan5/raylib", "tag": "6.0", "text": "Some astonishing numbers for this release:", "license": "Zlib"}
 {"repo": "raysan5/raylib", "tag": "5.5", "text": "One year after raylib 5.0 release, arribes raylib 5.5, the next big revision of the library. It's been 11 years since raylib 1.0 release and in all this time it has never stopped growing and improving.", "license": "Zlib"}
 {"repo": "rcoh/angle-grinder", "tag": "v0.16", "text": "This release primarily serves to resolve #130 to support building angle-grinder on Apple Silicon.", "license": "MIT"}
 {"repo": "rcoh/angle-grinder", "tag": "v0.15.0", "text": "The build is running now & 0.15.0 has been pushed to crates.io -- binaries should be hot off the presses shortly.", "license": "MIT"}
-{"repo": "rcoh/angle-grinder", "tag": "v0.13.0", "text": "This release adds 2 major new features:", "license": "MIT"}
 {"repo": "realm/realm-swift", "tag": "v20.0.6", "text": "Fix a few warnings when building with Xcode 27 and updating packaging for Xcode 27.", "license": "Apache-2.0"}
 {"repo": "realm/realm-swift", "tag": "v10.54.6", "text": "Add Xcode 26.0.1 binaries and drop support for Xcode < 16.3.", "license": "Apache-2.0"}
 {"repo": "realm/realm-swift", "tag": "v10.54.0", "text": "The minimum supported version of Xcode is now 15.3.", "license": "Apache-2.0"}
@@ -1391,7 +1318,6 @@
 {"repo": "realtux/dispenserd", "tag": "0.0.1", "text": "This release consists of the first stable version of dispenserd as well as a representation of the first set of features. Included as well is an initial set of tests. dispenserd is currently used in low risk production environments, but is performing flawlessly in those environments.", "license": "MIT"}
 {"repo": "redox-os/redox", "tag": "0.3.5", "text": "Please discuss this release on our Discourse Forum", "license": "MIT"}
 {"repo": "redox-os/redox", "tag": "0.3.3", "text": "This release brings much lower memory usage with ISO - 480 MB instead of 1300 MB. There are also other bug fixes, features, and improvements.", "license": "MIT"}
-{"repo": "redox-os/redox", "tag": "0.3.1", "text": "This release runs best if you can meet the following requirements:", "license": "MIT"}
 {"repo": "remotestorage/remotestorage.js", "tag": "v2.0.0-beta.10", "text": "getItemURL() is now async, so if your client/app code uses it, you will need to handle the returned Promise instead of processing the value directly.", "license": "MIT"}
 {"repo": "restic/restic", "tag": "v0.16.4", "text": "This release works around and improves detection of a bug in the compression library used by restic. The resulting issue only happens when using restic 0.16.3 and the max compression level (the default auto and off compression levels are not affected), and when the source files being backed up have specific data in them to trigger the bug.", "license": "BSD-2-Clause"}
 {"repo": "restic/restic", "tag": "v0.16.3", "text": "This release fixes a couple of bugs on Windows and in the restore command. It also works around an unlikely yet possible situation with rclone which could potentially result in data loss.", "license": "BSD-2-Clause"}
@@ -1420,7 +1346,6 @@
 {"repo": "rsyslog/rsyslog", "tag": "v8.2612.0", "text": "Scheduled stable is a snapshot of daily stable, updated approximately every two months. We recommend daily stable to receive the latest fixes and security corrections sooner.", "license": "LGPL-3.0"}
 {"repo": "rsyslog/rsyslog", "tag": "v8.2610.0", "text": "Scheduled-stable releases are bi-monthly snapshots of the daily-stable branch, providing predictable update points with the same functional content as daily-stable at the time of the snapshot.", "license": "LGPL-3.0"}
 {"repo": "runatlantis/atlantis", "tag": "v0.50.0", "text": "v0.50.0 fixes one high-severity security advisory and is a breaking release for anyone using the API or drift detection, which now require an explicit experiment opt-in.", "license": "Apache-2.0"}
-{"repo": "runatlantis/atlantis", "tag": "v0.49.0", "text": "v0.49.0 is a breaking release, for three reasons:", "license": "Apache-2.0"}
 {"repo": "runatlantis/atlantis", "tag": "v0.48.2", "text": "Emergency security release for the eMudhra intermediate CA key compromise. The private keys of eight eMudhra (emSign) intermediate certificates were compromised; some of those intermediates are cross-signed by a root that every trust store includes.", "license": "Apache-2.0"}
 {"repo": "runtipi/runtipi", "tag": "v4.13.0", "text": "From the root folder of your runtipi install", "license": "GPL-3.0"}
 {"repo": "rust-lang/log", "tag": "v0.4.35", "text": "This release doesn't include source changes. It verifies log's new CI/CD processes.", "license": "Apache-2.0"}
@@ -1443,7 +1368,6 @@
 {"repo": "rylos/rynas", "tag": "v0.9.102", "text": "The 12 retired entries leave the app catalogue (15 remain). An app already installed from one of them keeps running as a stack marked \"No longer in the catalog\", without updates.", "license": "AGPL-3.0"}
 {"repo": "rytilahti/python-miio", "tag": "0.5.11", "text": "This release fixes zhimi.fan.za5 support and makes all integrations introspectable for their supported models. For developers, there is now a network trace parser (in devtools/parse_pcap.py) that prints the decrypted the traffic for given tokens.", "license": "GPL-3.0"}
 {"repo": "rytilahti/python-miio", "tag": "0.5.10", "text": "Python 3.6 is no longer supported, and Fan{V2,SA1,ZA1,ZA3,ZA4} utility classes are now removed in favor of using Fan class.", "license": "GPL-3.0"}
-{"repo": "rytilahti/python-miio", "tag": "0.5.9.2", "text": "This release fixes regressions caused by the recent refactoring related to supported models:", "license": "GPL-3.0"}
 {"repo": "sabeechen/hassio-google-drive-backup", "tag": "v0.110.4", "text": "Fixes an issue causing authentication to fail because of whitespace on the latest Home Assistant core.", "license": "MIT"}
 {"repo": "sabeechen/hassio-google-drive-backup", "tag": "v0.109.2", "text": "Fixes a bug causing backups in Google Drive to be erroneously deleted when \"Max Backups in Google Drive\" is 0 and \"Delete After Upload\" is enabled.", "license": "MIT"}
 {"repo": "sabeechen/hassio-google-drive-backup", "tag": "v0.106.1", "text": "To update the addon either wait for HA to notice by itself or go to \"Configuration\" > \"Add-ons, Backups & Supervisor\" > \"Add-on Store\" > \"...\" > \"Check for updates\"", "license": "MIT"}
@@ -1468,7 +1392,6 @@
 {"repo": "sentriz/gonic", "tag": "v0.19.0", "text": "This release uses WebAssesmby for the tagging and database backends. This means that gonic no longer requires Cgo or external dependencies to build.", "license": "GPL-3.0"}
 {"repo": "sergiodxa/remix-auth", "tag": "v5.2.0", "text": "This release brings OAuth2Strategy up to date with the current OAuth 2.0 and OpenID Connect specs, and makes FormStrategy easier to validate and harden. Everything new is opt-in: an app that works on 5.1.0 keeps working after upgrading without code changes.", "license": "MIT"}
 {"repo": "sethcottle/littlelink", "tag": "v3.10.0", "text": "Didn't do a release on the last few updates, so bundling one up now!", "license": "MIT"}
-{"repo": "sethcottle/littlelink", "tag": "v2.5.0", "text": "Migrated to LittleLink Extended (based on usage to help cleanup the growing sites being added to LittleLink core repo):", "license": "MIT"}
 {"repo": "sethcottle/littlelink", "tag": "v2.4.1", "text": "This release bump just includes the latest README.md changes.", "license": "MIT"}
 {"repo": "shadow1ng/fscan", "tag": "v2.2.4", "text": "v2.2.4 是 v2.2 系列的重磅质量修复版本，集中解决 Web 版结果存储与安全漏洞、WebScan POC 与指纹大面积漏报、SSH 多密码爆破限流误熔断、代理/指纹/协议核心缺陷，并新增 Windows ARM64 原生发布二进制。", "license": "MIT"}
 {"repo": "shadow1ng/fscan", "tag": "v2.2.3", "text": "v2.2.3 是 v2.2 系列的稳定性与安全修复版本，重点修复 PostgreSQL 远程 OOM 漏洞、Kafka 未授权漏报、SMB2-only 探测回归、并发会话隔离与 Web 指纹/POC 热路径性能问题。", "license": "MIT"}
@@ -1486,14 +1409,12 @@
 {"repo": "sindresorhus/conf", "tag": "v15.0.0", "text": "There are no known breaking changes, but it's a major release since it contains a large refactor, and that introduces risk.", "license": "MIT"}
 {"repo": "sindresorhus/electron-store", "tag": "v12.0.0", "text": "A new config file no longer runs migrations, so the store starts at the current version. If your migrations must run on first launch, do that work in your app code instead.", "license": "MIT"}
 {"repo": "sirupsen/logrus", "tag": "v1.10.2", "text": "This is a small maintenance release that updates github.com/stretchr/testify to v1.12.1, removing the legacy gopkg.in/yaml.v3 dependency from Logrus' dependency graph. There are no functional changes in this release.", "license": "MIT"}
-{"repo": "sirupsen/logrus", "tag": "v1.10.1", "text": "This patch release fixes two issues in field formatting and handling:", "license": "MIT"}
 {"repo": "sirupsen/logrus", "tag": "v1.10.0", "text": "This release focuses on substantial performance improvements, concurrency correctness, and better interoperability with modern Go logging APIs.", "license": "MIT"}
 {"repo": "sissbruecker/linkding", "tag": "v1.39.1", "text": "Due to changes in the release process the 1.39.0 Docker image accidentally runs the application in debug mode. Please upgrade to 1.39.1 instead.", "license": "MIT"}
 {"repo": "sivasamyk/logtrail", "tag": "v0.1.29", "text": "Added default_search parameter in logtrail. if specified will be default search text while opening logtrail.", "license": "MIT"}
 {"repo": "sivasamyk/logtrail", "tag": "v0.1.18", "text": "Fixed issue #145 As part of the remove removed nested_objects attribute from logtrail.json. If the index name starts with 'logstash-' logtrail will automatically add .keyword to the field names.", "license": "MIT"}
 {"repo": "six2dez/reconftw", "tag": "v4.0", "text": "This release involves a full code refactoring of the tool. Please take a look at the changelog", "license": "MIT"}
 {"repo": "six2dez/reconftw", "tag": "v3.2.1", "text": "QoL improvements., small fixes and ip.thc.org added as a source for passive subs and RevDNS entries.", "license": "MIT"}
-{"repo": "slimtoolkit/slim", "tag": "1.40.7", "text": "Build them from source or download from a CDN location:", "license": "Apache-2.0"}
 {"repo": "slog-rs/slog", "tag": "v2.8.1", "text": "The upgrade from erased_serde v0.3 to v0.4 in v2.8.0 was a breaking change, as it affected the public API. In the future, we may find a way to upgrade in a backwards-compatible manner.", "license": "Apache-2.0"}
 {"repo": "slog-rs/slog", "tag": "v2.8.0", "text": "This is the biggest slog release since v2.0! It contains many smaller fixes and improvements to slog that have been accumulated across 5 years and 127 commits.", "license": "Apache-2.0"}
 {"repo": "slok/sloth", "tag": "v0.16.0", "text": "Check the release notes in discussions.", "license": "Apache-2.0"}
@@ -1513,17 +1434,13 @@
 {"repo": "spatie/laravel-backup", "tag": "10.5.8", "text": "Fixed false failures when BackupWasSuccessfulNotification or CleanupWasSuccessfulNotification is removed from the notification config. Backup and cleanup now finish successfully and process all configured disks.", "license": "MIT"}
 {"repo": "spatie/laravel-backup", "tag": "10.5.7", "text": "Fixed an infinite loop in backup:clean when storage exceeds the configured limit and the disk cannot delete the oldest backup. Cleanup now stops with a failure exit code and an error naming the backup, and dispatches the existing CleanupHasFailed event and notification.", "license": "MIT"}
 {"repo": "spatie/laravel-backup", "tag": "10.5.6", "text": "Fixed monthly and yearly backup-retention boundaries when subtracting months or years would produce an invalid date. Cleanup now stops at the last valid day of the target month instead of overflowing into the next month.", "license": "MIT"}
-{"repo": "spring-cloud/spring-cloud-gateway", "tag": "v5.1.1", "text": "This release fixes the following CVEs:", "license": "Apache-2.0"}
-{"repo": "squat/kilo", "tag": "0.6.0", "text": "Version 0.6.0 of Kilo focuses primarily on improving usability and optimizing performance, notably by reducing the number of iptables operations. 0.6.0 includes the following changes:", "license": "Apache-2.0"}
-{"repo": "squat/kilo", "tag": "0.5.0", "text": "Version 0.5.0 of Kilo is a small release but brings important fixes, most notably correct support for nftables. Before this version, Kilo only supported adding firewall rules via the legacy iptables API, meaning networking may have not worked as expected on nftables-based systems. 0.5.0 includes the following changes:", "license": "Apache-2.0"}
-{"repo": "squat/kilo", "tag": "0.4.0", "text": "Version 0.4.0 of Kilo is a huge release that introduces lots of new features and bug fixes:", "license": "Apache-2.0"}
+{"repo": "squat/kilo", "tag": "0.5.0", "text": "Version 0.5.0 of Kilo is a small release but brings important fixes, most notably correct support for nftables.", "license": "Apache-2.0"}
 {"repo": "stern/stern", "tag": "v1.35.0", "text": "You can now pipe stern's output into a pager with the --pager flag. Unlike piping in the shell (stern --color=always backend | less -R), colors are preserved without any extra flags, and stern stops tailing when you quit the pager.", "license": "Apache-2.0"}
 {"repo": "stern/stern", "tag": "v1.34.0", "text": "You can now control the rate of requests to the Kubernetes API server with --qps and --burst flags. This is useful when you are tailing many pods and want to avoid overwhelming the API server.", "license": "Apache-2.0"}
 {"repo": "stern/stern", "tag": "v1.33.0", "text": "You can now use Labels and Annotations in your templates.", "license": "Apache-2.0"}
 {"repo": "stomp-php/stomp-php", "tag": "4.5.0", "text": "This is exactly the same version that was already released as \"4.5.0-RC1\".", "license": "Apache-2.0"}
 {"repo": "streetwriters/notesnook", "tag": "v3.4.15", "text": "Read about what's new in Notesnook Desktop v3.4.15 on Notesnook's blog", "license": "GPL-3.0"}
 {"repo": "stumpapp/stump", "tag": "v0.1.15", "text": "Note: The web UI is broken in this release, however I am still releasing for all of the other changes. I am working on a follow-up patch release", "license": "MIT"}
-{"repo": "stumpapp/stump", "tag": "v0.1.12", "text": "I want to get a few security-related fixes out soon so am releasing this version a little early (copied from the changelog):", "license": "MIT"}
 {"repo": "stumpapp/stump", "tag": "v0.1.10", "text": "This release contains a fix for a privately-reported security issue. The details of this are outlined in GHSA-v4g4-xqjg-59p6.", "license": "MIT"}
 {"repo": "sudiptacmd/homedroid", "tag": "v2.1.1", "text": "Homedroid 2.1.1 is a small update with one security fix and two repairs. It installs over 2.1.0 and 2.0.x with the same signing certificate and keeps all module data.", "license": "GPL-3.0"}
 {"repo": "sudiptacmd/homedroid", "tag": "v2.1.0", "text": "Homedroid 2.1.0 fixes services that kept restarting after the app was closed by Android, puts the Syncthing and AdGuard Home pages behind your dashboard password, runs your own containers, and adds Navidrome, HolyArrs and four languages. It installs over 2.0.x with the same signing certificate and keeps all module data.", "license": "GPL-3.0"}
@@ -1535,10 +1452,7 @@
 {"repo": "super-productivity/super-productivity", "tag": "v18.15.1", "text": "This release focuses heavily on sync reliability and data safety, alongside several practical improvements for planning and daily work.", "license": "MIT"}
 {"repo": "sxyazi/yazi", "tag": "v25.5.31", "text": "This is a maintenance release, focusing on bug fixes.", "license": "MIT"}
 {"repo": "sxyazi/yazi", "tag": "v25.5.28", "text": "The new tab bar is only shown when there is more than one tab, ensuring no space is wasted for users who don't use tabs.", "license": "MIT"}
-{"repo": "sxyazi/yazi", "tag": "v25.4.8", "text": "A new plugin vcs-files.yazi is available to display the list of files changed in Git within Yazi:", "license": "MIT"}
-{"repo": "syncthing/syncthing-macos", "tag": "v2.2.0-1", "text": "Here is what's new in it:", "license": "MIT"}
 {"repo": "szerhusenBC/jwt-spring-security-demo", "tag": "1.0.0", "text": "I'm going to migrate this projekt to Spring Boot 2 so I'm releasing this version as the last for Spring Boot 1.5.x", "license": "MIT"}
-{"repo": "t2bot/matrix-media-repo", "tag": "v1.3.5", "text": "This release fixes the following security concerns:", "license": "MIT"}
 {"repo": "t2bot/matrix-media-repo", "tag": "v1.2.11", "text": "Please use v1.2.12 instead of this version.", "license": "MIT"}
 {"repo": "t2bot/matrix-media-repo", "tag": "v1.2.10", "text": "In a future version (likely the next), the in-memory cache support will be removed. Instead, please use the Redis caching that is now supported properly by this release, or disable caching if not applicable for your deployment.", "license": "MIT"}
 {"repo": "taosdata/TDengine", "tag": "ver-3.4.4.2", "text": "ALLOW_NONTRANSACTIONAL, CURRENT_DATE, CURRENT_TIME, CURRENT_TIMESTAMP, REFERENCE, _TPRE_WSTART, and _TPRE_WEND are now reserved. When one of these words is used as a database name, table name, super table name, child table name, column name, or tag name, wrap it in backticks regardless of case.", "license": "AGPL-3.0"}
@@ -1570,7 +1484,6 @@
 {"repo": "tickstep/aliyunpan", "tag": "v0.3.7", "text": "v0.3.7 版本发布 1）修复upload上传命令文件大小统计错误 2）修复upload上传数据库可能出现无法读取的问题 3）修复upload上传命令NoSuchUpload错误 4）新增同步任务完全同步完成的回调函数syncAllFileFinishCallback #304 5）新增remov命令移除文件的回调函数removeFilePrepareCallback #70 6）新增JS内置工具函数：删除云盘文件PluginUtil.PanFS.deleteFile 7）新增JS内置工具函数：打印日志console.println 8）新增JS内置工具函数：计算MD5哈希值PluginUtil.HashTool.md5Hex 9）新增本地文件命令：lcd、lpwd、lls。支持Tab补全路径 #98", "license": "Apache-2.0"}
 {"repo": "timedoutuk/dendritecli", "tag": "1.2.0.post1", "text": "Just updates some metadata, no code changes from 1.2.0", "license": "GPL-3.0"}
 {"repo": "timedoutuk/dendritecli", "tag": "1.2.0", "text": "Bug fixes (dependency updates) and bug fixes (timeouts).", "license": "GPL-3.0"}
-{"repo": "timelinize/timelinize", "tag": "v0.0.27", "text": "Fixes for various, relatively minor issues reported in the last couple days after the HN post:", "license": "AGPL-3.0"}
 {"repo": "timelinize/timelinize", "tag": "v0.0.26", "text": "This release has no code changes, but it does add a Linux ARM 64 build and container image.", "license": "AGPL-3.0"}
 {"repo": "timelinize/timelinize", "tag": "v0.0.25", "text": "This release fixes timeline opening on Windows; it also has a minor fix for SMS Backup & Restore (for some files that are non-UTF-8 encoded).", "license": "AGPL-3.0"}
 {"repo": "timothymiller/cloudflare-ddns", "tag": "v2.2.0", "text": "This minor release adds new notification and deployment options, a safer default when IP detection fails, and a stable IPv6 provider for Linux hosts.", "license": "GPL-3.0"}
@@ -1607,10 +1520,9 @@
 {"repo": "tstack/lnav", "tag": "v0.14.0", "text": "> If you want a description, but don't want it used as > the OPID. You can set the opid/source field to > \"from-whole-msg\" and the OPID will be computed from > the contents of the log message.", "license": "BSD-2-Clause"}
 {"repo": "turbot/steampipe", "tag": "v2.6.0", "text": "Pin a plugin to an exact image, move the database socket to a short directory, and get fixes to service stops, times and intervals.", "license": "AGPL-3.0"}
 {"repo": "turbot/steampipe", "tag": "v2.5.5", "text": "Service status shows a stopped database as stopped, reads that fail partway report errors, and Go gets a security fix.", "license": "AGPL-3.0"}
-{"repo": "tursodatabase/turso", "tag": "v0.8.4", "text": "The artifacts in this release have attestations generated with GitHub Artifact Attestations. These can be verified by using the GitHub CLI:", "license": "MIT"}
+{"repo": "tursodatabase/turso", "tag": "v0.8.4", "text": "The artifacts in this release have attestations generated with GitHub Artifact Attestations.", "license": "MIT"}
 {"repo": "tw93/Pake", "tag": "V3.23.0", "text": "Pake V3.23.0 Turn any webpage into a desktop app with one command.", "license": "GPL-3.0"}
 {"repo": "txn2/kubefwd", "tag": "v1.25.18", "text": "v1.25.17 shipped with known vulnerabilities in golang.org/x/net, golang.org/x/crypto and golang.org/x/text. This release updates those modules and has no other changes.", "license": "Apache-2.0"}
-{"repo": "txn2/kubefwd", "tag": "v1.25.17", "text": "This release fixes three forwarding bugs:", "license": "Apache-2.0"}
 {"repo": "txn2/kubefwd", "tag": "v1.25.16", "text": "This release modernizes the interactive Terminal UI by moving it onto the Charm v2 library line, hardens API-key startup logging, and rolls up routine dependency and CI maintenance.", "license": "Apache-2.0"}
 {"repo": "txn2/txeh", "tag": "v1.8.1", "text": "A maintenance release. The notable change is hardening how comments and hostnames are written to the hosts file.", "license": "Apache-2.0"}
 {"repo": "txn2/txeh", "tag": "v1.7.0", "text": "This release introduces two major features: inline comment support for organizing and tracking host entries, and MaxHostsPerLine for controlling line length (particularly important for Windows compatibility).", "license": "Apache-2.0"}
@@ -1619,7 +1531,6 @@
 {"repo": "txthinking/brook", "tag": "v20250808", "text": "and I've purchased code signing certificates for all my product Windows apps.", "license": "GPL-3.0"}
 {"repo": "txthinking/brook", "tag": "v20250202", "text": "Brook for OpenWrt uses the same script as the GUI. Since OpenWrt will abandon ipk and CLI can edit complex rules more conveniently, I have returned openwrt to CLI. brook for OpenWrt is tested on OpenWrt systems, but may work on other Linux systems, but it is not guaranteed.", "license": "GPL-3.0"}
 {"repo": "typeorm/typeorm", "tag": "0.3.27", "text": "Note: This release reverts a fix from 0.3.26 (#11114) because it introduced a regression in certain cases.", "license": "MIT"}
-{"repo": "typeorm/typeorm", "tag": "0.3.23", "text": "This release includes a technically breaking change (from this PR) in the behaviour of the delete and update methods of the EntityManager and Repository APIs, when an empty object is supplied as the criteria:", "license": "MIT"}
 {"repo": "typicode/lowdb", "tag": "v8.0.0", "text": "🦉 lowdb 8 is built on JSONL, JSON Patch and Proxies. Rethought for code written by agents 🤖: one way to write, and mistakes throw with the fix.", "license": "MIT"}
 {"repo": "typicode/lowdb", "tag": "v7.0.0", "text": "🚀 Simplified syntax with db.update, new adapter for more file format, consistent presets, automatic write error retry, and a TS error fix!", "license": "MIT"}
 {"repo": "typicode/lowdb", "tag": "v6.1.0", "text": "This will also use the Memory adapter automatically when NODE_ENV=test making tests faster.", "license": "MIT"}
@@ -1634,7 +1545,6 @@
 {"repo": "umputun/remark42", "tag": "v1.16.4", "text": "Fixes a regression from #2023 (shipped in v1.16.0), which set color-scheme on the iframe element to fix a Firefox dark-mode bug. The document inside the iframe got no color-scheme until its bundle ran, and a mismatch between the two makes the embedded canvas opaque instead of transparent, so it painted white.", "license": "MIT"}
 {"repo": "unixzii/ibackupextractor", "tag": "v0.1.0", "text": "🎉 This is the first version.", "license": "MIT"}
 {"repo": "usekaneo/kaneo", "tag": "v2.51.0", "text": "GHSA-88rh-whxp-6rv3 describes the authorization fixes in this release.", "license": "MIT"}
-{"repo": "usekaneo/kaneo", "tag": "cli-v0.2.0", "text": "Install or update the Kaneo CLI on macOS and Linux:", "license": "MIT"}
 {"repo": "usekaneo/kaneo", "tag": "mcp-v0.1.14", "text": "The server-side authorization fixes are included in Kaneo 2.47.1. Update your Kaneo instance as well.", "license": "MIT"}
 {"repo": "usememos/memos", "tag": "26.11.3", "text": "Memos 26.11.3 adds AI tag suggestions, gives each Space one shared timeline, and opens memo actions on right-click. AI provider setup, the calendar, snippets, and SSO sign-in also improve.", "license": "MIT"}
 {"repo": "usememos/memos", "tag": "26.11.2", "text": "Memos 26.11.2 shows comments alongside memos in lists, lets you reorder saved Views, and adds a full-width timeline. Calendar navigation, MariaDB compatibility, and editor reliability also improve.", "license": "MIT"}
@@ -1656,7 +1566,6 @@
 {"repo": "vectordotdev/vector", "tag": "v0.57.0", "text": "The COSE team is excited to announce version 0.57.0! 🚀", "license": "MPL-2.0"}
 {"repo": "velero-io/velero", "tag": "v1.19.0", "text": "Velero's code repository and Go module path changed from github.com/vmware-tanzu/velero to github.com/velero-io/velero. Downstream projects that import Velero as a library must update their imports and go.mod.", "license": "Apache-2.0"}
 {"repo": "ventoy/Ventoy", "tag": "v1.1.17", "text": "================================================================ Wana boot and install OS through network (PXE)? Welcome to my new project iVentoy.", "license": "GPL-3.0"}
-{"repo": "verdaccio/verdaccio", "tag": "v7.2.1", "text": "This release includes the fixes for the following security reports:", "license": "MIT"}
 {"repo": "verdaccio/verdaccio", "tag": "v6.11.5", "text": "Until now the endpoint answered 200 with you are authenticated as 'undefined', so a client that checks the status code took rejected credentials for a valid login. Verdaccio 7 answers 401 in that case, and this release aligns 6.x with it.", "license": "MIT"}
 {"repo": "verdaccio/verdaccio", "tag": "v7.2.0", "text": "Before enabling a live registry with existing local packages, back up storage and run verdaccio-admin storage sign --dry-run, then storage sign --yes, with the signing configuration and an identity allowed to publish those packages. The command validates stored tarballs, signs local versions under the package lock, preserves publication dates and tags, and skips valid active signatures.", "license": "MIT"}
 {"repo": "vernemq/vernemq", "tag": "2.2.0", "text": "TL;DR: You are required to contribute a yearly usage fee (subscription), in case you use these packages commercially.", "license": "Apache-2.0"}
@@ -1672,7 +1581,7 @@
 {"repo": "voidauth/voidauth", "tag": "v1.19.0", "text": "This release adds an 'Apps' section to the Home page! The apps are populated by OIDC Apps with an App Home URL that the user has access to.", "license": "AGPL-3.0"}
 {"repo": "voidauth/voidauth", "tag": "v1.18.0", "text": "This release adds support for user profile avatars! It also includes other features like allowing WebP background images and the new 'Back' buttons on admin pages (and other styling improvements).", "license": "AGPL-3.0"}
 {"repo": "voidauth/voidauth", "tag": "v1.17.0", "text": "This release includes support for custom background images, OIDC App logo uploads, the option to avoid future passkey prompts during login, and better translation support. See an example of a custom background below!", "license": "AGPL-3.0"}
-{"repo": "vuesion/vuesion", "tag": "v5.0.0", "text": "We are thrilled to announce the release of Vuesion 5.0.0, packed with exciting new features, enhancements, and updates designed to elevate your development experience. Here’s what’s new and improved:", "license": "MIT"}
+{"repo": "vuesion/vuesion", "tag": "v5.0.0", "text": "We are thrilled to announce the release of Vuesion 5.0.0, packed with exciting new features, enhancements, and updates designed to elevate your development experience.", "license": "MIT"}
 {"repo": "vvo/iron-session", "tag": "v9.0.1", "text": "No code changes. dist/index.js and dist/index.d.ts are byte-for-byte identical to 9.0.0; only the version number differs.", "license": "MIT"}
 {"repo": "vvo/iron-session", "tag": "v9.0.0", "text": "Most apps change two things. Both are things v8 got wrong quietly.", "license": "MIT"}
 {"repo": "vvo/iron-session", "tag": "v8.0.1", "text": "We've updated the types and examples for destroy from session.destroy() => Promise to session.destroy() => void. Destroy is not asynchronous, it only removes the session cookie.", "license": "MIT"}
@@ -1700,7 +1609,6 @@
 {"repo": "wasi-master/13ft", "tag": "v0.5.1", "text": "This release fixes a security problem. If other people can reach your 13ft server, please update.", "license": "MIT"}
 {"repo": "wasm3/wasm3", "tag": "v0.9.1-beta.1", "text": "Implemented WebAssembly features: - [x] Exception Handling with exnref - [x] Multiple Memories - [x] Memory64 + Table64 - [x] Module Linking - partial support - [x] Deterministic Profile", "license": "MIT"}
 {"repo": "wasm3/wasm3", "tag": "v0.9.0", "text": "Implemented WebAssembly features: - [x] Extended constant expressions - [x] Bulk memory operations (now fully supported) - [x] Reference types - [x] Typed function references (partial) - [x] Tail Calls (requires musttail support in your compiler) - [x] Custom Page Sizes - [x] Compact Import Section", "license": "MIT"}
-{"repo": "wasm3/wasm3", "tag": "v0.4.5", "text": "Wasm3 can now be used as a library for:", "license": "MIT"}
 {"repo": "wasmerio/wasmer", "tag": "v7.6.0", "text": "For packaging purposes, use the provided wasmer-full-source.tar.xz, which includes all required submodules.", "license": "MIT"}
 {"repo": "wavetermdev/waveterm", "tag": "v0.14.5", "text": "Wave v0.14.5 introduces a new Process Viewer widget, Quake Mode for global hotkey, and several quality-of-life improvements.", "license": "Apache-2.0"}
 {"repo": "wavetermdev/waveterm", "tag": "v0.14.4", "text": "Wave v0.14.4 introduces vertical tabs, upgrades to xterm.js v6, and includes a collection of bug fixes and internal improvements.", "license": "Apache-2.0"}
@@ -1717,7 +1625,7 @@
 {"repo": "wellle/rmq", "tag": "v5.1.3", "text": "Introduced rejecting a faulty delivery logic", "license": "MIT"}
 {"repo": "wellle/rmq", "tag": "v4.0.4", "text": "always sleep for jittered poll duration on consume", "license": "MIT"}
 {"repo": "wellle/rmq", "tag": "v4.0.3", "text": "This release adds a jitter of +/-10% to the pollDuration of queue.StartConsuming method. Now, for a poll duration of 100ms, rmq will sleep for a duration between 90ms and 110ms.", "license": "MIT"}
-{"repo": "werf/nelm", "tag": "v2.4.0", "text": "These binaries were signed with PGP and could be verified with the Nelm PGP public key. For example, nelm binary can be downloaded and verified with gpg on Linux with these commands:", "license": "Apache-2.0"}
+{"repo": "werf/nelm", "tag": "v2.4.0", "text": "These binaries were signed with PGP and could be verified with the Nelm PGP public key.", "license": "Apache-2.0"}
 {"repo": "werf/werf", "tag": "v3.17.0", "text": "To install werf we strongly recommend following these instructions.", "license": "Apache-2.0"}
 {"repo": "wger-project/wger", "tag": "2.7", "text": "This release comes with some breaking changes for self-hoster. Please read carefully.", "license": "AGPL-3.0"}
 {"repo": "wger-project/wger", "tag": "2.6", "text": "This release comes with several breaking changes. Please read carefully.", "license": "AGPL-3.0"}
@@ -1746,15 +1654,12 @@
 {"repo": "xpipe-io/xpipe", "tag": "25.5", "text": "You can find all downloadable artifacts below attached to this release. For installation instructions, see the installation guide.", "license": "Apache-2.0"}
 {"repo": "xpipe-io/xpipe", "tag": "25.0", "text": "XPipe 25 marks a major step forward for XPipe. While the previous update v24 was a bit rough with all the migrations and other breaking changes (which were very necessary going forward), XPipe 25 sees a lot of the existing features and some new features come together to create an improved experience.", "license": "Apache-2.0"}
 {"repo": "xtool-org/xtool", "tag": "1.27.0", "text": "This release fixes some more sources of Apple ID authentication errors. If you use Apple ID auth, you'll need to log in again after updating.", "license": "MIT"}
-{"repo": "xtool-org/xtool", "tag": "1.25.0", "text": "xtool's temporary directory location has changed:", "license": "MIT"}
 {"repo": "xtool-org/xtool", "tag": "1.24.0", "text": "This release fixes another source of HTTP 503 errors when authenticating with an Apple ID.", "license": "MIT"}
 {"repo": "xuxueli/xxl-mq", "tag": "v1.1.1-R1", "text": "1、项目groupId改为com.xuxueli，为推送maven中央仓库做准备； 2、项目推送Maven中央仓库； 3、底层系统优化，CleanCode等； 4、修复confirm和alert弹框冲突导致消息列表错乱的问题； 5、优化ZK注册逻辑,ZK注册基础路径提前初始化； 6、broadcast 广播消息时ZK 发送方不进行watch, 否则发送方也会监听到； 7、修复一处因ReentrantLock导致可能死锁的问题；", "license": "GPL-3.0"}
-{"repo": "yogeshojha/rengine", "tag": "v3.0.0", "text": "Sirius. A complete rewrite as an attack surface management platform, built from scratch.", "license": "GPL-3.0"}
+{"repo": "yogeshojha/rengine", "tag": "v3.0.0", "text": "A complete rewrite as an attack surface management platform, built from scratch. It is not backwards compatible with 2.x: a 2.x database, scan engine, API client or configuration does not work with 3.0.", "license": "GPL-3.0"}
 {"repo": "yourselfhosted/slash", "tag": "v0.5.2", "text": "See more in closed issue: #55, #56, #57, #59", "license": "AGPL-3.0"}
-{"repo": "yourselfhosted/slash", "tag": "v0.5.1", "text": "You can use PostgreSQL as database with the following startup command:", "license": "AGPL-3.0"}
 {"repo": "yourselfhosted/slash", "tag": "v0.5.0", "text": "Introducing Collections(c/collection), helps you easily manage and share your shortcuts.", "license": "AGPL-3.0"}
 {"repo": "youzan/nsq", "tag": "v0.3.7-HA.1.10.2", "text": "fix the delayed message may fail to continue consume if the channel does empty or skip.", "license": "MIT"}
-{"repo": "ytti/oxidized", "tag": "1.0.0", "text": "This release also prepares Oxidized for upcoming changes:", "license": "Apache-2.0"}
 {"repo": "ytti/oxidized", "tag": "0.38.0", "text": "Oxidized no longer patches Puma's signal handling (needed for Puma 8). With oxidized-web < 0.17.0, Puma takes over the INT, TERM and HUP signals again.", "license": "Apache-2.0"}
 {"repo": "ytti/oxidized", "tag": "0.36.0", "text": "The SCP gem is now an optional dependency as it will rarely be used - you must install it if you need it. It is still included in the docker image.", "license": "Apache-2.0"}
 {"repo": "yudhasubki/blockqueue", "tag": "v0.3.0", "text": "BlockQueue v0.3.0 adds a production-ready Go worker runtime and strengthens reliability, scheduling, PostgreSQL multi-node coordination, and operational tooling.", "license": "Apache-2.0"}

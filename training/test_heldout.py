@@ -2,6 +2,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import heldout
@@ -59,6 +60,12 @@ class Heldout(unittest.TestCase):
         self.assertTrue(only_to_test("go-gitea/gitea"))
         names = {f"{name.split('/')[1]} ".lower() for name in heldout.READERS if "/" in name}
         self.assertFalse([title for source in release_sources() for title, _ in source["read"](None) if title.lower().startswith(tuple(names))])
+
+    def test_labels_of_the_same_alert(self):
+        twice = lambda folder: iter([("Storage", "It fails", ["a"], ["errors"]), ("Storage", "It fails", ["b"], ["down"])])
+        with mock.patch.object(heldout, "READERS", dict.fromkeys(heldout.READERS, twice)), mock.patch.object(heldout, "is_there", return_value=True), mock.patch.object(heldout, "rules", return_value=[]):
+            row = next(row for row in heldout.rows() if row["title"] == "Storage")
+        self.assertEqual((row["said"], row["kinds"]), (["a", "b"], ["down", "errors"]))
 
     def test_incidents_are_readable(self):
         self.assertEqual(heldout.readable("Product Impact:**\\n- Calendar was slow"), "Product Impact: - Calendar was slow")

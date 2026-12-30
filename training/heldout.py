@@ -140,11 +140,11 @@ def home_assistant_apps(folder):
     """At most four new versions of each app, in the words of its list of changes."""
     for file in sorted(folder.glob("*/CHANGELOG.md")):
         found = []
-        # Without who did it, that comes after an @.
+        # Without who did it, that comes after an @, and without what only builds the app.
         for line in re.findall(r"^- ((?:Update|Upgrade|Bump)\w* .+)", file.read_text(), re.M):
             text = " ".join(re.sub(r"\[([^\[\]]*)\]\([^)]*\)|\(?#\d+\)?", lambda link: "" if (link[1] or "").upper() == "CHANGELOG" else link[1] or "", line.split(" @")[0]).translate(SIGNS).split())
             # With the program and its version, and only once for each program.
-            if (said := re.match(r"\w+ (.+?) to \D{0,12}\d", text)) and said[1].lower() not in [name for name, _ in found]:
+            if (said := re.match(r"\w+ (.+?) to \D{0,12}\d", text)) and "workflows" not in text and said[1].lower() not in [name for name, _ in found]:
                 found.append((said[1].lower(), text))
         for _, text in sorted(found, key=lambda one: hashlib.sha256(one[1].encode()).hexdigest())[:4]:
             yield text, "", ["CHANGELOG"], ["installed"]
@@ -186,6 +186,9 @@ def rows() -> list[dict]:
     for name, license, found in read:
         for title, summary, said, kinds in found:
             digest = hashlib.sha256(f"{name}/{title}/{summary}".encode()).hexdigest()[:12]
+            # What their authors describe twice, with other labels, has all of them.
+            if digest in made:
+                said, kinds = [*said, *made[digest]["said"]], [*kinds, *made[digest]["kinds"]]
             made[digest] = {"id": digest, "source": name, "license": license, "title": title, "summary": summary,
                             "said": sorted(set(said)), "natures": sorted({NATURE[kind] for kind in kinds}), "kinds": sorted(set(kinds))}
     return sorted(made.values(), key=lambda row: row["id"])

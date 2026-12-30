@@ -775,9 +775,21 @@ for host in hosts:
             self.assertEqual(list(gather.ports(Path(name))), [("users of security/openbao", "Migrate the storage first."), ("www/old", "Has expired: Unmaintained upstream, use www/new")])
         self.assertEqual(kind({"source": "freebsd/freebsd-ports", "title": "www/old", "summary": "Has expired: Upstream abandoned"})[0], "end-of-support")
 
+    def test_a_name_of_the_test_is_not_an_alert(self):
+        check = gather.tested([{"title": "k9s v0.51.0", "summary": "A new version of the tool is here"}, {"title": "Backup of the server failed", "summary": "Disk full on it"}])
+        self.assertFalse(check("db-1", "is offline"))
+        self.assertTrue(check("k9s v0.52.0", "A new version of the tool is here"))
+        self.assertTrue(check("Backup of the server failed", ""))
+
+    def test_a_unit_needs_a_number(self):
+        self.assertRegex(gather.clean("Only {{ free_space }}GB left", "a"), r"^Only \d+GB left$")
+        self.assertRegex(gather.clean("Expires in {{ token_lifetime }} days", "a"), r"^Expires in \d+ days$")
+        self.assertEqual(gather.clean("Not vacuumed in over %g days.", "a"), "Not vacuumed in over 10 days.")
+
     def test_notes_have_no_placeholders(self):
         text = gather.plain("The output path changed from `$out` to `$out/share`, see `services.web.sites.<name>.port` and users.&lt;name&gt;.group")
         self.assertIsInstance(text, gather.Prose)
+        self.assertEqual(gather.plain(r"See [\#108938](https://example.com/108938) for details"), "See #108938 for details")
         self.assertEqual(gather.plain("[](#opt-services.cgit) always had the backend of snapshot-<id>"), "services.cgit always had the backend of snapshot-id")
         self.assertEqual(gather.plain("Set {option}`a.b` to `${pkgs.zsh}` or `${shell}`"), "Set a.b to ${pkgs.zsh} or ${shell}")
         self.assertEqual(gather.clean(text, "a", False), "The output path changed from $out to $out/share, see services.web.sites.name.port and users.name.group")
@@ -855,6 +867,10 @@ print("Backup finished well")
     def test_first_words_of_a_release(self):
         self.assertEqual(first_words("The Linux &amp; macOS installer works again now."), "The Linux & macOS installer works again now.")
         self.assertEqual(first_words("!!! IMPORTANT !!! - - - - -"), "")
+        self.assertEqual(first_words("This release needs Node <20 or >22 to run the server correctly."), "This release needs Node <20 or >22 to run the server correctly.")
+        self.assertEqual(first_words("The delete method changes in this release: It now fails without an id."), "The delete method changes in this release: It now fails without an id.")
+        self.assertEqual(first_words("This release has these changes for you:\n\n- One\n\nIt also fixes the search of the web page."), "")
+        self.assertEqual(first_words("This release fixes the search of the web page. The other changes are:\n\n- One"), "This release fixes the search of the web page.")
         self.assertEqual(first_words("Changelog for restic 0.20.0 (2026-11-19) ======="), "")
         self.assertEqual(first_words("!!! IMPORTANT !!! Please back up your database before upgrading to this version."), "Please back up your database before upgrading to this version.")
         self.assertEqual(first_words("!!! IMPORTANT !!! - - - - -\n\nThis release changes the schema of the users table."), "This release changes the schema of the users table.")

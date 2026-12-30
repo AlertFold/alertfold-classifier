@@ -1003,7 +1003,10 @@ def zeek(folder):
             given = arguments(code[call.end() - 1:])
             if given and re.fullmatch(r'"(?:[^"\\]|\\.)*"', given[0]):
                 text = re.sub(r"%[\d.]*([a-zA-Z])", lambda sign: "%d" if sign[1] in "dfx" else "%v", given[0][1:-1].replace('\\"', '"'))
-                text = renamed("", r"src|orig|scanner|attacker\w*", "attacker", fitting(written(text, given[1:]))).replace("{{ attacker }}", "198.51.100.77")
+                text = written(text, given[1:])
+                # Two phrases of its message about checksums, and not an address.
+                text = text.replace("{{ packet_src }}", "interface is likely receiving").replace("{{ bad_checksum_msg }}", "TCP")
+                text = renamed("", r"src|orig|scanner|attacker\w*", "attacker", fitting(text)).replace("{{ attacker }}", "198.51.100.77")
                 if says(text):
                     yield text, ""
 
@@ -1043,7 +1046,8 @@ def librenms(folder):
 def sonarr(folder):
     for name, text in json.loads((folder / "src/NzbDrone.Core/Localization/Core/en.json").read_text()).items():
         if "HealthCheck" in name and says(text):
-            yield named(text), ""
+            # Its older texts only number their values.
+            yield re.sub(r"(?<=folder: )\{\{ \w+ \}\}", "{{ path }}", named(text)), ""
 
 
 def nextcloud(folder):
@@ -1088,7 +1092,7 @@ def plain(text: str) -> Prose:
     # NixOS fills in the text of these links.
     text = re.sub(r"\[\]\(#opt-([^)\s]+)\)", r"\1", text)
     text = re.sub(r"(?<!\$)\{\w+\}(?=`)|:[\w:]+:(?=`)|\[\]\([^)]*\)", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
-    return Prose(" ".join(re.sub(r"[`*]+_*", "", re.sub(r"`([^`<]+)<[^>`]*>`_*", lambda link: link[1].rstrip(), text)).split()))
+    return Prose(" ".join(re.sub(r"[`*]+_*|\\(?=[#_\[\]<>])", "", re.sub(r"`([^`<]+)<[^>`]*>`_*", lambda link: link[1].rstrip(), text)).split()))
 
 
 def notes(texts):
@@ -1336,6 +1340,8 @@ def tested(held: list[dict]):
     whole = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held if of_words(row["summary"])}
     titles = {same(row["title"], "") for row in held}
     whole.discard("")
+    # "k9s v0.51.0" is only a name and a version: without them it is any title.
+    titles.discard("")
 
     def check(title: str, summary: str) -> bool:
         shapes = {same(title, summary), same(title, "")} | ({same(summary, "")} if of_words(summary) else set())
@@ -1364,6 +1370,8 @@ def main():
             # Two rules with the same template are the same alert, whatever we fill in. So are two with the same result.
             shapes = {same(clean(title, None, template), clean(summary, None, template))}
             title, summary = clean(title, key, template), clean(summary, key, template)
+            # Before the checks, so that they see what we write.
+            summary = "" if summary == title else summary
             shapes.add(same(title, summary))
             whole = f"{title} {summary}"
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
@@ -1374,7 +1382,7 @@ def main():
                 continue
             seen |= shapes
             digest = hashlib.sha256(key.encode()).hexdigest()
-            kept[source["name"]].append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
+            kept[source["name"]].append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": summary})
     rows = []
     # By name, because the notes of releases are there once for each license.
     for name, mine in kept.items():
