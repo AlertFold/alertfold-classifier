@@ -88,7 +88,7 @@ In a single forward pass, it outputs:
 - **`dedup` and `issue` embeddings** with calibrated cosine thresholds (`dedup_threshold`,
   `issue_threshold`) loaded directly from `manifest.json` via `CorrelatorConfig::from_manifest`.
 
-### Alerts labeled by other people (`data/heldout.jsonl`, n = 1,303 without `none`)
+### Alerts labeled by other people (`data/heldout.jsonl`, n = 1,292 without `none`)
 
 This is the fairest comparison. None of these alerts is in the training data of either model, and
 their labels come from the authors of each source, not from us.
@@ -96,7 +96,7 @@ their labels come from the authors of each source, not from us.
 | Model | Nature Acc (6 natures) |
 |---|---|
 | `0.0.1` (`LEAF-MT`) | 70.0% |
-| `ettin17m_v2` (6-nat renorm) | 62.9% |
+| `ettin17m_v2` (6-nat renorm) | 62.7% |
 | `LEAF-MT`, trained like `ettin17m_v2` (not released) | 76.9% |
 
 So `0.0.2` is smaller, faster and has finer kinds, but finds the right nature less often than
