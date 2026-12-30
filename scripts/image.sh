@@ -5,7 +5,8 @@
 #   scripts/image.sh           build alertfold-classifier:dev for this computer
 #   scripts/image.sh all       the same for amd64 and arm64
 #   scripts/image.sh publish   and push both to the registry, as the version in
-#                              Cargo.toml and as latest
+#                              Cargo.toml and as latest. The model must have passed its
+#                              evaluation (training/eval_onnx_harness.py)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -28,7 +29,18 @@ command -v trivy >/dev/null || die "Trivy is not installed: https://trivy.dev"
     || die "$model_dir is missing manifest.json, model-gather-i8.onnx, tokenizer.json, or expected.json"
 model=$(shasum -a 256 "$model_dir/model-gather-i8.onnx" | cut -d' ' -f1)
 
+# Whether eval_report.json says that this very model file passed.
+check_evaluation() {
+    local report=$model_dir/eval_report.json
+    [[ -f "$report" ]] || die "$report is missing: evaluate the model first"
+    [[ "$(jq -r '.model_sha256 // empty' "$report")" = "$model" ]] \
+        || die "$report is not about this model file, or is from before it said so: evaluate the model again"
+    jq -e '.passed == true' "$report" >/dev/null \
+        || die "the model failed its evaluation: $(jq -r '.failed_gates // [] | join(", ")' "$report")"
+}
+
 if [[ "$command" = publish ]]; then
+    check_evaluation
     [[ -z "$(git status --porcelain)" ]] || die "there are changes without a commit"
     # A published version never changes.
     if docker buildx imagetools inspect "$name:$version" >/dev/null 2>&1; then

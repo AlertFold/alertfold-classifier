@@ -125,7 +125,7 @@ OMP_NUM_THREADS=1 cargo run --release --bin verify_onnx -- --bundle onnx_artifac
 cargo test --lib
 cargo test --test manifest_service
 CLASSIFIER_MODEL=onnx_artifacts/ettin17m_v2 cargo run --release --bin alertfold-classifier
-scripts/image.sh        # checks the bundle, builds and tests the container image; `publish` pushes to ghcr.io
+scripts/image.sh        # checks the bundle, builds and tests the container image; `publish` pushes to ghcr.io, only if the model passed its evaluation
 ```
 
 *(Note: `tests/service.rs` tests the legacy `0.0.1` `card.json` bundle in `models/small`, which is

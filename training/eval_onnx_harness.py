@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import csv
 import json
 import math
@@ -384,6 +385,10 @@ def main() -> None:
         lh = report["research_only_loghub_2k"]
         print(f"  [DIAGNOSTIC / RESEARCH-ONLY] Loghub-2k  {lh['systems']} systems | GA={lh['macro_ga']:.4f} | ARI={lh['macro_ari']:.4f}")
 
+    # scripts/image.sh publishes only a model that passed.
+    report["passed"] = all_ok
+    report["failed_gates"] = [name for name, val, target in gates if not val >= target]
+    report["model_sha256"] = hashlib.sha256(args.onnx.read_bytes()).hexdigest()
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     sys.exit(0 if all_ok else 1)
 
