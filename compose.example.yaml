@@ -12,7 +12,7 @@ services:
     networks: [default, classifier]
 
   classifier:
-    image: ghcr.io/alertfold/alertfold-classifier:0.0.2
+    image: ghcr.io/alertfold/alertfold-classifier:0.0.1
     restart: unless-stopped
     networks: [classifier]
     read_only: true
