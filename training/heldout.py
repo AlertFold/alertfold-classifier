@@ -58,17 +58,22 @@ def first(rows, many: int):
     return sorted(rows, key=lambda row: hashlib.sha256(str(row).encode()).hexdigest())[:many]
 
 
+def readable(text: str) -> str:
+    """Google writes its incidents in Markdown, and the end of a line as two signs. The training texts have none of that."""
+    return plain(re.sub(r"\\[nrt]", " ", text).replace("**", "")).strip(" :")
+
+
 def cloud(folder):
     """Incidents of AWS, Azure and Google Cloud. Three researchers wrote down the symptom of each and its category."""
     with zipfile.ZipFile(folder / "data.zip") as archive:
         for name in ("aws", "azure", "gcp"):
             for row in csv.DictReader(io.TextIOWrapper(archive.open(f"4_label_data/{name}_label.csv"), "utf-8")):
                 said = [SPELLED.get(word, word) for word in re.findall(r"\w+", row["label_user_symptom_category"])]
-                symptom = plain(row["label_user_symptom"])
+                symptom = readable(row["label_user_symptom"])
                 if not said or not set(said) <= set(SYMPTOMS) or symptom in ("", "UNKNOWN"):
                     continue
                 heading = re.search(r"<h3[^>]*>(.*?)</h3>", row["description"], re.S)
-                title = plain(re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else "")))
+                title = readable(re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else "")))
                 title = title.rsplit(" | ", 1)[-1]     # some say it in Korean too, before the English
                 title = next((name for name in (title, row["label_service_name"]) if name not in ("", "UNKNOWN")), "")
                 yield title or symptom[:1].upper() + symptom[1:], symptom if title else "", said, [kind for word in said for kind in SYMPTOMS[word]]

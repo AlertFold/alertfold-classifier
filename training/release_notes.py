@@ -32,9 +32,10 @@ def first_words(notes: str) -> str:
         if len(part.split()) < 6 or re.search(r"https?://|@\w|full changelog|thank|sponsor|discord|donat|docker pull|sha256|checksum|container images?:|ghcr\.io|maintainer: me", part, re.I):
             continue
         # Up to two sentences.
-        said = " ".join(re.split(r"(?<=[.!?])\s+(?=[A-Z])", part)[:2])
-        # "!!! IMPORTANT !!!" says nothing.
-        return said if len(said) <= 400 and len(re.findall(r"[^\W\d_]{2,}", said)) > 3 else ""
+        # Without those like "!!!" and "IMPORTANT !!!", that say nothing.
+        said = " ".join([some for some in re.split(r"(?<=[.!?])\s+(?=[A-Z])", part) if len(re.findall(r"[^\W\d_]{2,}", some)) > 1][:2])
+        if len(re.findall(r"[^\W\d_]{2,}", said)) > 3:
+            return said if len(said) <= 400 else ""
     return ""
 
 

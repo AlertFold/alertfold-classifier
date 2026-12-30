@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,6 +59,10 @@ class Heldout(unittest.TestCase):
         self.assertTrue(only_to_test("go-gitea/gitea"))
         names = {f"{name.split('/')[1]} ".lower() for name in heldout.READERS if "/" in name}
         self.assertFalse([title for source in release_sources() for title, _ in source["read"](None) if title.lower().startswith(tuple(names))])
+
+    def test_incidents_are_readable(self):
+        self.assertEqual(heldout.readable("Product Impact:**\\n- Calendar was slow"), "Product Impact: - Calendar was slow")
+        self.assertFalse([row for row in TESTS if row["source"] == "cloud-incident-reports" and re.search(r"\\n|\*\*", row["title"] + row["summary"])])
 
     def test_only_real_titles_in_english(self):
         self.assertFalse([row for row in TESTS if row["title"] == "UNKNOWN" or row["source"] == "release-notes" and not english(row["summary"])])

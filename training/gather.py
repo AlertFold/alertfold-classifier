@@ -511,10 +511,16 @@ def in_order(text: str) -> str:
     if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
         numbers = [name for name in found.groups() if values(name)[0].isdigit()]
         others = [name for name in found.groups() if name not in numbers]
+        one, two = found.groups()
+        # The name of the second says that it isn't the first: "from {{ local_path }} to {{ remote_path }}".
+        if one == two:
+            return text[:found.start()] + found[0][::-1].replace(f"{{{{ {two} }}}}"[::-1], f"{{{{ {two}_again2 }}}}"[::-1], 1)[::-1] + text[found.end():]
+        if values(one) is values(two) and f"{{{{ {one}_again2 }}}}" not in text:
+            return text.replace(f"{{{{ {two} }}}}", f"{{{{ {one}_again2 }}}}")
         # Only here: what comes later can be a number of attempts.
         old, new = "", ""
         if numbers and others and values(others[0]) is APPS:
-            old, new = others[0], "count_again2"
+            old, new = others[0], "count_again2" if "_again" in numbers[0] else f"{numbers[0]}_again2"
         elif numbers and others and values(others[0]) is not WORDS["error"]:
             old, new = numbers[0], f"{others[0]}_again2"
         if old:
@@ -656,21 +662,36 @@ def logs(folder, names=r"\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)"):
                 yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
 
 
-def renamed(before: str, words: str, name: str, text: str) -> str:
-    """With this name for the placeholders that have one of these whole words in theirs, and come after something: "path" has no "at"."""
+def renamed(before: str, words: str, name: str, text: str, known: dict | None = None, after: str = "") -> str:
+    """With this name for the placeholders that have one of these whole words in theirs, and are between these: "path" has no "at"."""
+    known = {} if known is None else known
+
     def one(value):
         parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", value[2])
-        another = re.search(r"_again\d+$", value[2])     # of written(): not the same value as the one before
-        return f"{value[1]}{{{{ {name}{another[0] if another else ''} }}}}" if any(re.fullmatch(words, part, re.I) for part in parts) else value[0]
+        if not any(re.fullmatch(words, part, re.I) for part in parts):
+            return value[0]
+        # Two values with the same new name aren't the same value. Those that have it already keep their number.
+        same = known.setdefault(name, {found[0]: int(found[1] or 1) for found in re.finditer(rf"\b{name}(?:_again(\d+))?\b(?= \}}\}})", text)})
+        number = same.setdefault(value[2], max(same.values(), default=0) + 1)
+        new = f"{name}_again{number}" if number > 1 else name
+        same[new] = number
+        return f"{value[1]}{{{{ {new} }}}}"
 
-    return re.sub(rf"(?i)({before})\{{\{{ (\w+) \}}\}}", one, text)
+    return re.sub(rf"(?i)({before})\{{\{{ (\w+) \}}\}}{after}", one, text)
+
+
+TIME = r"\w*time(?:out)?|elapsed|interval|duration|delay|age|period|ttl"
 
 
 def fitting(text: str) -> str:
     """With names for the values that say what they are only by the words around them, like "expired at %s"."""
-    text = renamed(r"\b(?:at|until|since|on|expir\w+:?|now:) ", r"\w*time(?:stamp)?|date|at|expir\w*|until|now|value|unix", "timestamp", text)
-    text = renamed(r"\b(?:after|in|within|took|for) ", r"\w*time(?:out)?|elapsed|interval|duration|delay|age|period", "duration", text)
-    return renamed("", r"(?!ac|dis)\w*counts?|num|numbers?|totals?|size|redundancy|attempts?|retries|\w*code|ports?|index", "count", text)
+    known = {}
+    # "after %d seconds" has its unit already.
+    text = renamed("", r"\w+", "count", text, known, r"(?= ?(?:[mnuµ]s|secs?|seconds?|mins?|minutes?|hours?|days?|times)\b)")
+    text = renamed("", TIME, "count", text, known, r"(?=s\b)")
+    text = renamed(r"\b(?:at|until|since|on|expir\w+:?|now:|(?:start|end|begin|stop)\w* time:?) ", r"\w*time(?:stamp)?|date|at|expir\w*|until|now|value|unix", "timestamp", text, known)
+    text = renamed(r"\b(?:after|in|within|took|for) ", TIME, "duration", text, known)
+    return renamed("", r"(?!ac|dis)\w*counts?|num|numbers?|totals?|size|redundancy|attempts?|retries|\w*code|ports?|index", "count", text, known)
 
 
 def go(folder):
@@ -775,13 +796,13 @@ def starlingx(folder):
             text = re.sub(r"\[, reason = [^\]]*\]{1,2}|<by [^|]*\|[^>]*>|\n *(?:CRITICAL|MAJOR|MINOR) *@.*", "", str(text), flags=re.S)
             text = re.sub(r"<([^<>]+)>", lambda value: STARLINGX.get(value[1].lower(), "{{ " + re.sub(r"\W+", "_", value[1]) + " }}"), text)
             if says(text) and "x%" not in text:
-                yield " ".join(text.split()), ""
+                yield in_order(" ".join(text.split())), ""
 
 
 def without_name(text: str) -> str:
-    """What is before "name=" at the end of a text. Without the sign it is a word of a sentence, and stays."""
+    """What is before "name=" at the end of a text. Without the sign it is a word of a sentence, and stays, like the one in "failure: "."""
     text = text.rstrip()
-    return text[:-1].rstrip().rstrip(ascii_letters + digits + "_.-") if text.endswith(("=", ":")) else text
+    return text[:-1].rstrip().rstrip(ascii_letters + digits + "_.-") if text.endswith("=") else text.removesuffix(":")
 
 
 def opennms(folder):
@@ -817,11 +838,18 @@ TRANSLATED = ("_", "_LW", "_LE", "_LI")     # the functions of Python around a t
 
 def python_text(node, given: list) -> str:
     """The text of an expression of Python, with a placeholder for each value. Empty if it isn't in the code."""
-    def name(value) -> str:
-        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id in ("len", "sum"):
-            return "{{ count }}"
+    known = {}
+
+    def name(value, number=False) -> str:
+        """Its name. src.name and dst.name are two values, so the second has a number."""
+        said = "{{ count }}" if number or isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id in ("len", "sum") else last(value)
+        same = known.setdefault(said, {})
+        which = same.setdefault(ast.unparse(value) if isinstance(value, ast.AST) else f"value {len(same)}", len(same) + 1)
+        return said if which == 1 else said.replace(" }}", f"_again{which} }}}}")
+
+    def last(value) -> str:
         if isinstance(value, ast.Call):
-            return name(value.args[0]) if value.args and isinstance(value.func, ast.Name) else name(value.func)
+            return last(value.args[0]) if value.args and isinstance(value.func, ast.Name) else last(value.func)
         word = getattr(value, "attr", None) or getattr(value, "id", None) or (value.slice.value if isinstance(value, ast.Subscript) and isinstance(getattr(value.slice, "value", None), str) else "value")
         return "{{ " + {"e": "error", "ex": "error", "exc": "error", "err": "error"}.get(word, re.sub(r"\W", "_", word)) + " }}"
 
@@ -848,8 +876,8 @@ def python_text(node, given: list) -> str:
     def one(sign):
         if sign[2] == "%":
             return "%"
-        said = "{{ " + sign[1] + " }}" if sign[1] else name(next(values, None))
-        return "{{ count }}" if sign[2] in "di" else said
+        value = ast.Name(sign[1]) if sign[1] else next(values, None)
+        return name(value, sign[2] in "di")
 
     return re.sub(r"%(?:\((\w+)\))?[-+ #\d.]*([srdifxg%])", one, node.value)
 
@@ -869,7 +897,7 @@ def python(folder):
                 if level in ("warning", "warn", "error", "critical", "exception", "info"):
                     text = " ".join(python_text(call.args[0], call.args[1:]).split())
                     if says(text) and (DONE if level == "info" else RARE).search(text):
-                        yield fitting(re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text)), ""
+                        yield in_order(fitting(re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text))), ""
 
 
 def strimzi(folder):
@@ -1023,8 +1051,8 @@ def nextcloud(folder):
         text = file.read_text()
         name = re.search(r"function getName\(\)[^{]*\{\s*return \$this->l10n->t\('([^']+)'", text)
         for said in re.findall(r"->t\(\s*'((?:[^'\\]|\\.)+)'", text.split("function run(")[-1]) if name else ():
-            # Without its value, "PHP %1$s is deprecated" says too little.
-            if "%" not in said and len(said.split()) > 3:
+            # Without its value, "PHP %1$s is deprecated" or "between {start} and {end}" says too little.
+            if not re.search(r"%|\{\w+\}", said) and len(said.split()) > 3:
                 yield name[1], said.replace("\\'", "'")
 
 
@@ -1034,7 +1062,7 @@ def ports(folder):
         who = re.search(r"AFFECTS:\s*(.+?)(?=\n\s*AUTHOR|\Z)", head, re.S)
         # The first paragraph says what changed or what to do. The others are mostly commands.
         if who and (said := " ".join(text.split("\n\n")[0].split())):
-            yield " ".join(who[1].split()), re.sub(r"\$\{?(PREFIX|LOCALBASE)\}?", "/usr/local", said)
+            yield " ".join(who[1].split()), Prose(re.sub(r"\$\{?(PREFIX|LOCALBASE)\}?", "/usr/local", said))
     # Why a program was removed: some, or there would be few of the notes above among those that we take.
     gone = {}
     for line in (folder / "MOVED").read_text().splitlines():
@@ -1049,10 +1077,18 @@ ENDED = re.compile(r"\beol|end.of.(life|support)|support (has )?(end|ceas)|(un|n
 FOR_ADMINS = re.compile(r"\b(must|should|have to|needs? to|please|required?|manual\w*|migrat\w+|recommended|before upgrading|(updated|upgraded|bumped) (to|from))\b|" + ENDED.pattern, re.I)
 
 
-def plain(text: str) -> str:
+class Prose(str):
+    """What somebody wrote for people. It has no placeholders: a $out or {id} is part of it."""
+
+
+def plain(text: str) -> Prose:
     """A note without the signs of Markdown and reStructuredText."""
-    text = re.sub(r"\{\w+\}(?=`)|:[\w:]+:(?=`)|\[\]\([^)]*\)", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
-    return " ".join(re.sub(r"[`*]+_*", "", re.sub(r"`([^`<]+)<[^>`]*>`_*", lambda link: link[1].rstrip(), text)).split())
+    # "sites.<name>.port" is an option, and <name> not a tag.
+    text = re.sub(r"(?<=[./-])<([\w-]+)>|<([\w-]+)>(?=[./-]\w)", lambda part: part[1] or part[2], html.unescape(text))
+    # NixOS fills in the text of these links.
+    text = re.sub(r"\[\]\(#opt-([^)\s]+)\)", r"\1", text)
+    text = re.sub(r"(?<!\$)\{\w+\}(?=`)|:[\w:]+:(?=`)|\[\]\([^)]*\)", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
+    return Prose(" ".join(re.sub(r"[`*]+_*", "", re.sub(r"`([^`<]+)<[^>`]*>`_*", lambda link: link[1].rstrip(), text)).split()))
 
 
 def notes(texts):
@@ -1084,7 +1120,7 @@ def linuxserver(folder):
             # Two sentences: the rest are details.
             said = " ".join(re.split(r"(?<=[.!?])\s+(?=[A-Z])", plain(text.strip().removeprefix("-")))[:2])
             if len(said.split()) > 3 and not re.search(r"initial release|deprecat", said, re.I):
-                yield file.stem.removeprefix("docker-") + " updated", said
+                yield file.stem.removeprefix("docker-") + " updated", Prose(said)
 
 
 def hive(folder):
@@ -1101,7 +1137,7 @@ def releases(license: str):
         for row in map(json.loads, (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()):
             if row["license"] == license and not only_to_test(row["repo"]):
                 name = row["repo"].split("/")[1]
-                yield row["tag"] if name.lower() in row["tag"].lower() else f"{name} {row['tag']}", row["text"]
+                yield row["tag"] if name.lower() in row["tag"].lower() else f"{name} {row['tag']}", Prose(row["text"])
     return read
 
 
@@ -1259,7 +1295,7 @@ MOVED = re.compile(r"\W*As part of content migration", re.I)
 
 
 def clean(text: str, key: str | None, template: bool = True) -> str:
-    text = re.sub(r"</[^>]*>(?=[.,;:!?)])", "", text.replace("\\n", " "))
+    text = re.sub(r"</[^>]*>(?=[.,;:!?)])", "", re.sub(r"\\n|\\t(?=[\d\s{%])", " ", text))
     text = re.sub(r"<(?!https?:)[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
     if MOVED.match(text):
         return ""
@@ -1319,10 +1355,11 @@ def main():
     for source in SOURCES["repository"] + SOURCES["dataset"] + release_sources():
         if source["use"] != "alerts" or not (read := source.get("read") or OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
-        # Detections, incidents and notes of releases have no placeholders: what looks like one is part of the text.
-        template = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") and source["name"] != "release-notes" or read is falco
+        # Detections and incidents have no placeholders: what looks like one is part of the text.
+        templates = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
+            template = templates and not isinstance(title, Prose) and not isinstance(summary, Prose)
             key = f"{source['name']}/{title}/{summary}"
             # Two rules with the same template are the same alert, whatever we fill in. So are two with the same result.
             shapes = {same(clean(title, None, template), clean(summary, None, template))}

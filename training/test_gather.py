@@ -732,11 +732,20 @@ for host in hosts:
 
     def test_words_of_a_value(self):
         self.assertEqual(gather.fitting("Failed to read the file at {{ path }}, state {{ state }} on {{ database }}"), "Failed to read the file at {{ path }}, state {{ state }} on {{ database }}")
-        self.assertEqual(gather.fitting("Expired at {{ expiresAt }}, seen at {{ last_seen_time }}"), "Expired at {{ timestamp }}, seen at {{ timestamp }}")
+        self.assertEqual(gather.fitting("Expired at {{ expiresAt }}, seen at {{ last_seen_time }}"), "Expired at {{ timestamp }}, seen at {{ timestamp_again2 }}")
         self.assertEqual(gather.fitting("Failed in {{ storage }}, finished in {{ elapsedTime }}"), "Failed in {{ storage }}, finished in {{ duration }}")
-        self.assertEqual(gather.fitting("{{ account }} has {{ podCount }} pods, {{ hcount }} hosts and {{ report }}"), "{{ account }} has {{ count }} pods, {{ count }} hosts and {{ report }}")
+        self.assertEqual(gather.fitting("{{ account }} has {{ podCount }} pods, {{ hcount }} hosts and {{ report }}"), "{{ account }} has {{ count }} pods, {{ count_again2 }} hosts and {{ report }}")
 
         self.assertEqual(gather.fitting("Replicas {{ replicaCount }} of {{ replicaCount_again2 }} ready"), "Replicas {{ count }} of {{ count_again2 }} ready")
+
+        self.assertEqual(gather.fitting("Pods {{ podCount }}, nodes {{ nodeCount }}, pods {{ podCount }}"), "Pods {{ count }}, nodes {{ count_again2 }}, pods {{ count }}")
+        self.assertEqual(gather.in_order("Copied from {{ local_path }} to {{ remote_path }}"), "Copied from {{ local_path }} to {{ local_path_again2 }}")
+        self.assertEqual(gather.in_order("State change from {{ state }} to {{ state }}"), "State change from {{ state }} to {{ state_again2 }}")
+        self.assertEqual(gather.fitting("Took {{ elapsed }}ms for {{ count }} of {{ count_again2 }}"), "Took {{ count_again3 }}ms for {{ count }} of {{ count_again2 }}")
+        # With a unit it is a number.
+        self.assertEqual(gather.fitting("Not reachable for {{ elapsed }}ms, sleeping {{ interval }} seconds, {{ age }}s old"), "Not reachable for {{ count }}ms, sleeping {{ count_again2 }} seconds, {{ count_again3 }}s old")
+        self.assertEqual(gather.fitting("Failed to restore {{ resource }}s"), "Failed to restore {{ resource }}s")
+        self.assertEqual(gather.fitting("Backup completed (start time: {{ start_time }})"), "Backup completed (start time: {{ timestamp }})")
 
     def test_formats_of_python_and_c(self):
         def of(code):
@@ -744,6 +753,7 @@ for host in hosts:
 
         self.assertEqual(of('"Backup {} at 90% of %s failed".format(name)'), "Backup {{ name }} at 90% of %s failed")
         self.assertEqual(of('_("Copy {0} to {1}, and {0} is {{old}}").format(first, second)'), "Copy {{ first }} to {{ second }}, and {{ first }} is {old}")
+        self.assertEqual(of('f"Moved from {src.name} to {dst.name}, {src.name} is free"'), "Moved from {{ name }} to {{ name_again2 }}, {{ name }} is free")
         self.assertEqual(gather.of_c("Node %.*s left at %d%% of %s", ["len", "name", "load", "host"]), ("Node %v left at %d%% of %v", ["name", "load", "host"]))
 
     def test_values_of_a_server(self):
@@ -764,6 +774,13 @@ for host in hosts:
             (Path(name) / "MOVED").write_text("# comment\nwww/old|www/new|2026-01-02|Has expired: Unmaintained upstream, use www/new\nwww/a|www/b|2026-01-02|Moved to a new category\n")
             self.assertEqual(list(gather.ports(Path(name))), [("users of security/openbao", "Migrate the storage first."), ("www/old", "Has expired: Unmaintained upstream, use www/new")])
         self.assertEqual(kind({"source": "freebsd/freebsd-ports", "title": "www/old", "summary": "Has expired: Upstream abandoned"})[0], "end-of-support")
+
+    def test_notes_have_no_placeholders(self):
+        text = gather.plain("The output path changed from `$out` to `$out/share`, see `services.web.sites.<name>.port` and users.&lt;name&gt;.group")
+        self.assertIsInstance(text, gather.Prose)
+        self.assertEqual(gather.plain("[](#opt-services.cgit) always had the backend of snapshot-<id>"), "services.cgit always had the backend of snapshot-id")
+        self.assertEqual(gather.plain("Set {option}`a.b` to `${pkgs.zsh}` or `${shell}`"), "Set a.b to ${pkgs.zsh} or ${shell}")
+        self.assertEqual(gather.clean(text, "a", False), "The output path changed from $out to $out/share, see services.web.sites.name.port and users.name.group")
 
     def test_notes_for_who_upgrades(self):
         with tempfile.TemporaryDirectory() as name:
@@ -799,6 +816,7 @@ for host in hosts:
             self.assertEqual(list(gather.opennms(Path(name))), [("Cisco Event: redundancySwitchover trap received", "")])
         self.assertEqual(gather.without_name("Standby node "), "Standby node")
         self.assertEqual(gather.without_name("Standby lost peer = "), "Standby lost ")
+        self.assertEqual(gather.without_name("Redundant Power Supply failure: "), "Redundant Power Supply failure")
 
     def test_log_of_a_cluster(self):
         with tempfile.TemporaryDirectory() as name:
@@ -837,6 +855,9 @@ print("Backup finished well")
     def test_first_words_of_a_release(self):
         self.assertEqual(first_words("The Linux &amp; macOS installer works again now."), "The Linux & macOS installer works again now.")
         self.assertEqual(first_words("!!! IMPORTANT !!! - - - - -"), "")
+        self.assertEqual(first_words("Changelog for restic 0.20.0 (2026-11-19) ======="), "")
+        self.assertEqual(first_words("!!! IMPORTANT !!! Please back up your database before upgrading to this version."), "Please back up your database before upgrading to this version.")
+        self.assertEqual(first_words("!!! IMPORTANT !!! - - - - -\n\nThis release changes the schema of the users table."), "This release changes the schema of the users table.")
         self.assertEqual(first_words("## News\n\n![a](b.png)\n\n* a list of changes here now\n\nThis version fixes the login of **old** accounts. It is safe. More."), "This version fixes the login of old accounts. It is safe.")
         self.assertEqual(first_words("Thanks to all of the people who helped with this"), "")
 
