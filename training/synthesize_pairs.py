@@ -295,7 +295,7 @@ def validate_dedup_v2(item: DedupSynthesisV2) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. Format Catalog Loader (all 151 formats in data/formats.toml)
+# 2. Format Catalog Loader (all formats in data/formats.toml)
 # ---------------------------------------------------------------------------
 def load_format_catalog(path: Path = DEFAULT_FORMATS_PATH) -> list[dict[str, str]]:
     data = tomllib.loads(path.read_text(encoding="utf-8"))

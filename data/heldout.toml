@@ -1,0 +1,182 @@
+# Messages of tools that are only to test. Their text is copied from the code of each one. What is between braces is invented.
+# Each: file, title, summary, how its authors call this alert, and our kinds for that. Those whose name says too little aren't here.
+
+["moghtech/komodo"]
+file = "bin/core/src/alert/content.rs"
+rows = [
+  ["Server {app-2} is unreachable", "", "ServerUnreachable", ["unreachable", "down"]],
+  ["Docker on {app-1} is unavailable", "The states of its Stacks and Deployments are unknown", "ServerDockerUnavailable", ["down"]],
+  ["{app-1} cpu usage at {97.2%}", "", "ServerCpu", ["slow"]],
+  ["{db-1} memory usage at {94.8%}", "Using {60.7 GiB} / {64.0 GiB}", "ServerMem", ["capacity"]],
+  ["{backup-1} disk usage at {96.1%}", "mount point: {/srv/backups} using {1.9 GiB} / {2.0 GiB}", "ServerDisk", ["capacity"]],
+  ["Deployment {wiki} has an update available", "image: {ghcr.io/example/wiki:3.2.1}", "DeploymentImageUpdateAvailable", ["available"]],
+  ["Deployment {billing} was updated automatically", "image: {ghcr.io/example/billing:2.8.0}", "DeploymentAutoUpdated", ["installed"]],
+  ["Stack {photos} has an update available", "service: {web} image: {ghcr.io/example/photos:1.14.0}", "StackImageUpdateAvailable", ["available"]],
+  ["Stack {shop} was updated automatically", "images: {ghcr.io/example/shop:4.1.0, postgres:17.7}", "StackAutoUpdated", ["installed"]],
+  ["Build {shop} failed", "version: {v4.1.1}", "BuildFailed", ["deploy-failed"]],
+  ["Repo build for {checkout} failed", "", "RepoBuildFailed", ["deploy-failed"]],
+  ["Procedure {nightly-backup} failed", "", "ProcedureFailed", ["job-failed"]],
+  ["Action {clean-uploads} failed", "", "ActionFailed", ["job-failed"]],
+  ["Failed to terminate AWS builder instance", "instance id: {i-0a1b2c3d4e5f}", "AwsBuilderTerminationFailed", ["job-failed"]],
+  ["Pending resource sync updates on {production}", "", "ResourceSyncPendingUpdates", ["action-needed"]],
+]
+
+["henrygd/beszel"]
+file = "internal/alerts/*.go"
+rows = [
+  ["{app-2} has pending {security} updates", "{3 security updates are} available on {app-2}.", "PackageUpdates", ["available"]],
+  ["{db-1} has pending {package} updates", "{14 package updates are} available on {db-1}.", "PackageUpdates", ["available"]],
+  ["Connection to {backup-1} is {down}", "", "Status", ["down", "unreachable"]],
+  ["SMART {FAILED} on {backup-1}: {/dev/sdc}", "Disk {/dev/sdc} SMART status changed to {FAILED}", "SMART", ["hardware"]],
+  ["Certificate expired on {edge-1}: {shop.example.com}", "{shop.example.com} on {edge-1}: certificate expired on {2026-12-20}.", "Certificate", ["deadline"]],
+  ["Certificate expiring on {edge-1}: {wiki.example.com}", "{wiki.example.com} on {edge-1}: certificate expires in {6 days} ({2027-01-04}), which is within the {14}-day threshold.", "Certificate", ["deadline"]],
+  ["{app-1 CPU} above threshold", "{CPU} averaged {93.40%} for the previous {10 minutes}.", "CPU", ["slow"]],
+  ["{db-1 memory} above threshold", "{Memory} averaged {95.10%} for the previous {10 minutes}.", "Memory", ["capacity"]],
+  ["{backup-1 disk} above threshold", "{Usage of /srv/backups} averaged {91.70%} for the previous {10 minutes}.", "Disk", ["capacity"]],
+]
+
+["DependencyTrack/dependency-track"]
+file = "notification/api/src/main/java/org/dependencytrack/notification/api/NotificationFactory.java"
+rows = [
+  ["New Vulnerability Identified on Project: [{shop} : {4.1.0}]", "{CVE-2026-31337}: {Heap overflow when reading a header}", "NEW_VULNERABILITY", ["software-flaw"]],
+  ["Vulnerable Dependency Introduced on Project: [{billing} : {2.8.0}]", "A dependency was introduced that contains 1 known vulnerability", "NEW_VULNERABLE_DEPENDENCY", ["software-flaw"]],
+  ["New Vulnerabilities Summary", "A summary of new vulnerabilities has been generated", "NEW_VULNERABILITIES_SUMMARY", ["software-flaw"]],
+  ["Bill of Materials Processing Failed", "An error occurred while processing a BOM", "BOM_PROCESSING_FAILED", ["job-failed"]],
+  ["Bill of Materials Validation Failed", "An error occurred while validating a BOM", "BOM_VALIDATION_FAILED", ["job-failed"]],
+  ["Data Source Mirroring", "Mirroring of {vulnerability} data source \"{nvd}\" failed. Check the log for details", "DATASOURCE_MIRRORING", ["job-failed"]],
+]
+
+["nicholas-fedor/watchtower"]
+file = "internal/observability/notify/format/common_templates.go"
+rows = [
+  ["Found new image", "{ghcr.io/example/shop:4.1.0 (8d1f0c2ab377)}", "Found new image", ["available"]],
+  ["Image age exceeds cooldown - eligible for update", "{ghcr.io/example/wiki:3.2.1}", "eligible for update", ["available"]],
+  ["Started new container", "{wiki (5b0e77a1c9d2)}", "Started new container", ["installed"]],
+  ["Could not update container", "{billing}", "Could not update container", ["deploy-failed"]],
+  ["Could not pull image", "{ghcr.io/example/billing:2.8.0}", "Could not pull image", ["deploy-failed"]],
+  ["Update execution failed", "", "Update execution failed", ["deploy-failed"]],
+  ["Could not check container for updates", "{photos}", "Could not check container for updates", ["job-failed"]],
+  ["Registry rate limit retries exhausted. Container failed for this cycle", "{checkout}", "Registry rate limit", ["deploy-failed"]],
+  ["Could not start container after an interrupted update", "{shop}", "Could not start container", ["deploy-failed"]],
+  ["Could not update container. Its configuration cannot be recreated", "{mail}", "Could not update container", ["deploy-failed"]],
+  ["Docker image usage exceeds configured warning threshold", "{41 GB of 40 GB}", "image-usage budget warning", ["capacity"]],
+  ["Docker image usage exceeds configured maximum", "{63 GB of 60 GB}", "image-usage budget", ["capacity"]],
+]
+
+["pyouroboros/ouroboros"]
+file = "pyouroboros/notifiers.py"
+rows = [
+  ["Ouroboros has updated containers!", "Total Containers Updated: {3}", "update", ["installed"]],
+  ["{wiki} updated from {1f0c2ab377} to {9d2e41b70a}", "", "update", ["installed"]],
+]
+
+["Quenary/tugtainer"]
+file = "backend/**/*.py"
+rows = [
+  ["Tugtainer updated", "", "SUCCEEDED", ["installed"]],
+  ["Tugtainer self-update failed", "", "FAILED", ["deploy-failed"]],
+  ["Service {checkout} successfully updated", "", "updated", ["installed"]],
+]
+
+["umami-software/umami"]
+file = "public/intl/messages/en-US.json"
+rows = [
+  ["A new version of Umami {3.2.0} is available!", "", "new-version-available", ["available"]],
+]
+
+["super-productivity/super-productivity"]
+file = "src/assets/i18n/en.json"
+rows = [
+  ["A new version of Super Productivity is available ({18.4.0}).", "", "UPDATE", ["available"]],
+]
+
+["Start9Labs/start-technologies"]
+file = "projects/start-wrt/backend/ctrl/src/update.rs"
+rows = [
+  ["Update complete; restart to apply it", "", "update", ["action-needed", "installed"]],
+  ["Update to v{0.4.2} failed: booted v{0.4.1}", "", "update failed", ["deploy-failed"]],
+  ["Updated to v{0.4.2}", "", "updated", ["installed"]],
+]
+
+["Homebrew/brew"]
+file = "Library/Homebrew/cmd/update_report/reporter_hub.rb"
+rows = [
+  ["{You have 12} outdated {formulae installed}", "", "outdated", ["available"]],
+]
+
+["dagster-io/dagster"]
+file = "python_modules/dagster/dagster/_utils/alert.py"
+rows = [
+  ["Dagster Run Failed: {monthly_report}", "", "run failure", ["job-failed"]],
+]
+
+["go-vikunja/vikunja"]
+file = "pkg/i18n/lang/en.json"
+rows = [
+  ["Task \"{Renew the domain}\" ({Office}) is overdue", "This is a friendly reminder of the task \"{Renew the domain}\" ({Office}) which is overdue {since 2 days} and not yet done.", "task.overdue", ["deadline"]],
+  ["Your overdue tasks", "You have overdue tasks:", "task.undone.overdue", ["deadline"]],
+  ["Reminder for \"{Change the UPS battery}\" ({Homelab})", "This is a friendly reminder of the task \"{Change the UPS battery}\" ({Homelab}).", "task.reminder", ["deadline"]],
+  ["Your API token \"{backup-script}\" expires soon", "Your API token \"{backup-script}\" will expire on {2027-01-05} (in {7 days}). If you still need it, please create a new token before it expires.", "api_token.expiring", ["deadline"]],
+  ["Your API token \"{ci}\" expires tomorrow", "", "api_token.expiring", ["deadline"]],
+  ["The migration from {Todoist} to Vikunja has failed", "Looks like the move from {Todoist} didn't go as planned this time.", "migration.failed", ["job-failed"]],
+  ["{Ana}, please confirm your email address at Vikunja", "", "user.confirm", ["action-needed"]],
+  ["The migration from {Trello} to Vikunja was completed", "", "migration.done", ["success"]],
+  ["Your Vikunja Data Export is ready", "", "data.export.ready", ["success"]],
+  ["Someone just tried to login to your Vikunja account, but failed to provide a correct password", "Someone just tried to log in into your account with a wrong password three times in a row.", "failed.login.attempt", ["attack"]],
+  ["Your Password on Vikunja was changed", "", "password.changed", ["sensitive-change"]],
+]
+
+["donetick/donetick"]
+file = "internal/notifier/service/planner.go"
+rows = [
+  ["📅 Reminder: *{Clean the filters}* is due today and can be completed by anyone.", "", "due", ["deadline"]],
+  ["📅 Reminder: *{Test the backups}* is due today and assigned to {Luis}.", "", "due", ["deadline"]],
+]
+
+["kanboard/kanboard"]
+file = "app/EventBuilder/TaskEventBuilder.php"
+rows = [
+  ["Task #{142} \"{Renew the certificate of the shop}\" is overdue", "", "task.overdue", ["deadline"]],
+  ["{4} overdue tasks", "", "task.overdue", ["deadline"]],
+]
+
+["ellite/Wallos"]
+file = "includes/i18n/en.php"
+rows = [
+  ["The following subscriptions are up for renewal:", "{Example Cloud} for {12.00 EUR} ({Tomorrow})", "renewal", ["deadline"]],
+  ["The following subscriptions are up for cancellation:", "{Example Music}", "cancellation", ["deadline"]],
+]
+
+["gocd/gocd"]
+file = "**/*.java"
+rows = [
+  ["Server Backup Failed", "Backup of the Go server at '{10.20.0.21}' has failed. The reason is: {No space left on device}", "backup failed", ["job-failed"]],
+  ["Low artifacts disk space warning message from Go Server at {10.20.0.21}", "", "low disk", ["capacity"]],
+  ["No artifacts disk space error message from Go Server at {10.20.0.21}", "", "no disk", ["capacity"]],
+  ["Low database disk space warning message from Go Server at {10.20.0.21}", "", "low disk", ["capacity"]],
+  ["No database disk space error message from Go Server at {10.20.0.21}", "", "no disk", ["capacity"]],
+]
+
+["glpi-project/glpi"]
+file = "src/**/NotificationTarget*.php"
+rows = [
+  ["Some updates are available for your installed plugins!", "", "plugins_updates_available", ["available"]],
+  ["Alarm on expired certificate", "{shop.example.com}", "alert", ["deadline"]],
+  ["Alarms on expired licenses", "{Example Office}", "alert", ["deadline"]],
+  ["Expired domains", "{example.com}", "ExpiredDomains", ["deadline"]],
+  ["Expiring domains", "{wiki.example.com}", "DomainsWhichExpire", ["deadline"]],
+  ["Password expires", "We inform you that your password will expire soon.", "passwordexpires", ["deadline"]],
+  ["Password has expired", "We inform you that your password has expired.", "passwordexpires", ["deadline"]],
+  ["Approval reminder", "{Buy a new switch}", "validation_reminder", ["action-needed"]],
+  ["Not solved tickets", "{Printer of the second floor}", "alertnotclosed", ["deadline", "action-needed"]],
+  ["Automatic reminders of SLAs", "{Ticket 4187}", "recall", ["deadline"]],
+]
+
+["go-gitea/gitea"]
+file = "options/locale/locale_en-US.json"
+rows = [
+  ["{v4.1.0} in {ops/shop} released", "{Ana} released {v4.1.0} in {ops/shop}", "release", ["available"]],
+  ["Run failed", "All jobs have failed", "workflow_run", ["job-failed", "deploy-failed"]],
+  ["Run succeeded", "All jobs have succeeded", "workflow_run", ["success"]],
+  ["Run failed", "Some jobs were not successful", "workflow_run", ["job-failed", "deploy-failed"]],
+]

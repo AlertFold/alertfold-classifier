@@ -1,0 +1,178 @@
+# Alerts written for this project, only for the kinds of which real texts are hard to find.
+# training/written.py joins each thing with some of the sentences of its group. Never twice the same
+# sentence for one thing, and always the same ones. They say "written" and their kind in
+# data/texts.jsonl, and must never be used to test a model.
+#
+# A thing is its name, and what else its sentences need. Its names and addresses are invented.
+
+[many]
+deadline = 300
+redundancy = 260
+no-data = 215
+
+[values]
+clock = ["02:14", "03:30", "06:45", "11:20", "17:05", "23:47"]
+time = ["6 minutes", "10 minutes", "25 minutes", "40 minutes", "2 hours", "5 hours", "a day"]
+short = ["6m", "10m", "25m", "42m", "2h", "5h", "26h"]
+host = ["app-1", "app-2", "db-1", "backup-1", "monitor-1"]
+
+# What is left of today, 2026-12-01.
+[values.soon]
+left = ["1 day", "3 days", "7 days", "10 days", "14 days", "21 days", "30 days"]
+date = ["2026-12-02", "2026-12-04", "2026-12-08", "2026-12-11", "2026-12-15", "2026-12-22", "2026-12-31"]
+said = ["tomorrow", "on Friday", "next Tuesday", "on December 11", "in two weeks", "before Christmas", "at the end of the month"]
+
+[values.past]
+ago = ["1 day", "2 days", "4 days", "9 days", "3 weeks"]
+date = ["2026-11-30", "2026-11-29", "2026-11-27", "2026-11-22", "2026-11-10"]
+said = ["yesterday", "on Sunday", "on Friday", "last week", "on November 10"]
+
+# Still with a majority, so the service works.
+[values.some]
+now = ["2", "4", "3", "5", "6"]
+all = ["3", "5", "4", "6", "8"]
+gone = ["1", "1", "1", "1", "2"]
+
+[[group]]
+kind = "deadline"
+things = [
+  ["TLS certificate of shop.example.com"], ["wildcard certificate for *.example.com"], ["client certificate for the payment gateway"],
+  ["root certificate of the internal CA"], ["intermediate certificate of the internal CA"], ["kubelet certificate of app-1"],
+  ["API server certificate of the cluster"], ["etcd peer certificate on db-1"], ["code signing certificate of the desktop app"],
+  ["LDAPS certificate of the directory"], ["SMTP certificate of mail.example.com"], ["SAML signing certificate"], ["VPN certificate of ana"],
+  ["push certificate for the iPhone app"], ["certificate of the MQTT broker"], ["webhook certificate of the ingress controller"],
+]
+titles = [
+  "The {thing} expires in {soon.left}", "{thing} expires {soon.said}", "{thing}: {soon.left} left", "{soon.left} until the {thing} expires",
+  "Expiring soon: {thing}", "{thing} is valid until {soon.date}", "WARNING - {thing} ends on {soon.date}", "Nobody has renewed the {thing} yet",
+  "Certificate check: {thing}, notAfter={soon.date}", "Reminder to renew the {thing}", "[cert-watch] {thing} runs out {soon.said}",
+  "{thing} expired {past.said}", "The {thing} is no longer valid", "Expired: {thing}", "CRITICAL {thing} expired {past.ago} ago",
+  "{thing} was not valid after {past.date}", "The {thing} was revoked", "x509: the {thing} has expired or is not yet valid",
+]
+summaries = ["", "", "", "Clients refuse to connect without a valid one.", "Issued by the internal CA. It isn't renewed automatically.", "Clients that check it show an error without a new one.",
+  "It has the same date on app-1 and app-2.", "Order a new one and restart the service that uses it.", "Found by the daily check of certificates."]
+
+[[group]]
+kind = "deadline"
+things = [
+  ["domain example.com"], ["domain example.org"], ["domain name shop.example"], ["registration of example.net"], ["domain of the status page"],
+  ["DNSSEC signature of example.com"], ["domain reserved for the new brand"],
+]
+titles = [
+  "{thing} expires in {soon.left}", "The {thing} has to be renewed before {soon.date}", "whois: {thing} ends on {soon.date}", "{thing} will run out {soon.said}",
+  "Only {soon.left} left for the {thing}", "Renewal of the {thing} closes {soon.said}", "The {thing} expired {past.said}", "{thing} lapsed on {past.date}",
+  "{thing}: expiry date passed {past.ago} ago", "Last notice before the {thing} expires",
+]
+summaries = ["", "", "Automatic renewal is off.", "The registrar has no valid card on file.", "Without renewal somebody else could take it.", "The website and the mail depend on it."]
+
+[[group]]
+kind = "deadline"
+things = [
+  ["license of the backup software"], ["ERP license"], ["hypervisor license on app-1"], ["support contract of the firewall"], ["antivirus subscription"],
+  ["trial of the monitoring service"], ["enterprise license of the CI server"], ["database support subscription"], ["warranty of db-1"],
+  ["maintenance contract of the UPS"], ["license key of the GeoIP database"], ["reserved capacity in the cloud account"], ["subscription of the mail filter"],
+  ["office license of 12 users"], ["license of the storage array"],
+]
+titles = [
+  "The {thing} ends in {soon.left}", "{thing} expires on {soon.date}", "Your {thing} is about to expire", "{thing} valid for {soon.left} more", "License check: {thing} runs out {soon.said}",
+  "The {thing} is due for renewal {soon.said}", "{soon.left} remaining on the {thing}", "The {thing} has expired", "{thing} ran out {past.ago} ago", "{thing} ended on {past.date}",
+  "We are still using the {thing}, which expired {past.said}", "Grace period of the {thing} ends {soon.said}",
+]
+summaries = ["", "", "Ask the vendor for a new key.", "New versions don't install without it.", "It keeps working for 30 days, without support.", "Some functions will be turned off.",
+  "The last renewal took two weeks.", "The renewal needs an order from the office."]
+
+[[group]]
+kind = "deadline"
+things = [
+  ["API token of the mail provider"], ["access token of the CI runner"], ["registry password for pulling images"], ["password of the user backup"],
+  ["service account key of the billing export"], ["OAuth client secret of the wiki"], ["GPG key that signs the packages"], ["SSH certificate of the deploy user"],
+  ["temporary access of luis"], ["signed link for the offsite backups"], ["Kerberos ticket of the file server"], ["personal access token of deploy"],
+  ["root password of db-1"], ["Vault token of the shop"], ["session key of the bank connection"], ["pairing of the phone gateway"], ["app password of the calendar sync"],
+  ["guest account of the auditor"],
+]
+titles = [
+  "The {thing} expires in {soon.left}", "{thing} stops working {soon.said}", "{thing} good until {soon.date}", "Rotate the {thing}: {soon.left} left", "{thing} is close to its end date",
+  "The {thing} has {soon.left} to live", "secret-check: {thing} expires {soon.date}", "{thing} has expired", "The {thing} expired {past.ago} ago", "{thing} is past its end date ({past.date})",
+  "Old and expired: {thing}", "{thing} reached its maximum age {past.said}", "Heads up, the {thing} expires {soon.said}",
+]
+summaries = ["", "", "", "Create a new one and update the secret.", "Whatever uses it can't log in without a valid one.", "It was created a year ago and can't be extended.", "Used by app-1 and app-2.",
+  "Its owner got a mail about it."]
+
+# A name, what it is made of, and one of those.
+[[group]]
+kind = "redundancy"
+things = [
+  ["Redis cluster of the shop", "nodes", "node"], ["etcd", "members", "member"], ["Kafka topic orders", "in-sync replicas", "replica"], ["RabbitMQ queue invoices", "mirrors", "mirror"],
+  ["Elasticsearch index wiki", "copies", "copy"], ["Ceph pool photos", "copies", "copy"], ["MinIO tenant archive", "servers", "server"], ["deployment checkout", "pods", "pod"],
+  ["Consul", "servers", "server"], ["MongoDB replica set accounts", "members", "member"], ["NATS stream EVENTS", "peers", "peer"], ["Galera cluster", "nodes", "node"],
+  ["load balancer pool web", "backends", "backend"], ["GlusterFS volume media", "bricks", "brick"], ["CockroachDB", "nodes", "node"], ["ZooKeeper ensemble", "servers", "server"],
+  ["storage of db-1", "iSCSI paths", "path"], ["edge-1", "BGP sessions to the providers", "session"], ["DNS", "name servers", "name server"], ["ClickHouse shard 2", "replicas", "replica"],
+  ["control plane of the cluster", "machines", "machine"], ["Cassandra ring", "nodes", "node"], ["Docker swarm", "managers", "manager"], ["Longhorn volume mail", "replicas", "replica"],
+  ["mail relay", "instances", "instance"], ["Patroni cluster orders", "members", "member"],
+]
+titles = [
+  "{thing} has {some.now} of {some.all} {members}", "{thing}: {some.now}/{some.all} {members}", "{thing} is missing a {member}", "{thing} lost a {member} and keeps working",
+  "Only {some.now} {members} left in {thing}, expected {some.all}", "{thing} runs with fewer {members} than it should", "{thing} degraded, {some.gone} of {some.all} {members} missing",
+  "One {member} of {thing} left at {clock}", "Fewer {members} than configured: {thing}", "{thing} still serves, but with {some.now} {members} instead of {some.all}",
+  "WARN {thing} under-replicated ({some.now} < {some.all})", "{thing} has been short of one {member} for {time}", "Reduced redundancy in {thing}", "{thing}: a {member} did not come back after the restart",
+  "{thing} can't lose another {member}",
+]
+summaries = ["", "", "", "Requests are answered as always.", "If one more fails, the service stops.", "It still has a majority.", "Nothing is lost. Bring the missing one back to be safe again.", "The missing one ran on app-2.",
+  "The others took over its work.", "Since the maintenance of last night."]
+
+# What works in pairs.
+[[group]]
+kind = "redundancy"
+things = [
+  ["firewall pair edge"], ["PostgreSQL cluster orders"], ["HAProxy pair"], ["virtual address 10.20.0.10"], ["Pacemaker cluster files"], ["core switch stack"], ["Redis Sentinel group cache"],
+  ["pair of DHCP servers"], ["internet connection of the office"], ["VPN between the two offices"], ["bond0 on app-2"], ["storage controllers of the NAS"], ["name service of example.com"], ["login service"],
+]
+titles = [
+  "{thing} has no standby", "{thing}: failover isn't possible", "{thing} is running on one side only", "{thing} switched to the standby at {clock}", "{thing}: the second one has been away for {time}",
+  "No spare for {thing}", "{thing} is up, its backup isn't", "Standby missing: {thing}", "{thing} works without protection against a failure", "HA degraded for {thing}",
+  "{thing} moved to its second half and the first one did not return", "{thing}: secondary not ready to take over",
+]
+summaries = ["", "", "", "Users notice nothing for now.", "The other half has to be repaired before the next maintenance.", "A second failure would stop it.", "One of the two is still away.", "Both were fine until {clock}."]
+
+[[group]]
+kind = "redundancy"
+things = [
+  ["replication of the database orders to db-1"], ["mirror of the photos in the second office"], ["DRBD resource files"], ["MySQL replication of the shop"], ["replication of the bucket invoices"],
+  ["copy of the directory on app-2"], ["logical replication slot of billing"], ["zone transfer to the second name server"], ["Ceph mirror of the other site"], ["replica set of accounts"], ["log shipping to backup-1"],
+]
+titles = [
+  "The {thing} stopped", "{thing} has been broken for {time}", "{thing}: disconnected since {clock}", "{thing} is no longer in sync", "{thing} does not follow the primary any more", "{thing} paused after a conflict",
+  "Error in the {thing}, it no longer copies", "The {thing} has diverged and has to be built again", "{thing} out of sync",
+]
+summaries = ["", "", "The primary works, but there is no second copy of new data.", "Writes only reach one side.", "It needs a full resync.", "The two sides can't reach each other.", "Reads now go to the primary."]
+
+[[group]]
+kind = "redundancy"
+things = [["shop"], ["checkout"], ["billing"], ["wiki"], ["mail"], ["grafana"], ["search"], ["login"]]
+titles = ["All replicas of {thing} run on {host}", "{thing} has a single replica", "Every copy of {thing} is in the same zone", "{thing} would not survive the loss of {host}", "Both instances of {thing} share one power supply"]
+summaries = ["", "It should be on at least two machines.", "One failure is enough to stop it."]
+
+# Who sends, and what.
+[[group]]
+kind = "no-data"
+things = [
+  ["app-1", "metrics"], ["app-2", "logs"], ["db-1", "metrics"], ["backup-1", "check results"], ["edge-1", "flow records"], ["the node exporter on db-1", "samples"], ["the Zabbix agent on app-2", "values"],
+  ["Telegraf on monitor-1", "metrics"], ["the log shipper of the shop", "log lines"], ["the probe in the second office", "results"], ["the temperature sensor of the server room", "readings"],
+  ["the UPS", "status messages"], ["the PostgreSQL exporter", "metrics"], ["Fluent Bit on app-1", "logs"], ["the SNMP poller", "counters"], ["the Icinga satellite", "check results"],
+  ["the tracing collector", "spans"], ["the uptime monitor in Frankfurt", "pings"], ["the dead man's switch", "signals"], ["the audit log of the directory", "events"], ["cAdvisor on app-2", "container metrics"],
+  ["the switch in the hall", "syslog messages"], ["Netdata on backup-1", "charts data"], ["the firewall", "logs"], ["the Prometheus of the second site", "remote writes"], ["the water sensor", "readings"],
+  ["the MQTT bridge", "sensor values"], ["the GPU monitor", "statistics"], ["the energy meter", "measurements"], ["the collector of the shop", "business metrics"], ["the Wazuh agent on app-1", "events"],
+]
+titles = [
+  "No {data} from {thing} for {time}", "{thing} stopped sending {data}", "{thing} hasn't sent {data} since {clock}", "We no longer receive {data} from {thing}", "Missing {data}: {thing}", "NoData: {thing}",
+  "Last {data} from {thing} {short} ago", "{thing} has gone quiet", "Stale {data} from {thing}", "Nothing heard from {thing} for {time}", "Gap in the {data} of {thing}", "{thing}: state unknown, no {data}",
+  "Waiting for {data} from {thing} since {clock}", "absent({data}) for {thing}", "UNKNOWN - {thing} sent no {data} in the last {time}", "The {data} of {thing} are {short} old",
+]
+summaries = ["", "", "", "We can't tell whether it still works.", "The last value is from {clock}.", "Its alerts can't fire until this comes back.", "The agent may have stopped, or the network blocks it.", "The graphs are empty from {clock} on.",
+  "Expected one every minute.", "The rule was evaluated without any series.", "Check the machine itself: no news isn't good news."]
+
+[[group]]
+kind = "no-data"
+things = [["disk usage of db-1"], ["check of the backups"], ["dashboard of the shop"], ["alert rule for memory"], ["query for failed logins"], ["host group production"], ["scrape job kubernetes-nodes"], ["service level of checkout"], ["monitoring of the mail queue"], ["target 10.20.0.21:9100"]]
+titles = ["{thing}: no data", "{thing} returned no data", "No recent values for {thing}", "{thing} has had no fresh data for {time}", "Can't evaluate {thing}: the series is missing", "{thing} is blind since {clock}", "{thing}: result is {short} old"]
+summaries = ["", "", "The data source answers, but without rows.", "Its real state is unknown.", "It showed normal values before that.", "The exporter was not scraped."]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.server
 import json
 import tempfile
+import tomllib
 import threading
 import unittest
 from pathlib import Path
@@ -85,9 +86,11 @@ class _MockQwenServer:
 
 
 class TestSynthesizePairs(unittest.TestCase):
-    def test_format_catalog_covers_151_formats(self) -> None:
-        cat = sp.load_format_catalog()
-        self.assertEqual(len(cat), 151)
+    def test_format_catalog_covers_all_formats(self) -> None:
+        data = tomllib.loads(sp.DEFAULT_FORMATS_PATH.read_text(encoding="utf-8"))
+        expected = sum(len(t["formats"]) for t in data["tool"]) + sum(len(data["support"][k]) for k in ("before", "after"))
+        self.assertGreater(expected, 151)
+        self.assertEqual(len(sp.load_format_catalog()), expected)
 
     def test_dedup_assembly_cache_resume_and_malformed_drop(self) -> None:
         pp = LogPreprocessor()

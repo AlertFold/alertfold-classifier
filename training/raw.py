@@ -1,4 +1,4 @@
-"""Downloads the sources of data/sources.toml to data/raw/sources: raw.py [alerts|text|all] [--page]
+"""Downloads the sources of data/sources.toml to data/raw/sources: raw.py [alerts|text|test|all] [--page]
 
 Only the files that it names, from a fixed commit or with a fixed checksum. What is there
 already isn't downloaded again. --page writes data/RAW.md, once everything is there.
@@ -21,7 +21,7 @@ from common import NATURES, ROOT
 
 SOURCES = tomllib.loads((ROOT / "data/sources.toml").read_text())
 FOLDER = ROOT / "data/raw/sources"
-ENOUGH = 500     # texts of each kind
+ENOUGH = 800     # texts of each kind
 # How the file with each license starts, to notice when a project isn't under the one we noted.
 STARTS = {
     "Apache-2.0": r"Apache License,? Version 2\.0",
@@ -29,11 +29,14 @@ STARTS = {
     # The third clause is the one about names that can't be used to endorse. A fourth is about advertising.
     "BSD-2-Clause": "Redistribution and use in source and binary forms(?!.*(endorse or promote|advertising materials))",
     "BSD-3-Clause": "Redistribution and use in source and binary forms(?!.*advertising materials).*endorse or promote",
-    "GPL-2.0-or-later": r"(?i)GNU (GPL|General Public License).{0,90}version 2.{0,40}at your option",
+    "CC0-1.0": "CC0 1.0 Universal",
+    "GPL-2.0-or-later": r"(?i)SPDX-License-Identifier: GPL-2\.0-or-later|GNU (GPL|General Public License).{0,90}(version |v\.)2.{0,40}at your option|General Public License version 2 or later|\"license\": \"GPL-2\.0-or-later\"",
     "GPL-3.0": "GNU GENERAL PUBLIC LICENSE Version 3",
     "LGPL-2.1-or-later": "SPDX-License-Identifier: LGPL-2.1-or-later",
     "LGPL-3.0": "GNU LESSER GENERAL PUBLIC LICENSE Version 3",
     "AGPL-3.0": "(?i)GNU Affero General Public License (as published by the Free Software Foundation, either )?version 3",
+    "PostgreSQL": "Permission to use, copy, modify, and distribute this software and its documentation for any purpose, without fee",
+    "MPL-2.0": r"Mozilla Public License,? [Vv]ersion 2\.0",
     "CC-BY-4.0": "Attribution 4.0 International",
 }
 
@@ -52,8 +55,8 @@ def place(source: dict) -> Path:
 
 
 def sources_version() -> str:
-    """Of sources.toml. What is made from the sources says it, to notice when it is from other ones."""
-    return hashlib.sha256((ROOT / "data/sources.toml").read_bytes()).hexdigest()[:12]
+    """Of sources.toml, formats.toml, written.toml, the test and the notes of releases. What is made from them says it, to notice when it is from other ones."""
+    return hashlib.sha256(b"".join((ROOT / "data" / name).read_bytes() for name in ("sources.toml", "formats.toml", "written.toml", "heldout.jsonl", "raw/release-notes.jsonl"))).hexdigest()[:12]
 
 
 def asked(source: dict) -> list:
@@ -150,10 +153,11 @@ def size(bytes: int) -> str:
 
 def page(sources: list[dict]) -> str:
     out = ["# Raw sources", "", "<!-- Written by training/raw.py --page from data/sources.toml: change that file. -->", "",
-           "What the next training data is made from. Nothing here has a label yet. The texts aren't in this",
-           "repository: `training/raw.py` downloads them to `data/raw/sources`, always the same version.", "", "```sh",
+           "What the next training data is made from. Nothing here has a label yet, except what is",
+           "[only to test](#only-to-test): no model learns from that. The texts aren't in this repository: `training/raw.py` downloads them to `data/raw/sources`, always the same version.", "", "```sh",
            "uv run python training/raw.py alerts   # texts like those of an alert, to label",
-           "uv run python training/raw.py text     # technical English, only to read", "```", "",
+           "uv run python training/raw.py text     # technical English, only to read",
+           "uv run python training/raw.py test     # labeled by other people, only to test a model", "```", "",
            "Each keeps its license, and its authors are those of the linked project. The classifier is AGPL-3.0,",
            "so sources that forbid commercial use, or have no license, are left out. What today's model learned",
            "from is in [SOURCES.md](SOURCES.md)."]
@@ -164,18 +168,34 @@ def page(sources: list[dict]) -> str:
         out.append(f"| `{nature}` | {len(these)} | {sum(r['source'] == 'generated' for r in these) / len(these):.0%} |")
     rough = json.loads((ROOT / "data/rough.json").read_text())
     if rough["sources"] != sources_version():
-        raise SystemExit("data/sources.toml changed: run gather.py and rough.py before --page")
+        raise SystemExit("data/sources.toml, data/formats.toml, data/written.toml or the test changed: run gather.py and rough.py before --page")
     out += ["", "## Kinds", "",
-            f"`training/gather.py` turns these sources into {rough['texts']:,} alerts, without what repeats. `training/rough.py` counts the kinds",
+            f"`training/gather.py` turns these sources into {rough['texts'] - rough['formats']:,} alerts, without what repeats. With them and the {rough['formats']} messages below, `training/rough.py` counts the kinds",
             f"of [KINDS.md](KINDS.md) by typical words. It only shows where texts are missing: it finds the right nature of {rough['right']:.0%} of the",
-            f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want at least {ENOUGH} of each kind, from several sources.",
-            "", "| Kind | Nature | Texts, roughly | Sources | |", "|---|---|---|---|---|"]
+            f"alerts labeled by hand, and {rough['unknown']:,} texts fit no words. We want about {ENOUGH} different ones of each kind, from several sources.",
+            "", f"[formats.toml](formats.toml) has {rough['formats']} messages. Tools really send them, and their text is copied from the code of each one, except",
+            "for 8 sentences of ours about the end of support. `training/formats.py` fills them with invented names. Only the products, versions and dates of the end of support are real. Each message counts as one text, and its other",
+            f"{rough['variations']:,} variations apart, because they say almost the same. {rough['unknown variations']:,} of them fit no words. They must never be used to test a model.",
+            "", f"Real texts of {len(rough['written'])} kinds are hard to find. For those, [written.toml](written.toml) has things and sentences that we wrote, and `training/written.py` joins them",
+            f"into {sum(rough['written'].values())} alerts. They teach less than real ones: many share a sentence or a thing. They are marked with `written` and must never be used to test a model either.",
+            "", "| Kind | Nature | Texts, roughly | Written by us | Variations | Sources | |", "|---|---|---|---|---|---|---|"]
     for name, kind in rough["kinds"].items():
-        out.append(f"| `{name}` | {kind['nature']} | {kind['texts']:,} | {kind['sources']} | {'**Look for more**' if kind['texts'] < ENOUGH else 'Enough'} |")
+        # The variations don't count: they teach little that is new.
+        ours = rough["written"].get(name, 0)
+        status = "Enough" if kind["texts"] >= ENOUGH else "Enough with ours" if kind["texts"] + ours >= ENOUGH else "**Look for more**"
+        out.append(f"| `{name}` | {kind['nature']} | {kind['texts']:,} | {ours or ''} | {kind['variations']:,} | {kind['sources']} | {status} |")
     out += ["", "The releases are in [raw/more-releases.jsonl](raw/more-releases.jsonl), because their list changes every day.",
-            "`training/releases.py` collects them."]
+            "`training/releases.py` collects them. `training/release_notes.py` collects the first words of the notes of up to three",
+            "releases of each project, in [raw/release-notes.jsonl](raw/release-notes.jsonl), with the license of each one."]
     for group in dict.fromkeys(s["group"] for s in sources):
-        out += ["", f"## {group}", "", "| Source | What | License | Version | Files | Size |", "|---|---|---|---|---|---|"]
+        out += ["", f"## {group}"]
+        if group == "Only to test":
+            out += ["", "`training/heldout.py` turns the labels of their authors into our natures and kinds, in [heldout.jsonl](heldout.jsonl).",
+                    "The messages of most of these tools are in [heldout.toml](heldout.toml). The releases of these tools and of one in ten projects are only to test too. There are also 25 messages, or fewer, of each of 12 classes of",
+                    "[Emerging Threats](https://rules.emergingthreats.net/open/) (BSD-3-Clause), in [raw/emerging-threats.jsonl](raw/emerging-threats.jsonl) because its rules change every day.",
+                    "Those don't say which kind of security it is.",
+                    "`training/gather.py` leaves out of the training texts what says the same as one of these."]
+        out += ["", "| Source | What | License | Version | Files | Size |", "|---|---|---|---|---|---|"]
         for s in (s for s in sources if s["group"] == group):
             files = texts(s, place(s))
             link = s.get("page") or f"https://github.com/{s['name']}"
@@ -183,13 +203,13 @@ def page(sources: list[dict]) -> str:
             out.append(f"| [{s['name']}]({link}) | {s['what']} | {s['license']} | {version} | {len(files):,} | {size(sum(f.stat().st_size for f in files))} |")
     out += ["", "## Add one", "", "1. Read its license, and check that it allows any use.",
             "2. Add it to `data/sources.toml`, with a commit or the checksum of each file.",
-            "3. Run `raw.py all`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote."]
+            "3. Run `raw.py all`, `heldout.py`, `gather.py`, `rough.py` and `raw.py all --page` of `training/`, in this order. It stops if the license of a repository isn't the one you wrote."]
     return "\n".join(out) + "\n"
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("use", nargs="?", default="alerts", choices=["alerts", "text", "all"])
+    parser.add_argument("use", nargs="?", default="alerts", choices=["alerts", "text", "test", "all"])
     parser.add_argument("--page", action="store_true")
     options = parser.parse_args()
     everything = SOURCES["repository"] + SOURCES.get("dataset", [])

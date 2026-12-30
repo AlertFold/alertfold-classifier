@@ -1,119 +1,149 @@
 {
- "sources": "0c6a197da921",
- "texts": 42465,
- "taken": 14344,
- "right": 0.57,
- "unknown": 8407,
+ "sources": "6db33f2ddadb",
+ "texts": 61887,
+ "taken": 30799,
+ "formats": 429,
+ "variations": 3862,
+ "unknown variations": 267,
+ "written": {
+  "deadline": 300,
+  "redundancy": 260,
+  "no-data": 215
+ },
+ "right": 0.58,
+ "unknown": 10382,
  "kinds": {
-  "success": {
-   "nature": "none",
-   "texts": 17,
-   "sources": 6
-  },
-  "installed": {
-   "nature": "update",
-   "texts": 83,
-   "sources": 8
-  },
-  "available": {
-   "nature": "update",
-   "texts": 95,
-   "sources": 11
-  },
-  "action-needed": {
-   "nature": "task",
-   "texts": 126,
-   "sources": 17
-  },
-  "end-of-support": {
-   "nature": "update",
-   "texts": 161,
-   "sources": 10
-  },
-  "other": {
-   "nature": "none",
-   "texts": 174,
-   "sources": 5
-  },
-  "misconfiguration": {
-   "nature": "vulnerability",
-   "texts": 227,
-   "sources": 19
-  },
-  "redundancy": {
-   "nature": "degradation",
-   "texts": 279,
-   "sources": 19
-  },
   "deadline": {
    "nature": "task",
-   "texts": 290,
-   "sources": 17
+   "texts": 545,
+   "variations": 376,
+   "sources": 74
   },
   "no-data": {
    "nature": "outage",
-   "texts": 337,
-   "sources": 23
+   "texts": 602,
+   "variations": 45,
+   "sources": 65
   },
-  "job-failed": {
-   "nature": "task",
-   "texts": 419,
-   "sources": 29
+  "redundancy": {
+   "nature": "degradation",
+   "texts": 648,
+   "variations": 157,
+   "sources": 74
+  },
+  "other": {
+   "nature": "none",
+   "texts": 702,
+   "variations": 128,
+   "sources": 35
   },
   "deploy-failed": {
    "nature": "task",
-   "texts": 460,
-   "sources": 25
+   "texts": 799,
+   "variations": 221,
+   "sources": 82
   },
   "attack": {
    "nature": "security",
-   "texts": 480,
-   "sources": 11
+   "texts": 948,
+   "variations": 95,
+   "sources": 22
   },
-  "sensitive-change": {
-   "nature": "security",
-   "texts": 1417,
-   "sources": 9
+  "job-failed": {
+   "nature": "task",
+   "texts": 969,
+   "variations": 411,
+   "sources": 81
+  },
+  "success": {
+   "nature": "none",
+   "texts": 994,
+   "variations": 502,
+   "sources": 72
   },
   "unreachable": {
    "nature": "outage",
-   "texts": 1571,
-   "sources": 23
+   "texts": 1244,
+   "variations": 5,
+   "sources": 48
   },
-  "capacity": {
-   "nature": "degradation",
-   "texts": 1592,
-   "sources": 28
+  "action-needed": {
+   "nature": "task",
+   "texts": 1271,
+   "variations": 101,
+   "sources": 83
+  },
+  "sensitive-change": {
+   "nature": "security",
+   "texts": 1438,
+   "variations": 33,
+   "sources": 12
+  },
+  "end-of-support": {
+   "nature": "update",
+   "texts": 1664,
+   "variations": 440,
+   "sources": 53
+  },
+  "available": {
+   "nature": "update",
+   "texts": 1693,
+   "variations": 323,
+   "sources": 53
   },
   "hardware": {
    "nature": "degradation",
-   "texts": 1659,
-   "sources": 19
+   "texts": 1905,
+   "variations": 8,
+   "sources": 38
   },
   "software-flaw": {
    "nature": "vulnerability",
-   "texts": 2106,
-   "sources": 4
+   "texts": 2113,
+   "variations": 0,
+   "sources": 9
+  },
+  "capacity": {
+   "nature": "degradation",
+   "texts": 2477,
+   "variations": 65,
+   "sources": 96
+  },
+  "installed": {
+   "nature": "update",
+   "texts": 2720,
+   "variations": 302,
+   "sources": 62
   },
   "down": {
    "nature": "outage",
-   "texts": 3127,
-   "sources": 27
+   "texts": 3476,
+   "variations": 86,
+   "sources": 106
+  },
+  "misconfiguration": {
+   "nature": "vulnerability",
+   "texts": 3704,
+   "variations": 7,
+   "sources": 39
   },
   "intrusion": {
    "nature": "security",
-   "texts": 4413,
-   "sources": 13
+   "texts": 4538,
+   "variations": 0,
+   "sources": 20
   },
   "slow": {
    "nature": "degradation",
-   "texts": 5154,
-   "sources": 31
+   "texts": 5313,
+   "variations": 57,
+   "sources": 93
   },
   "errors": {
    "nature": "degradation",
-   "texts": 9871,
-   "sources": 31
+   "texts": 11742,
+   "variations": 233,
+   "sources": 128
   }
  }
 }
