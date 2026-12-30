@@ -25,14 +25,32 @@ async fn main() -> Result<(), Error> {
 
     let folder =
         PathBuf::from(env::var("CLASSIFIER_MODEL").unwrap_or_else(|_| "models/small".into()));
+    let model_file = env::var("CLASSIFIER_MODEL_FILE").ok();
     let name = folder
         .file_name()
         .map_or("model".into(), |n| n.to_string_lossy().into_owned());
 
-    let classifier = Classifier::load(&folder)
+    let classifier = Classifier::load_with_model_file(&folder, model_file.as_deref())
         .map_err(|error| format!("can't read the model in {}: {error}", folder.display()))?;
     let listener = TcpListener::bind(&listen).await?;
-    tracing::info!(model = name, address = %listener.local_addr()?, "ready");
+    if let Some(manifest) = classifier.manifest() {
+        tracing::info!(
+            model = name,
+            model_file = classifier.model_file(),
+            kind_temperature = manifest.kind_temperature,
+            dedup_threshold = manifest.dedup_threshold,
+            issue_threshold = manifest.issue_threshold,
+            address = %listener.local_addr()?,
+            "ready"
+        );
+    } else {
+        tracing::info!(
+            model = name,
+            model_file = classifier.model_file(),
+            address = %listener.local_addr()?,
+            "ready"
+        );
+    }
     axum::serve(listener, router(classifier, &name))
         .with_graceful_shutdown(stopped())
         .await?;

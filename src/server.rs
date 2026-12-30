@@ -12,7 +12,7 @@ use tokio::{
     time::timeout,
 };
 
-use crate::Classifier;
+use crate::{Classifier, NoText};
 
 /// An alert is far smaller, and the model only reads its first words.
 const LARGEST_BODY: usize = 256 * 1024;
@@ -39,6 +39,12 @@ struct Response {
     nature: String,
     probability: f32,
     model: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind_probability: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temperature: Option<f32>,
 }
 
 /// `model` is the name that answers give.
@@ -58,8 +64,9 @@ async fn classify(
     State(service): State<Service>,
     Json(request): Json<Request>,
 ) -> Result<Json<Response>, (StatusCode, &'static str)> {
+    let no_text = (StatusCode::UNPROCESSABLE_ENTITY, "the alert has no text");
     if request.title.trim().is_empty() && request.summary.trim().is_empty() {
-        return Err((StatusCode::UNPROCESSABLE_ENTITY, "the alert has no text"));
+        return Err(no_text);
     }
     let busy = (StatusCode::SERVICE_UNAVAILABLE, "too many alerts at once");
     let _place = service.waiting.try_acquire().map_err(|_| busy)?;
@@ -74,7 +81,12 @@ async fn classify(
             nature: answer.nature,
             probability: answer.probability,
             model: service.model.to_string(),
+            kind: answer.kind,
+            kind_probability: answer.kind_probability,
+            temperature: answer.temperature,
         })),
+        // Only escape codes, for example.
+        Ok(Err(error)) if error.is::<NoText>() => Err(no_text),
         Ok(Err(error)) => {
             tracing::error!(%error, "the model failed");
             Err((StatusCode::INTERNAL_SERVER_ERROR, "the model failed"))

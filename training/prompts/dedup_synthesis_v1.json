@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "firing_text",
+    "paraphrase_text",
+    "resolved_text",
+    "distinct_negative_text"
+  ],
+  "properties": {
+    "firing_text": {
+      "type": "string",
+      "description": "Canonical unmasked firing alert/log message under 400 characters."
+    },
+    "paraphrase_text": {
+      "type": "string",
+      "description": "Tight paraphrase or host/value variation of the exact same alert (target score 1.0)."
+    },
+    "resolved_text": {
+      "type": "string",
+      "description": "Corresponding resolved/recovered notification for the exact same alert (target score 0.9)."
+    },
+    "distinct_negative_text": {
+      "type": "string",
+      "description": "Different alert on a similar component/layer that must NOT deduplicate (target score 0.0)."
+    }
+  }
+}

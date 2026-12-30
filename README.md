@@ -1,10 +1,10 @@
 # AlertFold classifier
 
-A small service that finds the nature of an alert when its source doesn't say it: `outage`,
-`degradation`, `security`, `vulnerability`, `update` or `task`. It runs next to
+A small service that finds the nature (`outage`, `degradation`, `security`, `vulnerability`,
+`update`, `task`, or `none`) and specific kind ([22 kinds](data/KINDS.md)) of an alert when its
+source doesn't say it. In the Rust library (`Classifier::infer_full`), the same forward pass also
+emits L2-normalized `dedup` and `issue` embeddings for grouping related alerts. It runs next to
 [AlertFold](https://github.com/AlertFold/alertfold), on the CPU, and sends nothing anywhere.
-
-AlertFold can't ask it yet: that part is still to come.
 
 ## Next to AlertFold
 
@@ -13,7 +13,7 @@ The image has the model in it, for `amd64` and `arm64`. It needs no volume and n
 ```yaml
 services:
   classifier:
-    image: ghcr.io/alertfold/alertfold-classifier:0.0.1
+    image: ghcr.io/alertfold/alertfold-classifier:0.0.2
     restart: unless-stopped
     networks: [classifier]    # only shared with AlertFold, and `internal: true`
     read_only: true
@@ -23,7 +23,7 @@ services:
     mem_limit: 512m
 ```
 
-[compose.example.yaml](compose.example.yaml) has both services. AlertFold will find it at
+[compose.example.yaml](compose.example.yaml) has both services. AlertFold finds it at
 `http://classifier:8090`. Docker shows it as `healthy` when the model is ready.
 
 ## The service
@@ -34,90 +34,141 @@ curl localhost:8090/v1/classify -H 'content-type: application/json' \
 ```
 
 ```json
-{"nature":"task","probability":0.979,"model":"small"}
+{
+  "nature": "task",
+  "probability": 0.953,
+  "model": "ettin17m_v2",
+  "kind": "job-failed",
+  "kind_probability": 0.779,
+  "temperature": 0.9334
+}
 ```
 
-Use the answer when `probability` is at least 0.8, and your own default otherwise.
+`kind`, `kind_probability`, and `temperature` are additive (omitted for legacy `card.json`
+models). Two notes for `0.0.1` upgraders:
+- `nature` can now return `"none"` (the rollup of `success` and `other`), in addition to the 6
+  original natures.
+- The 128-dim `dedup_emb` / `issue_emb` vectors are exposed via the Rust library API
+  (`Classifier::infer_full` + `CorrelatorConfig::from_manifest`), not in `/v1/classify`.
+
+Use the answer when `probability` is at least `0.8`, and your own default otherwise.
 
 | Variable | Default | |
 |---|---|---|
 | `CLASSIFIER_LISTEN` | `127.0.0.1:8090` | There is no password: keep it on this machine or a private network |
-| `CLASSIFIER_MODEL` | `models/small` | The folder of the model |
+| `CLASSIFIER_MODEL` | `models/small` | Model bundle folder (`manifest.json` or legacy `card.json`) |
+| `CLASSIFIER_MODEL_FILE` | *(auto)* | Optional ONNX filename override (defaults to `model-gather-i8.onnx` → `model-fp32.onnx` → `model.onnx`) |
 
-`GET /healthz` answers when the model is ready. With too much to do the service answers 503
+`GET /healthz` answers when the model is ready. With too much to do the service answers `503`
 within a moment, so that nobody waits for it.
 
-Tied to one core and 512 MB:
+Tied to one core (`intra_op_num_threads=1`) and 512 MB (`0.0.1` figures shown for reference):
 
-| | One alert | 99% under | Memory |
+| | One alert (p50) | 99% under (p99) | Peak RSS |
 |---|---|---|---|
-| Intel Core i7-8700 | 12 ms | 29 ms | 135 MB |
-| Small VPS (AMD EPYC Rome) | 16 ms | 42 ms | 126 MB |
-| Raspberry Pi 5 (Cortex-A76) | 35 ms | 104 ms | 104 MB |
+| Intel Core i7-8700 | `[TBD] ms` *(0.0.1: 12 ms)* | `[TBD] ms` *(0.0.1: 29 ms)* | `[TBD] MB` *(0.0.1: 135 MB)* |
+| Small VPS (AMD EPYC Rome) | `[TBD] ms` *(0.0.1: 16 ms)* | `[TBD] ms` *(0.0.1: 42 ms)* | `[TBD] MB` *(0.0.1: 126 MB)* |
+| Raspberry Pi 5 (Cortex-A76) | `[TBD] ms` *(0.0.1: 35 ms)* | `[TBD] ms` *(0.0.1: 104 ms)* | `[TBD] MB` *(0.0.1: 104 MB)* |
 
-More cores don't make it faster. [bench/](bench/README.md) has every result, how we measured, and
-how to do it on your machine.
+More cores don't make it faster. In batched single-thread ORT evaluation (`batch=64`, 5,104 rows),
+the INT8 `ettin17m` bundle (`29.05 MB` / `27.70 MiB`) is ~47% smaller than `0.0.1` (`LEAF-MT`,
+`52.15 MB`) and ~1.66× faster (`13.78s` vs `22.93s`) while doubling context length to 256 tokens.
+[bench/](bench/README.md) covers the HTTP benchmark methodology and how to run it on your machine.
 
 ## The model
 
-[LEAF-MT](https://huggingface.co/MongoDB/mdbr-leaf-mt), trained with 2,887 alerts. It reads
-English, and the first 128 tokens of an alert.
+[ettin-encoder-17m](https://huggingface.co/jhu-clsp/ettin-encoder-17m) (17M parameters,
+INT8 ONNX), reading up to 256 tokens (with secret/PII masking and head-tail truncation for long
+messages).
 
-| 292 alerts that it didn't learn from | Right |
+In a single forward pass, it outputs:
+- **22 kinds** ([`data/KINDS.md`](data/KINDS.md)), temperature-calibrated via `manifest.json`
+  (`kind_temperature`), rolled up into **7 natures** (`outage`, `degradation`, `security`,
+  `vulnerability`, `update`, `task`, `none`).
+- **`dedup` and `issue` embeddings** with calibrated cosine thresholds (`dedup_threshold`,
+  `issue_threshold`) loaded directly from `manifest.json` via `CorrelatorConfig::from_manifest`.
+
+### Alerts labeled by other people (`data/heldout.jsonl`, n = 1,303 without `none`)
+
+This is the fairest comparison. None of these alerts is in the training data of either model, and
+their labels come from the authors of each source, not from us.
+
+| Model | Nature Acc (6 natures) |
 |---|---|
-| Rules with keywords | 57% |
-| The model | 89% |
-| The model when at least 80% sure, which is 83% of them | 98% |
+| `0.0.1` (`LEAF-MT`) | 70.0% |
+| `ettin17m_v2` (6-nat renorm) | 62.9% |
+| `LEAF-MT`, trained like `ettin17m_v2` (not released) | 76.9% |
 
-The last row also accepts a second nature where two fit. Two models labeled the training alerts, and
-only those where they agree are used. The alerts of the test were labeled by several models, and
-a person decided 8 that they didn't agree on. They also guided our decisions, so expect a bit less
-from your own alerts.
+So `0.0.2` is smaller, faster and has finer kinds, but finds the right nature less often than
+`0.0.1`. `ettin17m_v2` and the last model learned from 1,261 other incidents of
+`cloud-incident-reports`, the source of 342 of these alerts. `training/split_dataset.py` now leaves
+such sources out.
+
+### Our own test templates (`test_templates.jsonl`, n = 5,104)
+
+79% of these labels come from the keyword rules (`training/rough.py`) that also labeled most of the
+training data, so they flatter `ettin17m_v2`. On the 1,067 others its Nature Macro F1 is `0.713` and
+its Kind Macro F1 `0.536`. The evaluation now applies its limits to those only, and
+`ettin17m_v2` passes none of them.
+
+| Model | Nature Acc (6-nat non-`none`, n = 4,810) | Macro F1 | `acc@0.80` (cov) | ECE |
+|---|---|---|---|---|
+| `0.0.1` (`LEAF-MT`) | 65.9% | 0.627 | 83.6% (50.5%) | 0.080 |
+| `ettin17m_v2` (6-nat renorm) | 88.7% | 0.849 | 95.8% (81.2%) | 0.009 |
+| `ettin17m_v2` (full 7-nat, n = 5,104) | 86.9% | 0.823 | 95.4% (78.0%) | 0.016 |
+
+`ettin17m_v2` full-head metrics on `test_templates.jsonl`: Kind Macro F1 `0.688`, Dedup AUC
+`0.713` (F1 `0.904`), Issue AUC `0.732`, `kind_temperature = 0.9334`.
+
+### Original 292-alert test set (`dist/dataset/test.jsonl`)
+
+| Model | Strict / Lenient Acc | Macro F1 | `acc@0.80` (cov) |
+|---|---|---|---|
+| Rules with keywords | 57% | — | — |
+| `0.0.1` (`LEAF-MT`) | 88.7% / 90.8% | 0.880 | 96.3% / 97.5% (82.9%) |
+| `ettin17m_v2` (6-nat renorm) | 81.8% / 84.6% | 0.804 | 92.7% / 94.2% (70.5%) |
+| `ettin17m_v2` (clean slice: 292 − 25 overlap = 267) | 81.6% / 84.6% | 0.802 | 94.0% / 95.7% (68.9%) |
+
+Of the 43,619 training templates, keyword rules (`training/rough.py`) gave 70% their kind of the
+22 in `data/KINDS.md`, and nobody checked those. A jury of models (8 annotator families + 3-way
+frontier arbitration on splits) labeled 2,500 difficult ones. No template is both in training and in
+`val` or `test`.
 
 ## Build it
 
-The model isn't in the repository yet: train it first, which takes a few minutes.
+The model bundle, `onnx_artifacts/ettin17m_v2`, is not in the repository. [Train it](#train-it-again)
+first: Steps 5–8 train, export (`model-gather-i8.onnx`, `tokenizer.json`, `manifest.json` and
+`expected.json`, the outputs that the tests compare with), evaluate and download it. Then check it
+and build:
 
 ```sh
-uv run --group train python training/train.py small --final   # models/small
-cargo test
-cargo run --release
-scripts/image.sh        # the image, tested; `publish` pushes it to ghcr.io
+OMP_NUM_THREADS=1 cargo run --release --bin verify_onnx -- --bundle onnx_artifacts/ettin17m_v2 \
+    --out-json onnx_artifacts/ettin17m_v2/rust_verify_report.json
+cargo test --lib
+cargo test --test manifest_service
+CLASSIFIER_MODEL=onnx_artifacts/ettin17m_v2 cargo run --release --bin alertfold-classifier
+scripts/image.sh        # checks the bundle, builds and tests the container image; `publish` pushes to ghcr.io, only if the model passed its evaluation
 ```
+
+*(Note: `tests/service.rs` tests the legacy `0.0.1` `card.json` bundle in `models/small`, which is
+not committed. `Dockerfile` and `scripts/image.sh` bundle `onnx_artifacts/ettin17m_v2`; for another
+bundle, set `CLASSIFIER_MODEL_DIR` for `scripts/image.sh`.)*
 
 ## Train it again
 
-You need [uv](https://docs.astral.sh/uv/). `pipeline.toml` has the models and settings.
+You need [uv](https://docs.astral.sh/uv/). Stage 2 builds on Stage 1 artifacts and runs Steps 5–7
+(training, ONNX export, and eval) on a Spark GPU host via `scripts/run_stage2.sh`:
 
 ```sh
-uv run python training/fetch.py                         # public rules, from fixed commits
-uv run python training/extract.py                       # rules -> data/pool.jsonl
-uv run python training/pool.py                          # everything without a label
-uv run --group train python training/train.py small     # without --final, to measure it
-uv run python training/evaluate.py small-check
+./scripts/run_stage2.sh --from-step 1 --to-step 8
 ```
 
-To label too, copy `local.example.toml` to `local.toml` and say where your labelers and
-machines are:
-
-```sh
-uv run python training/judge.py                         # is a labeler good enough?
-uv run python training/label.py nemotron-decision data/pool-all.jsonl
-uv run python training/label.py qwen4-35b data/pool-all.jsonl
-uv run python training/combine.py                       # data/train.jsonl and data/review.csv
-uv run python training/second_opinion.py qwen4-35b      # what is still open in data/review.csv
-uv run python training/publish.py                       # dist/dataset, nothing is uploaded
-python3 training/remote.py spark training/train.py small   # train on another machine
-```
-
-- **Another labeler:** add it to `[labelers]` and its address to `local.toml`, run `judge.py`,
-  and list it in `[data]`.
-- **Another model:** add it to `[models]` with its revision.
-- **Another definition of a nature:** change `data/LABELING.md`. The labelers read it, and ask again.
-
-`collect.py` and `generate.py` get newer texts and more messages of scripts. `sample.py` and
-`dataset.py` make `data/alerts.jsonl`. `zero_shot.py`, `trained.py`, `frozen.py`, `finetune.py`,
-`juri_zero_shot.py` and `report.py` are the comparison that chose the model.
+- **Panel configuration:** `configs/panel_alertfold_v3.toml` (all per-annotator proposals and
+  arbiter decisions are cached in `data/labels/v2_panel_cache.jsonl` for `$0` re-weighting).
+- **Offline CLI arbitration:** `training/arb_packets.py` exports compact split packets for
+  `claude -p` / `codex exec` / `agy` and validates responses back into `panel_labeler` cache
+  format.
+- **Taxonomy definitions:** `data/KINDS.md`.
 
 ### More data
 

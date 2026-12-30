@@ -1,0 +1,68 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rationale",
+    "kind",
+    "also",
+    "confidence"
+  ],
+  "properties": {
+    "rationale": {
+      "type": "string",
+      "description": "One concise sentence explaining what the text says happened and which KINDS.md rule applies."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "down",
+        "unreachable",
+        "no-data",
+        "capacity",
+        "slow",
+        "errors",
+        "redundancy",
+        "hardware",
+        "attack",
+        "intrusion",
+        "sensitive-change",
+        "software-flaw",
+        "misconfiguration",
+        "available",
+        "installed",
+        "end-of-support",
+        "job-failed",
+        "deploy-failed",
+        "deadline",
+        "action-needed",
+        "success",
+        "other"
+      ]
+    },
+    "also": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "outage",
+        "degradation",
+        "security",
+        "vulnerability",
+        "update",
+        "task",
+        "none",
+        null
+      ],
+      "description": "Optional secondary nature when two genuinely fit; otherwise null."
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    }
+  }
+}

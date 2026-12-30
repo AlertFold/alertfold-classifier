@@ -3,9 +3,9 @@
 !Cargo.lock
 !.cargo
 !src
-!models/small/model.onnx
-!models/small/tokenizer.json
-!models/small/card.json
+!onnx_artifacts/ettin17m_v2/model-gather-i8.onnx
+!onnx_artifacts/ettin17m_v2/tokenizer.json
+!onnx_artifacts/ettin17m_v2/manifest.json
 !LICENSE
 !licenses
 !scripts/licenses.sh

@@ -1,0 +1,243 @@
+# AlertFold 5-annotator consensus profile for tools/panel_labeler.
+# Kept outside tools/panel_labeler/ so the package remains zero-coupling and extractable.
+
+[task]
+name = "alertfold_kinds"
+prompt_tag = "kinds-v3"
+system_prompt_file = "../data/KINDS.md"
+user_template = "Alert:\n{text}"
+choices = [
+    "down",
+    "unreachable",
+    "no-data",
+    "capacity",
+    "slow",
+    "errors",
+    "redundancy",
+    "hardware",
+    "attack",
+    "intrusion",
+    "sensitive-change",
+    "software-flaw",
+    "misconfiguration",
+    "available",
+    "installed",
+    "end-of-support",
+    "job-failed",
+    "deploy-failed",
+    "deadline",
+    "action-needed",
+    "success",
+    "other",
+]
+secondary_choices = [
+    "outage",
+    "degradation",
+    "security",
+    "vulnerability",
+    "update",
+    "task",
+    "none",
+]
+system_prompt = """
+Label strictly from what the text says happened; source, severity, and query are not used.
+
+### Extra Tie-Breaking Rules (v3)
+Use other ONLY as a last resort when the text is clearly not an operational problem, update, vulnerability, security event, or actionable task. If any specific kind fits, always choose the specific kind over other.
+misconfiguration, end-of-support, hardware, and errors are never other.
+The word 'deployment' alone does not make an alert deploy-failed: 0/N replicas ready is down, fewer than wanted (e.g. 2/3) is redundancy, and deploy-failed is only for a failed build, rollout, upgrade, or config load.
+Scrape/collector failures and stopped data feeds are no-data, not down or other; failed backup/snapshot/cron executions are job-failed, not errors.
+"""
+
+[panel]
+annotators = [
+    "deepseek-flash",
+    "qwen4-35b-a3b",
+    "pplx-decider-v1.3",
+    "glm-5.3-flash",
+    "claude-haiku",
+    "kimi-k3.2-flash",
+    "gpt-5.6-luna",
+    "hy4.1-flash",
+]
+arbiter = "gemini-helium"
+min_consensus_ratio = 0.60
+arbitrate_splits = true
+arbitrate_3_2 = false
+blend_mode = "weighted"
+priority_choices = []
+
+[annotators."perplexity-decider-v1.3"]
+adapter = "decider"
+model = "perplexity-decider-v1.3"
+base_url = "http://127.0.0.1:18330"
+endpoint_path = "/v1/systemone"
+choice_key = "kind"
+pricing_id = "local/free"
+weight = 1.0
+parallel = 16
+timeout_s = 60.0
+
+[annotators.qwen4-35b-a3b]
+adapter = "openai_compat"
+model = "qwen4-35b-a3b"
+base_url = "http://127.0.0.1:18311/v1"
+pricing_id = "local/free"
+logprobs = true
+weight = 0.7
+parallel = 16
+timeout_s = 90.0
+extra_body = { chat_template_kwargs = { enable_thinking = false } }
+
+[annotators.deepseek-flash]
+adapter = "openai_compat"
+model = "deepseek/deepseek-v4.1-flash-1214"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+logprobs = true
+extra_body = { reasoning = { enabled = false }, provider = { only = ["baidu"], allow_fallbacks = false } }
+weight = 0.5
+parallel = 8
+
+[annotators."pplx-decider-v1.3"]
+adapter = "decider"
+model = "~perplexity/pplx-decider-latest"
+base_url = "https://openrouter.ai/api"
+endpoint_path = "/v1/decisions"
+api_key_env = "OPENROUTER_API_KEY"
+choice_key = "kind"
+pricing_id = "perplexity/pplx-decider-v1.2"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+weight = 0.85
+parallel = 8
+timeout_s = 60.0
+
+[annotators."glm-5.3-flash"]
+adapter = "openai_compat"
+model = "z-ai/glm-5.3-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "z-ai/glm-5.3-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+logprobs = true
+max_tokens = 1024
+extra_body = { reasoning = { effort = "low" }, provider = { only = ["wafer"], allow_fallbacks = false } }
+weight = 1.0
+parallel = 8
+
+[annotators."kimi-k3.2-flash"]
+adapter = "openai_compat"
+model = "moonshotai/kimi-k3.2-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "moonshotai/kimi-k3.2-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+logprobs = true
+max_tokens = 1024
+extra_body = { reasoning = { effort = "low" } }
+weight = 1.6
+parallel = 8
+
+[annotators."gpt-5.6-luna"]
+adapter = "openai_compat"
+model = "openai/gpt-5.6-luna"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "openai/gpt-5.6-luna"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+weight = 1.3
+parallel = 2
+rpm_limit = 18
+
+[annotators.gemini-flash]
+adapter = "openai_compat"
+model = "google/gemini-3.1-flash-lite"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "google/gemini-3.1-flash-lite"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+extra_body = { reasoning = { enabled = false } }
+weight = 1.0
+parallel = 8
+
+[annotators.gemini-helium]
+adapter = "openai_compat"
+model = "google/gemini-helium"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "google/gemini-helium"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+max_tokens = 2048
+extra_body = { reasoning = { effort = "low" } }
+weight = 1.5
+parallel = 2
+rpm_limit = 18
+
+[annotators.claude-haiku]
+adapter = "openai_compat"
+model = "anthropic/claude-haiku-5.5"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "anthropic/claude-haiku-5.5"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+omit_temperature = true
+extra_body = { reasoning = { enabled = false } }
+weight = 1.3
+parallel = 8
+
+[annotators.claude-cli]
+adapter = "cli"
+preset = "claude"
+model = "claude-cli"
+pricing_id = "anthropic/claude-sonnet-5-6"
+parallel = 2
+timeout_s = 120.0
+unset_env = ["ANTHROPIC_API_KEY"]
+
+[annotators."hy4.1-flash"]
+adapter = "openai_compat"
+model = "tencent/hy4.1-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "tencent/hy4.1-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+response_format = "json_object"
+extra_body = { reasoning = { enabled = false }, provider = { only = ["tencent/fp8"], allow_fallbacks = false } }
+weight = 0.8
+parallel = 8
+
+[annotators."minimax-m3.1-flash"]
+adapter = "openai_compat"
+model = "minimax/minimax-m3.1-flash"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "minimax/minimax-m3.1-flash"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+max_tokens = 1024
+extra_body = { reasoning = { effort = "low" }, provider = { ignore = ["minimax"] } }
+weight = 1.0
+parallel = 8
+
+[annotators."mistral-small-2603"]
+adapter = "openai_compat"
+model = "mistralai/mistral-small-2603"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "mistralai/mistral-small-2603"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+weight = 1.0
+parallel = 8
+
+[annotators."muse-ember-1.1"]
+adapter = "openai_compat"
+model = "meta/muse-ember-1.1"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "meta/muse-ember-1.1"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+max_tokens = 1536
+extra_body = { reasoning = { effort = "low" } }
+weight = 1.0
+parallel = 8

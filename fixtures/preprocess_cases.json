@@ -1,0 +1,152 @@
+[
+  {
+    "name": "url_with_ipv4_port_and_http_status",
+    "input": "upstream: https://10.244.2.18:8080/v1/checkout, status=503",
+    "expected": "upstream: <URL>, status=503"
+  },
+  {
+    "name": "url_in_angle_brackets",
+    "input": "see <https://example.com/a/b>",
+    "expected": "see <<URL>>"
+  },
+  {
+    "name": "url_with_userinfo_and_uuid",
+    "input": "http://user:pass@10.0.0.1:5432/db?id=550e8400-e29b-41d4-a716-446655440000",
+    "expected": "<URL>"
+  },
+  {
+    "name": "ipv6_bracket_port_and_nginx_errno",
+    "input": "upstream timed out (110: Connection timed out) to [::1]:8080",
+    "expected": "upstream timed out (110: Connection timed out) to <IP>:<PORT>"
+  },
+  {
+    "name": "nginx_error_timestamp",
+    "input": "2026/03/14 12:34:56 [error] 123#0: upstream timed out",
+    "expected": "<TS> [error] <NUM>#<NUM>: upstream timed out"
+  },
+  {
+    "name": "cve_and_exit_code_preserved",
+    "input": "CVE-2026-1234 in openssl on app-host (exit code 137)",
+    "expected": "CVE-2026-1234 in openssl on app-host (exit code 137)"
+  },
+  {
+    "name": "openssh_uuid_ts_ipv4_port_ssh2",
+    "input": "2026-03-14T12:01:02.412Z Failed password for invalid user admin from 192.168.1.44 port 51234 ssh2 req=550e8400-e29b-41d4-a716-446655440000",
+    "expected": "<TS> Failed password for invalid user admin from <IP> port <PORT> ssh2 req=<UUID>"
+  },
+  {
+    "name": "syslog_ts_and_unix_path",
+    "input": "Mar 14 12:34:56 db-host error opening /var/log/postgresql/main.log",
+    "expected": "<TS> db-host error opening <PATH>"
+  },
+  {
+    "name": "hex_and_numbers_with_units",
+    "input": "segfault at 0x7fff5fbff8c0 commit deadbeef1234567890abcdef latency=42.5ms",
+    "expected": "segfault at <HEX> commit <HEX> latency=<NUM>ms"
+  },
+  {
+    "name": "zero_and_hundred_percent_preserved",
+    "input": "0/3 replicas ready vs 2/3 replicas ready; 100% errors vs 5% errors; 0% free",
+    "expected": "0/<NUM> replicas ready vs <NUM>/<NUM> replicas ready; 100% errors vs <NUM>% errors; 0% free"
+  },
+  {
+    "name": "jwt_and_bearer_scrubbed",
+    "input": "Authorization: Bearer abc.def.ghi token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.sig_xyz",
+    "expected": "Authorization: <TOKEN> token=<TOKEN>"
+  },
+  {
+    "name": "aws_api_keys_email_and_kv_secret_scrubbed",
+    "input": "user ops@example.com failed with AKIAIOSFODNN7EXAMPLE and sk-abcdefghijklmnopqrstuvwxyz1234 password=hunter2",
+    "expected": "user <EMAIL> failed with <SECRET> and <SECRET> password=<SECRET>"
+  },
+  {
+    "name": "json_quoted_secrets_scrubbed",
+    "input": "{\"password\": \"hunter2_json\", \"api_key\":\"sk-shortsecret\", \"user\": \"bob\"}",
+    "expected": "{\"password\": \"<SECRET>\", \"api_key\":\"<SECRET>\", \"user\": \"bob\"}"
+  },
+  {
+    "name": "ansi_escape_stripped",
+    "input": "\u001b[31mERROR\u001b[0m HTTP/1.1 502 from 10.0.0.5:9000",
+    "expected": "ERROR HTTP/1.1 502 from <IP>:<PORT>"
+  },
+  {
+    "name": "uri_password_with_domain_host",
+    "input": "connect postgres://alice:p%40ss@db.example.com:5432/prod failed",
+    "expected": "connect <URL> failed"
+  },
+  {
+    "name": "quoted_secret_with_spaces_and_escapes",
+    "input": "login password=\"one two \\\" three\" api_key='four five' user=bob",
+    "expected": "login password=\"<SECRET>\" api_key='<SECRET>' user=bob"
+  },
+  {
+    "name": "single_quoted_secret_key",
+    "input": "config {'password': 'hunter2', 'user': 'bob'}",
+    "expected": "config {'password': '<SECRET>', 'user': 'bob'}"
+  },
+  {
+    "name": "unterminated_quoted_secret",
+    "input": "password=\"abc rest",
+    "expected": "password=\"<SECRET> rest"
+  },
+  {
+    "name": "compressed_ipv6",
+    "input": "peer 2001:db8::1 lost, then fe80::abcd and ::1",
+    "expected": "peer <IP> lost, then <IP> and <IP>"
+  },
+  {
+    "name": "number_after_identifier_hyphen",
+    "input": "pod-123 failed at -5 degrees, node-7a stays",
+    "expected": "pod-<NUM> failed at <NUM> degrees, node-7a stays"
+  },
+  {
+    "name": "dotted_version_numbers",
+    "input": "upgrade 1.2.3 to 1.2.10-rc4",
+    "expected": "upgrade 1.<NUM> to 1.<NUM>-rc4"
+  },
+  {
+    "name": "long_number_before_word",
+    "input": "id 123456789012 hello 123456789abc",
+    "expected": "id <NUM> hello <HEX>"
+  },
+  {
+    "name": "zero_ratio_chain",
+    "input": "shards 0/0/3 and 10/0/3",
+    "expected": "shards 0/0/<NUM> and <NUM>/0/<NUM>"
+  },
+  {
+    "name": "path_after_rejected_slash",
+    "input": "a/b./var/log/x.log",
+    "expected": "a/b.<PATH>"
+  },
+  {
+    "name": "protected_code_inside_protected_parentheses",
+    "input": "open() failed (13: Permission denied errno=13)",
+    "expected": "open() failed (13: Permission denied errno=13)"
+  },
+  {
+    "name": "path_with_combining_accent",
+    "input": "open /var/log/cafe\u0301.log",
+    "expected": "open <PATH>\u0301.log"
+  },
+  {
+    "name": "word_edges_at_marks_and_superscripts",
+    "input": "\u0301port 22 and port 22\u00b2",
+    "expected": "\u0301port <PORT> and port 22\u00b2"
+  },
+  {
+    "name": "secret_names_with_a_prefix",
+    "input": "failed DB_PASSWORD=hunter2 client_secret: abc aws_secret_access_key=AbC/9 MYSQL_PWD=x1",
+    "expected": "failed DB_PASSWORD=<SECRET> client_secret: <SECRET> aws_secret_access_key=<SECRET> MYSQL_PWD=<SECRET>"
+  },
+  {
+    "name": "tokens_and_basic_authorization",
+    "input": "auth_token=abc token=def Authorization: Basic dXNlcjpwdw==",
+    "expected": "auth_token=<SECRET> token=<SECRET> Authorization: Basic <SECRET>"
+  },
+  {
+    "name": "words_about_secrets_stay",
+    "input": "unexpected token: comma, basic authentication failed, secret_name missing",
+    "expected": "unexpected token: comma, basic authentication failed, secret_name missing"
+  }
+]

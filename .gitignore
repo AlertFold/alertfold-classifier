@@ -5,6 +5,8 @@
 __pycache__
 .env
 /local.toml
+.stage1_state/
+.stage2_state/
 
 # training/fetch.py downloads these, and training/ makes the others from what is here.
 /data/raw/*.yaml
@@ -15,3 +17,6 @@ __pycache__
 /data/to-label.jsonl
 /data/texts.jsonl
 /data/texts.version
+/data/labels/
+/data/splits/
+/onnx_artifacts/
