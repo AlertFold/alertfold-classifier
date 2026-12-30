@@ -665,8 +665,8 @@ def assemble_issue_records(
         attempts = 0
         while added < target_zero and attempts < target_zero * 15:
             attempts += 1
-            ia, ta, _, sa = rng.choice(all_events)  # NOSONAR: repeatable sampling, not a secret
-            ib, tb, _, sb = rng.choice(all_events)  # NOSONAR: repeatable sampling, not a secret
+            ia, ta, _, sa = rng.choice(all_events)
+            ib, tb, _, sb = rng.choice(all_events)
             if ia != ib and _try_add(ta, tb, 0.0, "cross_incident_negative", f"xneg_{ia}__{ib}", f"{sa}|{sb}", []):
                 added += 1
 
@@ -817,7 +817,7 @@ def _build_dedup_seeds(catalog: list[dict[str, str]], count: int, seed: int) -> 
         if t_b == t_a:
             t_b = tools[(idx + 1) % len(tools)]
         fmt_a = by_tool[t_a][(idx // len(tools)) % len(by_tool[t_a])]
-        fmt_b = rng.choice(by_tool[t_b])  # NOSONAR: repeatable sampling, not a secret
+        fmt_b = rng.choice(by_tool[t_b])
         sid = _stable_id("dedup", idx, f"{fmt_a['format_id']}|{fmt_b['format_id']}")
         seeds.append(
             {
@@ -940,7 +940,7 @@ def assemble_issue_cluster_records(
                     dropped_guard += 1
                     continue
                 neg_candidates.append((a, n))
-        rng.shuffle(neg_candidates)  # NOSONAR: repeatable sampling, not a secret
+        rng.shuffle(neg_candidates)
         added_neg = 0
         for a, n in neg_candidates:
             if added_neg >= 6:
@@ -959,8 +959,8 @@ def assemble_issue_cluster_records(
         attempts = 0
         while added_z < target_zero and attempts < target_zero * 15:
             attempts += 1
-            ia, ta, sa = rng.choice(all_inc_events)  # NOSONAR: repeatable sampling, not a secret
-            ib, tb, sb = rng.choice(all_inc_events)  # NOSONAR: repeatable sampling, not a secret
+            ia, ta, sa = rng.choice(all_inc_events)
+            ib, tb, sb = rng.choice(all_inc_events)
             if ia != ib and _try_add(ta, tb, 0.0, "cross_incident_negative", f"xneg_{ia}__{ib}", f"{sa}|{sb}", []):
                 added_z += 1
 
@@ -986,7 +986,7 @@ def _build_issue_seeds(
 ) -> list[dict[str, Any]]:
     rng = random.Random(seed)
     pool = list(catalog)
-    rng.shuffle(pool)  # NOSONAR: repeatable sampling, not a secret
+    rng.shuffle(pool)
     seeds: list[dict[str, Any]] = []
     for idx in range(count):
         archetype = ISSUE_ARCHETYPES[idx % len(ISSUE_ARCHETYPES)]
