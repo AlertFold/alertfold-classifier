@@ -6,7 +6,7 @@ use tokenizers::{EncodeOptions, Tokenizer, TruncationParams};
 
 use crate::{
     correlator::{AlertInference, CorrelatorConfig, EMB_DIM},
-    preprocess::{mask_message, smart_head_tail},
+    preprocess::{fit_token_ids, mask_message},
 };
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -216,7 +216,7 @@ impl Classifier {
             return Ok(Self {
                 session: session(&model_path)?,
                 tokenizer: tokenizers::from_file(folder.join("tokenizer.json"))?,
-                options: EncodeOptions::default().without_padding(),
+                options: EncodeOptions::default().without_padding().without_truncation(),
                 format: ModelFormat::MultiHead { manifest },
                 model_file: selected,
             });
@@ -306,16 +306,17 @@ impl Classifier {
         if masked.trim().is_empty() {
             return Err(NoText.into());
         }
-        let encodings = self.tokenizer.encode(masked.as_str(), &self.options).wait()?;
-        let encoding = encodings.first().ok_or("the text gave no tokens")?;
-        let raw_ids: Vec<i64> = encoding.ids().iter().map(|&id| i64::from(id)).collect();
-        let ids = smart_head_tail(
-            &raw_ids,
+        let encode = |options: &EncodeOptions| -> Result<Vec<i64>, Error> {
+            let encodings = self.tokenizer.encode(masked.as_str(), options).wait()?;
+            let encoding = encodings.first().ok_or("the text gave no tokens")?;
+            Ok(encoding.ids().iter().map(|&id| i64::from(id)).collect())
+        };
+        let ids = fit_token_ids(
+            &encode(&self.options)?,
+            &encode(&self.options.clone().with_add_special_tokens(false))?,
             manifest.preprocess.max_length,
             manifest.preprocess.head_tokens,
             manifest.preprocess.tail_tokens,
-            &[],
-            &[],
         );
         if ids.is_empty() {
             return Err(NoText.into());

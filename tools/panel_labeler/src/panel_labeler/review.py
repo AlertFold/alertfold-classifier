@@ -14,6 +14,7 @@ from panel_labeler.adapters.base import AnnotatorResult
 from panel_labeler.aggregator import AggregationOutcome, aggregate_votes
 from panel_labeler.cache import JsonlCache, compute_item_hash, format_reviewer_name
 from panel_labeler.config import LabelerConfig
+from panel_labeler.engine import cached_proposals
 
 
 @dataclass
@@ -90,11 +91,7 @@ def build_review_queue(
         if cache.get_human(ih, prompt_tag) is not None:
             continue
 
-        proposals: dict[str, AnnotatorResult] = {}
-        for name in cfg.panel.annotators:
-            res = cache.get(ih, name, prompt_tag)
-            if res is not None:
-                proposals[name] = res
+        proposals = cached_proposals(cfg, item, ih, cache)
         if not proposals:
             continue
 

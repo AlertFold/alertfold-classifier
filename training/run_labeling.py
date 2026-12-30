@@ -326,16 +326,12 @@ def arbitration_id(user_prompt: str, first: dict[str, Any], second: dict[str, An
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
-def answers_arbitration(rec: dict[str, Any] | None, request_id: str, models: list[str]) -> bool:
+def answers_arbitration(rec: dict[str, Any] | None, request_id: str) -> bool:
     """Whether a cached arbitration is about these proposals.
 
-    Records from before `request_id` only tell the winner, so they count while it is one of the models.
+    Records from before `request_id` don't tell which proposals they judged, so they don't count.
     """
-    if not rec:
-        return False
-    if "request_id" in rec:
-        return rec["request_id"] == request_id
-    return rec.get("winner_model_id") in (*models, "neither")
+    return bool(rec) and rec.get("request_id") == request_id
 
 
 # ---------------------------------------------------------------------------
@@ -540,6 +536,8 @@ def run_consensus_pipeline(
     rng_seed: int = 42,
     skip_errors: bool = False,
 ) -> dict[str, int]:
+    if model_a["model"] == model_b["model"]:
+        raise SystemExit(f"Both labelers are {model_a['model']}: they would share one cached answer and always agree")
     pp = LogPreprocessor()
     guide, criteria, doubts = parse_kinds_guide()
     sys_prompt = build_system_prompt(guide)
@@ -606,7 +604,7 @@ def run_consensus_pipeline(
         request_id = arbitration_id(
             render_decision_user(masked, safe_examples), la.model_dump(), lb.model_dump(), models
         )
-        if answers_arbitration(cache.get(arb_key), request_id, models):
+        if answers_arbitration(cache.get(arb_key), request_id):
             stats["cache_hits"] += 1
             res = ArbiterResolution.model_validate(cache[arb_key]["parsed"])
         else:
@@ -857,7 +855,7 @@ def run_live(
             else:
                 rarb = cache.get((th, pv_arb, SHARED["labelers"][arbiter_name]["model"]))
                 request_id = arbitration_id(render_decision_user(masked, safe_examples), la, lb, models)
-                if not answers_arbitration(rarb, request_id, models):
+                if not answers_arbitration(rarb, request_id):
                     rarb = None
                 if rarb and not rarb["parsed"].get("drop_sample"):
                     cons_rows.append({"template_hash": th, "raw_message": raw_msg, "kind": rarb["parsed"]["kind"], "also": rarb["parsed"].get("also"), "source": f"arbiter:{arbiter_name}"})

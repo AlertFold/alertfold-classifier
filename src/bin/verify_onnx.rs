@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use alertfold_classifier::{mask_message, smart_head_tail};
+use alertfold_classifier::{fit_token_ids, mask_message};
 use ort::{ep, session::Session, value::Tensor};
 use serde::{Deserialize, Serialize};
 use tokenizers::{EncodeOptions, Tokenizer};
@@ -287,7 +287,7 @@ fn main() -> Result<(), Error> {
         return Err(format!("missing {}", tok_path.display()).into());
     };
 
-    let enc_opts = EncodeOptions::default().without_padding();
+    let enc_opts = EncodeOptions::default().without_padding().without_truncation();
     let mut dedup_min_cos = 1.0_f64;
     let mut issue_min_cos = 1.0_f64;
     let mut max_norm = 0.0_f64;
@@ -298,16 +298,17 @@ fn main() -> Result<(), Error> {
     for row in &expected {
         let masked = mask_message(&row.text);
         let ids: Vec<i64> = if let Some(ref tok) = tokenizer {
-            let encodings = tok.encode(masked.as_str(), &enc_opts).wait()?;
-            let enc = encodings.first().ok_or("empty encoding")?;
-            let raw: Vec<i64> = enc.ids().iter().map(|&id| i64::from(id)).collect();
-            smart_head_tail(
-                &raw,
+            let encode = |options: &EncodeOptions| -> Result<Vec<i64>, Error> {
+                let encodings = tok.encode(masked.as_str(), options).wait()?;
+                let enc = encodings.first().ok_or("empty encoding")?;
+                Ok(enc.ids().iter().map(|&id| i64::from(id)).collect())
+            };
+            fit_token_ids(
+                &encode(&enc_opts)?,
+                &encode(&enc_opts.clone().with_add_special_tokens(false))?,
                 manifest.preprocess.max_length,
                 manifest.preprocess.head_tokens,
                 manifest.preprocess.tail_tokens,
-                &[],
-                &[],
             )
         } else {
             let n = masked.split_whitespace().count().clamp(1, manifest.preprocess.max_length);

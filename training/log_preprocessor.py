@@ -236,9 +236,13 @@ class LogPreprocessor:
 
         saved: list[str] = []
 
+        def _restore(text: str) -> str:
+            return _SENTINEL_RE.sub(lambda m: saved[int(m.group(1))], text)
+
         def _stash(match: re.Match[str]) -> str:
             idx = len(saved)
-            saved.append(match.group(0))
+            # It can hold the marks of texts saved before it.
+            saved.append(_restore(match.group(0)))
             return f"\x00P{idx}\x00"
 
         for pattern in _PROTECT_RULES:
@@ -247,7 +251,7 @@ class LogPreprocessor:
         for _, pattern, replacement in _MASK_RULES:
             masked = pattern.sub(replacement, masked)
 
-        masked = _SENTINEL_RE.sub(lambda m: saved[int(m.group(1))], masked)
+        masked = _restore(masked)
         return _WHITESPACE_RE.sub(" ", masked).strip()
 
     def smart_tokenize(self, text: str, tokenizer: Any) -> dict[str, list[int]]:

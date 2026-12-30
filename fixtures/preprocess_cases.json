@@ -118,5 +118,20 @@
     "name": "path_after_rejected_slash",
     "input": "a/b./var/log/x.log",
     "expected": "a/b.<PATH>"
+  },
+  {
+    "name": "protected_code_inside_protected_parentheses",
+    "input": "open() failed (13: Permission denied errno=13)",
+    "expected": "open() failed (13: Permission denied errno=13)"
+  },
+  {
+    "name": "path_with_combining_accent",
+    "input": "open /var/log/cafe\u0301.log",
+    "expected": "open <PATH>\u0301.log"
+  },
+  {
+    "name": "word_edges_at_marks_and_superscripts",
+    "input": "\u0301port 22 and port 22\u00b2",
+    "expected": "\u0301port <PORT> and port 22\u00b2"
   }
 ]

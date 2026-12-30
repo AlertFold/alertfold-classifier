@@ -12,8 +12,6 @@ import argparse
 import ast
 import json
 import math
-import os
-import re
 import sys
 import time
 import urllib.error
@@ -22,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from log_preprocessor import LogPreprocessor
 from paths import safe_path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -319,10 +318,11 @@ def measure_dataset(texts_path: Path) -> DatasetStats:
             title = str(row.get("title", "")).strip()
             summary = str(row.get("summary", "")).strip()
             raw = f"{title}\n{summary}".strip()
-            norm = re.sub(r"\s+", " ", raw)
+            # As adapt_texts.py does: one template, one label.
+            norm = LogPreprocessor.mask_message(raw)
             ntok = count_tok(raw)
 
-            if norm not in seen_all:
+            if norm and norm not in seen_all:
                 seen_all.add(norm)
                 tok_all_sum += ntok
 
@@ -334,7 +334,7 @@ def measure_dataset(texts_path: Path) -> DatasetStats:
                 matched_rows += 1
             else:
                 unmatched_rows += 1
-                if norm not in seen_unmatched:
+                if norm and norm not in seen_unmatched:
                     seen_unmatched.add(norm)
                     tok_unmatched_sum += ntok
 
@@ -663,6 +663,8 @@ def main() -> None:
         avg_alert_tokens = stats.avg_unmatched_tokens
         scope_label = f"unmatched-only ({n_templates:,} templates)"
     elif scope == "custom":
+        if args.count is None and not interactive:
+            raise SystemExit("--scope custom needs --count when it can't ask")
         n_templates = args.count if args.count is not None else _prompt_int("Custom template count", stats.unique_unmatched, lo=1)
         avg_alert_tokens = stats.avg_alert_tokens
         scope_label = f"custom ({n_templates:,} templates)"

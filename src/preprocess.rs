@@ -3,6 +3,7 @@
 //! All regexes avoid lookarounds so matching stays linear-time on untrusted input.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
@@ -31,6 +32,8 @@ struct Rules {
     hex_bare: Regex,
     num: Regex,
     sentinel: Regex,
+    only_rust_word: Regex,
+    only_python_word: Regex,
 }
 
 fn compile(pattern: &str) -> Regex {
@@ -91,6 +94,8 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| Rules {
     hex_bare: compile(r"\b[0-9a-fA-F]{12,64}\b"),
     num: compile(r"^-?\d+(?:\.\d+)?"),
     sentinel: compile(r"\x00P(\d+)\x00"),
+    only_rust_word: compile(r"[\w&&[^\p{L}\p{N}_]]"),
+    only_python_word: compile(r"[\p{N}&&\W]"),
 });
 
 const NUM_UNITS: &[&str] = &[
@@ -109,8 +114,67 @@ fn next_char(s: &str, idx: usize) -> Option<char> {
     s[idx..].chars().next()
 }
 
+/// Stand-ins that neither language takes for a word character (private use), that both do (letters),
+/// and that both take for a space.
+const NOT_WORD: std::ops::Range<u32> = 0xF_0000..0xF_FFFE;
+const WORD: std::ops::Range<u32> = 0x2_0000..0x2_A6E0;
+const SPACE: std::ops::Range<u32> = 0x2000..0x200B;
+
+/// Runs `rules` on a text in which `\w`, `\b` and `\s` mean what they mean in Python.
+///
+/// Rust counts combining marks and joiners as word characters, Python counts numbers like `²`.
+/// Only Python counts the separators U+001C to U+001F as spaces.
+/// Each such character becomes a stand-in while the rules run.
+fn with_python_words(text: &str, rules: impl FnOnce(&str) -> String) -> String {
+    let r = &*RULES;
+    let only_python_space = |c: char| matches!(c, '\u{1c}'..='\u{1f}');
+    if !text.contains(only_python_space)
+        && (text.is_ascii()
+            || !(r.only_rust_word.is_match(text) || r.only_python_word.is_match(text)))
+    {
+        return rules(text);
+    }
+    let mut swapped: HashMap<char, char> = HashMap::new();
+    let mut unused = (
+        NOT_WORD.filter_map(char::from_u32),
+        WORD.filter_map(char::from_u32),
+        SPACE.filter_map(char::from_u32),
+    );
+    let mut replaced = String::with_capacity(text.len());
+    let mut buffer = [0; 4];
+    for c in text.chars() {
+        let code = u32::from(c);
+        let one: &str = c.encode_utf8(&mut buffer);
+        let known = swapped.get(&c);
+        let stand_in = if let Some(&to) = known {
+            Some(to)
+        } else if NOT_WORD.contains(&code) || (!c.is_ascii() && r.only_rust_word.is_match(one)) {
+            unused.0.next()
+        } else if WORD.contains(&code) || (!c.is_ascii() && r.only_python_word.is_match(one)) {
+            unused.1.next()
+        } else if SPACE.contains(&code) || only_python_space(c) {
+            unused.2.next()
+        } else {
+            None
+        };
+        if let (None, Some(to)) = (known, stand_in) {
+            swapped.insert(c, to);
+        }
+        replaced.push(stand_in.unwrap_or(c));
+    }
+    let originals: HashMap<char, char> = swapped.iter().map(|(&from, &to)| (to, from)).collect();
+    rules(&replaced)
+        .chars()
+        .map(|c| originals.get(&c).copied().unwrap_or(c))
+        .collect()
+}
+
 /// Scrub ANSI escapes, NUL bytes, credentials (incl. quoted and in URIs), tokens, and emails.
 pub fn scrub_secrets(text: &str) -> String {
+    with_python_words(text, scrub)
+}
+
+fn scrub(text: &str) -> String {
     let r = &*RULES;
     let cleaned = r.ansi.replace_all(text, "").replace('\0', "");
     let cleaned = r.uri_password.replace_all(&cleaned, "${1}***@");
@@ -138,6 +202,15 @@ fn collapse_ws(text: &str) -> String {
     RULES.ws.replace_all(text, " ").trim().to_owned()
 }
 
+fn restore<'t>(text: &'t str, saved: &[String]) -> Cow<'t, str> {
+    RULES.sentinel.replace_all(text, |caps: &Captures<'_>| {
+        caps.get(1)
+            .and_then(|m| m.as_str().parse::<usize>().ok())
+            .and_then(|idx| saved.get(idx))
+            .map_or("", String::as_str)
+    })
+}
+
 fn stash(
     text: &str,
     re: &Regex,
@@ -152,7 +225,8 @@ fn stash(
         }
         out.push_str(&text[last..m.start()]);
         let idx = saved.len();
-        saved.push(m.as_str().to_owned());
+        // It can hold the marks of texts saved before it.
+        saved.push(restore(m.as_str(), saved).into_owned());
         out.push_str(&format!("\0P{idx}\0"));
         last = m.end();
     }
@@ -262,8 +336,12 @@ fn has_num_unit_suffix(after: &str) -> bool {
 
 /// Scrub secrets/PII, protect high-signal failure codes & `0`/`0%`/`100%`, and mask variables.
 pub fn mask_message(text: &str) -> String {
+    with_python_words(text, mask)
+}
+
+fn mask(text: &str) -> String {
     let r = &*RULES;
-    let mut masked = collapse_ws(&scrub_secrets(text));
+    let mut masked = collapse_ws(&scrub(text));
     let mut saved: Vec<String> = Vec::new();
 
     for pat in &r.protect[..6] {
@@ -348,13 +426,7 @@ pub fn mask_message(text: &str) -> String {
         },
     );
 
-    let restored = r.sentinel.replace_all(&masked, |caps: &Captures<'_>| {
-        caps.get(1)
-            .and_then(|m| m.as_str().parse::<usize>().ok())
-            .and_then(|idx| saved.get(idx))
-            .map_or("", String::as_str)
-    });
-    collapse_ws(&restored)
+    collapse_ws(&restore(&masked, &saved))
 }
 
 /// Apply head+tail truncation to raw token IDs while preserving special token wrappers.
@@ -385,11 +457,39 @@ pub fn smart_head_tail(
     out
 }
 
+/// Cuts a tokenized text to `max_length` as the training code does.
+///
+/// `full` has the tokenizer's special tokens and `body` doesn't. The special tokens count towards
+/// `max_length`, so the head and the tail are cut from the body only.
+pub fn fit_token_ids(
+    full: &[i64],
+    body: &[i64],
+    max_length: usize,
+    head_tokens: usize,
+    tail_tokens: usize,
+) -> Vec<i64> {
+    if full.len() <= max_length {
+        return full.to_vec();
+    }
+    let start = (0..=full.len().saturating_sub(body.len()))
+        .find(|&at| full[at..].starts_with(body))
+        .unwrap_or(0);
+    let end = (start + body.len()).min(full.len());
+    smart_head_tail(
+        body,
+        max_length,
+        head_tokens,
+        tail_tokens,
+        &full[..start],
+        &full[end..],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use serde::Deserialize;
 
-    use super::{mask_message, smart_head_tail};
+    use super::{fit_token_ids, mask_message, smart_head_tail};
 
     #[derive(Deserialize)]
     struct Case {
@@ -423,5 +523,19 @@ mod tests {
         let raw: Vec<i64> = (10..40).collect();
         let got = smart_head_tail(&raw, 12, 6, 4, &[1], &[2]);
         assert_eq!(got, vec![1, 10, 11, 12, 13, 14, 15, 36, 37, 38, 39, 2]);
+    }
+
+    #[test]
+    fn special_tokens_do_not_take_the_place_of_text() {
+        let wrap = |body: &[i64]| [&[1], body, &[2]].concat();
+        let long: Vec<i64> = (10..310).collect();
+        let got = fit_token_ids(&wrap(&long), &long, 256, 180, 74);
+        assert_eq!(got, wrap(&[&long[..180], &long[226..]].concat()));
+        // Exactly as long as allowed: nothing is cut.
+        let short: Vec<i64> = (10..264).collect();
+        assert_eq!(
+            fit_token_ids(&wrap(&short), &short, 256, 180, 74),
+            wrap(&short)
+        );
     }
 }

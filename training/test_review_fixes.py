@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ from unittest import mock
 
 import audit_splits as aus
 import build_format_pairs as bfp
+import estimate_labeling_cost as elc
 import run_labeling as rl
 import split_dataset as sd
 import synthesize_pairs as sp
@@ -133,11 +135,14 @@ class TestLabeling(unittest.TestCase):
     def test_arbitration_is_about_its_proposals(self) -> None:
         a, b, c = ({"kind": k} for k in ("down", "errors", "slow"))
         rid = rl.arbitration_id("alert", a, b, ["m1", "m2"])
-        self.assertTrue(rl.answers_arbitration({"request_id": rid}, rid, ["m1", "m2"]))
-        self.assertFalse(rl.answers_arbitration({"request_id": rid}, rl.arbitration_id("alert", a, c, ["m1", "m2"]), ["m1", "m2"]))
-        self.assertTrue(rl.answers_arbitration({"winner_model_id": "m1"}, rid, ["m1", "m2"]))
-        self.assertFalse(rl.answers_arbitration({"winner_model_id": "gone"}, rid, ["m1", "m2"]))
-        self.assertFalse(rl.answers_arbitration(None, rid, ["m1", "m2"]))
+        self.assertTrue(rl.answers_arbitration({"request_id": rid}, rid))
+        self.assertFalse(rl.answers_arbitration({"request_id": rid}, rl.arbitration_id("alert", a, c, ["m1", "m2"])))
+        self.assertFalse(rl.answers_arbitration({"winner_model_id": "m1"}, rid))
+        self.assertFalse(rl.answers_arbitration(None, rid))
+
+    def test_two_labelers_with_one_model_are_refused(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "Both labelers"):
+            rl.run_consensus_pipeline([], {"model": "m"}, {"model": "m"}, {"model": "x"}, Path("unused.jsonl"))
 
     def test_fences_and_guide(self) -> None:
         for text in ('```json\n{"a": 1}\n```', '{"a": 1}', 'Sure:\n```\n{"a": 1}\n``` \n'):
@@ -146,6 +151,28 @@ class TestLabeling(unittest.TestCase):
 
     def test_pipeline_repeats_from_its_cache(self) -> None:
         rl._dry_run_check()
+
+
+class TestCostEstimate(unittest.TestCase):
+    def test_counts_templates_as_the_pipeline_does(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            texts = Path(tmp) / "texts.jsonl"
+            for ip in ("10.0.0.1", "10.0.0.2"):
+                append_jsonl(texts, {"title": f"Host {ip} is down", "summary": "", "source": "x"})
+            self.assertEqual(elc.measure_dataset(texts).unique_total, 1)
+
+
+class TestStageRunners(unittest.TestCase):
+    def test_a_failed_rerun_is_not_resumed_as_done(self) -> None:
+        for script in ("run_stage1.sh", "run_stage2.sh"):
+            text = (Path(ROOT) / "scripts" / script).read_text(encoding="utf-8")
+            block = text[text.index("    if [[ -f \"$STATE_FILE\" ]]; then\n      done_before") :].split("    exec_step")[0]
+            for before, after in (("11", "8"), ("9", "8"), ("8", "8"), ("5", "5")):
+                with self.subTest(script=script, before=before), tempfile.TemporaryDirectory() as tmp:
+                    state = Path(tmp) / "state"
+                    state.write_text(before + "\n")
+                    subprocess.run(["bash", "-euc", block], env={"STATE_FILE": str(state), "step": "9", "PATH": "/usr/bin:/bin"}, check=True)
+                    self.assertEqual(state.read_text().strip(), after)
 
 
 if __name__ == "__main__":

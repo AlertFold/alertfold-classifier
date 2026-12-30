@@ -26,6 +26,7 @@ from panel_labeler.cache import JsonlCache
 from panel_labeler.cli import main as cli_main
 from panel_labeler.config import AnnotatorConfig, LabelerConfig, PanelConfig, TaskConfig
 from panel_labeler.engine import PanelEngine
+from panel_labeler.review import build_review_queue
 from panel_labeler.sample import summarize_actual_usage_and_cost
 
 LOCAL = "http://127.0.0.1:1"
@@ -249,3 +250,15 @@ def test_cli_exit_status_review_panel_and_stats(tmp_path: Path, monkeypatch: pyt
     matrix = capsys.readouterr().out.split("Matrix ===")[1]
     # b and c agree under v1 and differ under v2.
     assert "50.0%" in matrix
+
+
+def test_review_queue_leaves_out_answers_to_an_older_prompt(tmp_path: Path) -> None:
+    path, items = tmp_path / "c.jsonl", [{"text": "x"}]
+    cfg, fakes = _setup({"a": "A", "b": "A"})
+    _run(cfg, fakes, path, items)
+    cfg.task.user_template = "New wording: {text}"
+    fakes["a"].answer, fakes["b"].answer = "B", None
+    _run(cfg, fakes, path, items)
+    assert build_review_queue(cfg, items, JsonlCache(path), filter_mode="splits") == []
+    _strip_fingerprints(path)
+    assert len(build_review_queue(cfg, items, JsonlCache(path), filter_mode="splits")) == 1

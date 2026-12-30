@@ -31,6 +31,32 @@ def request_fingerprint(system_prompt: str, user_prompt: str, schema: dict[str, 
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
 
+def render_user(cfg: LabelerConfig, item: dict[str, Any]) -> str:
+    text = resolve_item_text(item)
+    return cfg.task.user_template.format(text=text, **{k: v for k, v in item.items() if k != "text"})
+
+
+def cached_proposals(
+    cfg: LabelerConfig, item: dict[str, Any], item_hash: str, cache: JsonlCache
+) -> dict[str, AnnotatorResult]:
+    """The panel's cached answers to the request this item makes now.
+
+    As in the engine, entries from before fingerprints existed count too.
+    """
+    system_prompt = cfg.task.resolved_system_prompt(cfg.config_dir)
+    schema = cfg.task.resolved_schema(include_arbiter_fields=False)
+    user_prompt = render_user(cfg, item)
+    proposals: dict[str, AnnotatorResult] = {}
+    for name in cfg.panel.annotators:
+        rec = cache.get_record(item_hash, name, cfg.task.prompt_tag)
+        if rec is None:
+            continue
+        asked = request_fingerprint(system_prompt, user_prompt, schema, cfg.annotators[name].model)
+        if rec.get("fingerprint") in (None, asked):
+            proposals[name] = AnnotatorResult.model_validate(rec["result"])
+    return proposals
+
+
 class _RateLimiter:
     """Simple async min-interval RPM limiter."""
 
@@ -97,8 +123,7 @@ class PanelEngine:
         return self._stop.is_set()
 
     def _render_user(self, item: dict[str, Any]) -> str:
-        text = resolve_item_text(item)
-        return self.cfg.task.user_template.format(text=text, **{k: v for k, v in item.items() if k != "text"})
+        return render_user(self.cfg, item)
 
     def _cached(
         self, item_hash: str, name: str, prompt_tag: str, fingerprint: str, proposers: list[str]

@@ -535,6 +535,17 @@ while [[ "$step" -le "$TO_STEP" ]]; do
   else
     step_t0="$(date +%s)"
     log_msg "=== Step $step START [$(step_host "$step")]: $(step_desc "$step") ==="
+    # If a step that was done before fails now, --resume has to run it again.
+    if [[ -f "$STATE_FILE" ]]; then
+      done_before="$(tr -d '[:space:]' < "$STATE_FILE")"
+      case "$done_before" in
+        ''|*[!0-9]*) die "Corrupt state file '$STATE_FILE': '$done_before'" ;;
+      esac
+      if [[ "$done_before" -ge "$step" ]]; then
+        printf '%s\n' "$((step - 1))" > "$STATE_FILE.tmp"
+        mv "$STATE_FILE.tmp" "$STATE_FILE"
+      fi
+    fi
     exec_step "$step"
     step_t1="$(date +%s)"
     elapsed=$((step_t1 - step_t0))
