@@ -6,6 +6,12 @@ source doesn't say it. In the Rust library (`Classifier::infer_full`), the same 
 emits L2-normalized `dedup` and `issue` embeddings for grouping related alerts. It runs next to
 [AlertFold](https://github.com/AlertFold/alertfold), on the CPU, and sends nothing anywhere.
 
+## Which version
+
+Use `0.0.1`, which is also `latest`: it [finds the right nature more often](#the-model). `0.0.2` is a
+preview. Only it has the kinds, the nature `none` and the embeddings. Both run with the same
+settings, so to try it only change the number.
+
 ## Next to AlertFold
 
 The image has the model in it, for `amd64` and `arm64`. It needs no volume and no internet:
@@ -13,7 +19,7 @@ The image has the model in it, for `amd64` and `arm64`. It needs no volume and n
 ```yaml
 services:
   classifier:
-    image: ghcr.io/alertfold/alertfold-classifier:0.0.2
+    image: ghcr.io/alertfold/alertfold-classifier:0.0.1
     restart: unless-stopped
     networks: [classifier]    # only shared with AlertFold, and `internal: true`
     read_only: true
@@ -33,6 +39,14 @@ curl localhost:8090/v1/classify -H 'content-type: application/json' \
   -d '{"title": "Nightly backup failed on db-1", "summary": "exit code 1"}'
 ```
 
+`0.0.1` answers:
+
+```json
+{"nature":"task","probability":0.979,"model":"small"}
+```
+
+And `0.0.2`:
+
 ```json
 {
   "nature": "task",
@@ -45,8 +59,8 @@ curl localhost:8090/v1/classify -H 'content-type: application/json' \
 ```
 
 `kind`, `kind_probability`, and `temperature` are additive (omitted for legacy `card.json`
-models). Two notes for `0.0.1` upgraders:
-- `nature` can now return `"none"` (the rollup of `success` and `other`), in addition to the 6
+models). Two more differences in `0.0.2`:
+- `nature` can return `"none"` (the rollup of `success` and `other`), in addition to the 6
   original natures.
 - The 128-dim `dedup_emb` / `issue_emb` vectors are exposed via the Rust library API
   (`Classifier::infer_full` + `CorrelatorConfig::from_manifest`), not in `/v1/classify`.
