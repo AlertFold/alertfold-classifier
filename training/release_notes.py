@@ -25,7 +25,7 @@ def first_words(notes: str) -> str:
     """The first paragraph that is a text, and not a title, a list, a picture or thanks. Empty if there is none."""
     notes = re.sub(r"<!--.*?-->|```.*?```|<details.*?</details>", "", notes.replace("\r", ""), flags=re.S)
     for part in re.split(r"\n\s*\n|\n(?=[#*-])", notes):
-        part = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]+>|^>\s*(\[!\w+\])?", " ", part.strip(), flags=re.M)
+        part = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[a-zA-Z/][^>]*>|^>\s*(\[!\w+\])?", " ", part.strip(), flags=re.M)
         if re.match(r"\s*([#*|-]|\d+\.)", part):
             continue
         part = " ".join(html.unescape(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", part)).replace("**", "").replace("`", "").split())
@@ -33,9 +33,13 @@ def first_words(notes: str) -> str:
             continue
         # Up to two sentences.
         # Without those like "!!!" and "IMPORTANT !!!", that say nothing.
-        said = " ".join([some for some in re.split(r"(?<=[.!?])\s+(?=[A-Z])", part) if len(re.findall(r"[^\W\d_]{2,}", some)) > 1][:2])
-        if len(re.findall(r"[^\W\d_]{2,}", said)) > 3:
-            return said if len(said) <= 400 else ""
+        some = [one for one in re.split(r"(?<=[.!?])\s+(?=[A-Z])", part) if len(re.findall(r"[^\W\d_]{2,}", one)) > 1][:2]
+        # At the end, "This release contains:" has its list in another part. What comes after that list needs it too.
+        opens = bool(some) and some[-1].endswith(":")
+        said = " ".join(some[:-1] if opens else some)
+        enough = len(re.findall(r"[^\W\d_]{2,}", said)) > 3
+        if enough or opens:
+            return said if enough and len(said) <= 400 else ""
     return ""
 
 

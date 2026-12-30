@@ -174,6 +174,7 @@ def beyond(number: str, key: str, rests: list[str], turn: int = 0) -> str:
 def positional(text: str) -> str:
     """The %s of Jsonnet, whose values are in another place: a limit or a time. After a word, it is something optional."""
     text = re.sub(r"(?<![^\s(])%[sd](?=%%)", "80", text)
+    text = re.sub(r"(?<= )%g(?= )", "10", text)
     text = re.sub(r"((?:for|in) (?:at least|more than|less than) |period of time \()%s", r"\g<1>15m", text)
     return re.sub(r"((?:than|above|below|last|threshold (?:of|is)|[(>]) ?)%[sd](?!\w{3})", r"\g<1>10", text)
 
@@ -337,6 +338,9 @@ def fill(text: str, key: str | None = "") -> str:
         percent = re.match(r"%(?![sdv]\b|\()", rest)     # not %s, which is another placeholder
         if percent and not some[0].isdigit():
             some = WORDS["percent"]
+        # "{{ free_space }}GB" and "{{ diff }} bytes" are numbers, whatever their name is.
+        if some is APPS and re.match(r" ?(?:[KMGT]i?B|[Bb]ytes|seconds|minutes|hours|days)\b", rest):
+            some = WORDS["value"]
         if key is None:
             return some[0]
         rests = [*after(key, name), *(re.sub(r"^ of \{\{ greater\w* \}\}", "", part) for part in after(template, name)), rest]     # a name has one value, so all of its places decide
