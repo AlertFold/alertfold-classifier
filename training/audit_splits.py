@@ -8,6 +8,7 @@ Checks:
   3. Max pairs-per-template cap (default: 8) for dedup_pairs and issue_pairs.
   4. Rare-8 kind counts and full kind distribution across splits.
   5. dedup_pairs and issue_pairs score distributions (incl. 0.75 vs 0.15 hard slice).
+  6. Nothing that is only to test (see only_to_test.py).
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from log_preprocessor import LogPreprocessor, template_hash  # noqa: E402
+from only_to_test import leave_out  # noqa: E402
 from paths import safe_path  # noqa: E402
 from taxonomy import canonical_nature  # noqa: E402
 
@@ -242,6 +244,10 @@ def audit_splits(
             datasets[ds][split] = rows
             if not rows:
                 failures.append(f"Empty split file: {path}")
+
+    _, _, only_to_test = leave_out(datasets["templates"], {ds: datasets[ds] for ds in ("dedup_pairs", "issue_pairs")})
+    for ds, count in sorted(only_to_test.items()):
+        failures.append(f"{ds}: {count} rows are only to test (data/sources.toml, data/heldout.jsonl)")
 
     # 2. Collect template_hash and incident_id sets across all files per split
     all_tpl_hashes: dict[str, set[str]] = {s: set() for s in SPLITS}

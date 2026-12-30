@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from log_preprocessor import LogPreprocessor, template_hash
+from only_to_test import leave_out
 from paths import safe_path
 from taxonomy import sync_row_nature
 
@@ -686,6 +687,9 @@ def main() -> None:
             max_pairs_per_template=args.max_pairs_per_template,
             seed=args.seed,
         )
+        splits, final_pairs, left_out = leave_out(splits, final_pairs, rows)
+        summary["only_to_test_left_out"] = dict(left_out)
+        summary["final_counts"] = {s: len(srows) for s, srows in splits.items()}
         for name, srows in splits.items():
             _write_jsonl(out / f"{name}_templates.jsonl", srows)
         for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
@@ -708,6 +712,9 @@ def main() -> None:
         args.seed,
         pin_synthetic_to_train=args.pin_synthetic_to_train,
     )
+    splits, _, left_out = leave_out(splits, {})
+    if left_out:
+        print(f"Left out {left_out['templates']} templates that are only to test")
     for name, srows in splits.items():
         _write_jsonl(out / f"{name}_templates.jsonl", srows)
     pinned_n = sum(1 for r in splits["train"] if is_synthetic_row(r)) if args.pin_synthetic_to_train else 0
@@ -735,6 +742,9 @@ def main() -> None:
         )
         for key, pairs in pair_data.items()
     }
+    _, final_pairs, left_out = leave_out({}, final_pairs, rows)
+    if left_out:
+        print(f"Left out pairs that are only to test: {dict(left_out)}")
     assert_zero_pair_leakage(splits, final_pairs)
     for key, fname in (("dedup_pairs", "dedup_pairs.jsonl"), ("issue_pairs", "issue_pairs.jsonl")):
         if key in final_pairs:

@@ -19,7 +19,7 @@ from sklearn.metrics import adjusted_rand_score, f1_score, roc_auc_score
 from transformers import AutoTokenizer
 
 from log_preprocessor import DrainTemplateExtractor, LogPreprocessor
-from paths import safe_path
+from paths import ROOT, safe_path
 from train_multitask import (
     KIND_LABELS,
     KIND_TO_NATURE,
@@ -143,21 +143,51 @@ def fit_temperature(logits: np.ndarray, labels: np.ndarray) -> float:
     return float(math.exp(res.x)) if res.success else 1.0
 
 
+def is_checked(row: dict[str, Any]) -> bool:
+    """Whether the label isn't only from the keyword rules (rough.py): a model that learned from those repeats them."""
+    return row.get("label_source") != "matched"
+
+
+def eval_heldout(evaluator: OnnxAlertFoldEvaluator, path: str | Path, *, temperature: float = 1.0) -> dict[str, Any]:
+    """Alerts that other people labeled (data/heldout.jsonl). Each can have more than one right nature."""
+    rows = [json.loads(line) for line in Path(path).open(encoding="utf-8") if line.strip()]
+    logits = evaluator.predict_batch([f"{r['title']}\n{r['summary']}".strip() for r in rows])["kind_logits"]
+    probs = softmax(logits.astype(np.float64) / max(temperature, 1e-4)) @ evaluator.m_22_to_7
+    said = [evaluator.nature_labels[i] for i in probs.argmax(axis=-1)]
+    right: dict[str, list[bool]] = defaultdict(list)
+    for row, nature in zip(rows, said):
+        right[row["natures"][0]].append(nature in row["natures"])
+    return {
+        "rows": len(rows),
+        "nature_acc": float(np.mean([ok for oks in right.values() for ok in oks])),
+        "nature_acc_by_nature": {n: float(np.mean(oks)) for n, oks in sorted(right.items())},
+    }
+
+
 def eval_categorization(
     evaluator: OnnxAlertFoldEvaluator,
     templates_jsonl: str | Path,
     *,
     temperature: float = 1.0,
+    checked_only: bool = False,
+    kind_logits: np.ndarray | None = None,
 ) -> dict[str, Any]:
+    """`kind_logits` has the answers for every row of the file, if the model already gave them."""
     rows = [json.loads(line) for line in Path(templates_jsonl).open(encoding="utf-8") if line.strip()]
-    preds = evaluator.predict_batch([r["raw_message"] for r in rows])
+    if kind_logits is None:
+        kind_logits = evaluator.predict_batch([r["raw_message"] for r in rows])["kind_logits"]
+    if checked_only:
+        kind_logits = kind_logits[[is_checked(r) for r in rows]]
+        rows = [r for r in rows if is_checked(r)]
+    if not rows:
+        return {"rows": 0, "nature_strict_macro_f1": 0.0, "kind_macro_f1": 0.0}
     nat_map = {k: i for i, k in enumerate(evaluator.nature_labels)}
     kind_map = {k: i for i, k in enumerate(evaluator.kind_labels)}
 
     y_nat = np.array([nat_map[r.get("nature") or KIND_TO_NATURE[r["kind"]]] for r in rows])
     y_also = np.array([nat_map[r["also"]] if (r.get("also") and r["also"] in nat_map) else -1 for r in rows])
 
-    kind_probs = softmax(preds["kind_logits"].astype(np.float64) / max(temperature, 1e-4))
+    kind_probs = softmax(kind_logits.astype(np.float64) / max(temperature, 1e-4))
     nat_probs = kind_probs @ evaluator.m_22_to_7
     nat_pred = nat_probs.argmax(axis=-1)
     lenient_truth = np.where(nat_pred == y_also, y_also, y_nat)
@@ -177,6 +207,7 @@ def eval_categorization(
     none_idx = nat_map["none"]
     other_idx = kind_map["other"]
     return {
+        "rows": len(rows),
         "nature_strict_macro_f1": float(f1_score(y_nat, nat_pred, average="macro", zero_division=0)),
         "nature_lenient_macro_f1": float(f1_score(lenient_truth, nat_pred, average="macro", zero_division=0)),
         "kind_macro_f1": float(f1_score(kind_t, kind_p, average="macro", zero_division=0)) if kind_t else 0.0,
@@ -307,6 +338,7 @@ def main() -> None:
     p.add_argument("--test-dedup-pairs", required=True)
     p.add_argument("--test-issue-pairs", required=True)
     p.add_argument("--write-manifest", action="store_true")
+    p.add_argument("--heldout", default=str(Path(ROOT) / "data/heldout.jsonl"), help="Alerts that other people labeled (not gated).")
     p.add_argument("--loghub-dir", default=None, help="Optional research-only diagnostic directory (not gated).")
     p.add_argument("--out", default="eval_report.json")
     args = p.parse_args()
@@ -319,6 +351,7 @@ def main() -> None:
     args.test_templates = safe_path(args.test_templates)
     args.test_dedup_pairs = safe_path(args.test_dedup_pairs)
     args.test_issue_pairs = safe_path(args.test_issue_pairs)
+    args.heldout = safe_path(args.heldout)
     args.loghub_dir = safe_path(args.loghub_dir) if args.loghub_dir else None
     args.out = safe_path(args.out)
 
@@ -345,22 +378,27 @@ def main() -> None:
             manifest["kind_temperature"] = round(kind_temp, 4)
         mpath.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    cat = eval_categorization(ev, args.test_templates, temperature=kind_temp)
+    test_rows = [json.loads(ln) for ln in args.test_templates.open(encoding="utf-8") if ln.strip()]
+    test_logits = ev.predict_batch([r["raw_message"] for r in test_rows])["kind_logits"]
+    cat = eval_categorization(ev, args.test_templates, temperature=kind_temp, kind_logits=test_logits)
     if not math.isclose(kind_temp, 1.0) or recalibrate:
-        unscaled = eval_categorization(ev, args.test_templates, temperature=1.0)
+        unscaled = eval_categorization(ev, args.test_templates, temperature=1.0, kind_logits=test_logits)
         cat["kind_temperature"] = round(kind_temp, 4)
         cat["nature_ece_unscaled"] = unscaled["nature_ece"]
         cat["nature_brier_unscaled"] = unscaled["nature_brier"]
     dedup = eval_pairs(ev, args.test_dedup_pairs, "dedup_emb", dedup_thr)
     issue = eval_pairs(ev, args.test_issue_pairs, "issue_emb", issue_thr)
 
-    report: dict[str, Any] = {"classification": cat, "dedup": dedup, "issue": issue}
+    sure = eval_categorization(ev, args.test_templates, temperature=kind_temp, checked_only=True, kind_logits=test_logits)
+    report: dict[str, Any] = {"classification": cat, "classification_checked": sure, "dedup": dedup, "issue": issue}
+    if args.heldout.exists():
+        report["heldout"] = eval_heldout(ev, args.heldout, temperature=kind_temp)
     if args.loghub_dir and args.loghub_dir.exists():
         report["research_only_loghub_2k"] = eval_loghub_2k_dir(args.loghub_dir)
 
     gates = [
-        ("Nature Strict Macro F1", cat["nature_strict_macro_f1"], 0.85),
-        ("Kind Macro F1", cat["kind_macro_f1"], 0.78),
+        ("Nature Strict Macro F1", sure["nature_strict_macro_f1"], 0.85),
+        ("Kind Macro F1", sure["kind_macro_f1"], 0.78),
         ("Dedup ROC-AUC", dedup["roc_auc"], 0.95),
         ("Issue ROC-AUC (all)", issue["roc_auc"], 0.90),
         ("Issue ROC-AUC (0.75 vs 0.15)", issue["hard_roc_auc"], 0.85),
@@ -372,6 +410,12 @@ def main() -> None:
         all_ok = all_ok and ok
         print(f"  [{'PASS' if ok else 'FAIL'}] {name:<32} {val:.4f}  (gate >= {target:.2f})")
 
+    print(
+        f"  [INFO] Nature and kind are gated on {sure['rows']:,} test rows; with keyword labels ({cat['rows']:,}): "
+        f"{cat['nature_strict_macro_f1']:.4f} / {cat['kind_macro_f1']:.4f}"
+    )
+    if held := report.get("heldout"):
+        print(f"  [INFO] Nature accuracy, {held['rows']:,} alerts labeled by other people: {held['nature_acc']:.4f}")
     print(
         f"  [INFO] Nature Lenient F1 / Acc@0.80  {cat['nature_lenient_macro_f1']:.4f} / "
         f"{cat['nature_lenient_acc_80']:.4f} (cov {cat['nature_cov_80']:.1%})"

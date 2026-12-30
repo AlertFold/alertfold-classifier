@@ -20,6 +20,7 @@ import eval_onnx_harness as harness
 import run_labeling as rl
 import split_dataset as sd
 import synthesize_pairs as sp
+import only_to_test
 from log_preprocessor import LogPreprocessor, template_hash
 from paths import ROOT, append_jsonl, safe_path
 
@@ -192,6 +193,50 @@ class TestThresholds(unittest.TestCase):
         cos = np.array([0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.3, 0.2, 0.6, 0.5])
         self.assertAlmostEqual(harness.threshold_for_precision(y, cos, 0.95), 0.7)
         self.assertGreater(harness.threshold_for_precision(y, -cos, 0.95), -0.5)
+
+
+class TestOnlyToTest(unittest.TestCase):
+    def test_no_split_keeps_what_is_only_to_test(self) -> None:
+        held = json.loads((Path(ROOT) / "data/heldout.jsonl").read_text(encoding="utf-8").splitlines()[0])
+        rows = [
+            {"raw_message": "disk alpha is full", "source_system": "ours"},
+            {"raw_message": "service bravo is down", "source_system": "Cloud-Incident-Reports"},
+            {"raw_message": f"{held['title']}\n{held['summary']}", "source_system": "ours"},
+        ]
+        pairs = [
+            {"a": "disk alpha is full", "b": "disk delta is full"},
+            {"a": "disk alpha is full", "b": "service bravo is down"},
+            {"a": {"raw_message": rows[2]["raw_message"]}, "b": "disk delta is full"},
+        ]
+        splits, by_key, left_out = only_to_test.leave_out({"train": rows, "val": [], "test": []}, {"dedup_pairs": {"train": pairs}})
+        self.assertEqual(splits["train"], rows[:1])
+        self.assertEqual(by_key["dedup_pairs"]["train"], pairs[:1])
+        self.assertEqual(left_out, {"templates": 2, "dedup_pairs": 2})
+
+    def test_frozen_splits_do_not_bring_it_back(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            frozen, out = Path(tmp) / "v1", Path(tmp) / "v2"
+            frozen.mkdir()
+            for i, split in enumerate(("train", "val", "test")):
+                rows = [
+                    {"raw_message": f"{WORDS[i]} is full", "kind": "capacity", "source_system": "ours"},
+                    {"raw_message": f"{WORDS[i + 3]} is down", "kind": "down", "source_system": "cloud-incident-reports"},
+                ]
+                (frozen / f"{split}_templates.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+            new = Path(tmp) / "new.jsonl"
+            new.write_text("")
+            argv = ["split_dataset.py", "--templates", str(new), "--freeze-splits-from", str(frozen), "--out-dir", str(out)]
+            with mock.patch.object(sys, "argv", argv):
+                sd.main()
+            for split in ("train", "val", "test"):
+                kept = [json.loads(line) for line in (out / f"{split}_templates.jsonl").read_text().splitlines()]
+                self.assertEqual([r["source_system"] for r in kept], ["ours"])
+            self.assertTrue(any("only to test" in f for f in aus.audit_splits(frozen, 8, 0, False)[1]["failures"]))
+            self.assertFalse(any("only to test" in f for f in aus.audit_splits(out, 8, 0, False)[1]["failures"]))
+
+    def test_keyword_labels_do_not_count_as_checked(self) -> None:
+        rows = [{"label_source": "matched"}, {"label_source": "human:leon"}, {"kind": "down"}]
+        self.assertEqual([r for r in rows if harness.is_checked(r)], rows[1:])
 
 
 class TestStageRunners(unittest.TestCase):

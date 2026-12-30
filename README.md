@@ -88,7 +88,28 @@ In a single forward pass, it outputs:
 - **`dedup` and `issue` embeddings** with calibrated cosine thresholds (`dedup_threshold`,
   `issue_threshold`) loaded directly from `manifest.json` via `CorrelatorConfig::from_manifest`.
 
-### Held-out templates (`test_templates.jsonl`, n = 5,104)
+### Alerts labeled by other people (`data/heldout.jsonl`, n = 1,303 without `none`)
+
+This is the fairest comparison. None of these alerts is in the training data of either model, and
+their labels come from the authors of each source, not from us.
+
+| Model | Nature Acc (6 natures) |
+|---|---|
+| `0.0.1` (`LEAF-MT`) | 70.0% |
+| `ettin17m_v2` (6-nat renorm) | 62.9% |
+| `LEAF-MT`, trained like `ettin17m_v2` (not released) | 76.9% |
+
+So `0.0.2` is smaller, faster and has finer kinds, but finds the right nature less often than
+`0.0.1`. `ettin17m_v2` and the last model learned from 1,261 other incidents of
+`cloud-incident-reports`, the source of 342 of these alerts. `training/split_dataset.py` now leaves
+such sources out.
+
+### Our own test templates (`test_templates.jsonl`, n = 5,104)
+
+79% of these labels come from the keyword rules (`training/rough.py`) that also labeled most of the
+training data, so they flatter `ettin17m_v2`. On the 1,067 others its Nature Macro F1 is `0.713` and
+its Kind Macro F1 `0.536`. The evaluation now applies its limits to those only, and
+`ettin17m_v2` passes none of them.
 
 | Model | Nature Acc (6-nat non-`none`, n = 4,810) | Macro F1 | `acc@0.80` (cov) | ECE |
 |---|---|---|---|---|
@@ -108,9 +129,10 @@ In a single forward pass, it outputs:
 | `ettin17m_v2` (6-nat renorm) | 81.8% / 84.6% | 0.804 | 92.7% / 94.2% (70.5%) |
 | `ettin17m_v2` (clean slice: 292 − 25 overlap = 267) | 81.6% / 84.6% | 0.802 | 94.0% / 95.7% (68.9%) |
 
-Training templates were labeled into the 22-kind taxonomy (`data/KINDS.md`) using a multi-family
-jury (8 annotator families + 3-way frontier arbitration on splits) with strict template-hash
-deduplication so held-out `val` and `test` sets have zero overlap with training data.
+Of the 43,619 training templates, keyword rules (`training/rough.py`) gave 70% their kind of the
+22 in `data/KINDS.md`, and nobody checked those. A jury of models (8 annotator families + 3-way
+frontier arbitration on splits) labeled 2,500 difficult ones. No template is both in training and in
+`val` or `test`.
 
 ## Build it
 

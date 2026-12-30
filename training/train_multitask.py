@@ -43,6 +43,7 @@ DEFAULT_POOLING: dict[str, Literal["cls", "mean"]] = {
     "ibm-granite/granite-embedding-small-english-r2": "cls",
     "ibm-granite/granite-embedding-30m-english": "cls",
     "jhu-clsp/ettin-encoder-17m": "mean",
+    "MongoDB/mdbr-leaf-mt": "mean",
 }
 
 
