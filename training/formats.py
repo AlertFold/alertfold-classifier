@@ -7,6 +7,7 @@ formats.py alone checks them, and shows one of each.
 import hashlib
 import re
 import tomllib
+from collections import Counter
 from datetime import date
 from urllib.parse import urlsplit
 
@@ -64,9 +65,11 @@ def variations(format: list[str]) -> list[list[str]]:
 
 def tools():
     """Each format, with where it comes from: (source, number, title, summary)."""
+    many = Counter()     # some tools are there twice, with another folder: their numbers go on
     for tool in FORMATS["tool"]:
-        for index, (file, title, summary) in enumerate(tool["formats"]):
-            yield tool["name"], tool["folder"] + file, index, [title, summary]
+        for file, title, summary in tool["formats"]:
+            yield tool["name"], tool["folder"] + file, many[tool["name"]], [title, summary]
+            many[tool["name"]] += 1
 
 
 def missing(source: dict) -> list[str]:

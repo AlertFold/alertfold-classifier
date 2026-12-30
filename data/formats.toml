@@ -287,30 +287,51 @@ formats = [
 ]
 
 [[tool]]
-name = "gitlabhq/gitlabhq"
-folder = "app/"
+name = "nextcloud/server"
+folder = "apps/settings/lib/SetupChecks/"
 formats = [
-  ["mailers/emails/profile.rb", "Your personal access tokens will expire in {days} days or less", ""],
-  ["mailers/emails/profile.rb", "Your deploy token will expire in {days} days or less", ""],
-  ["mailers/emails/profile.rb", "Your personal access tokens have expired", ""],
-  ["mailers/emails/profile.rb", "Your SSH key expires soon", ""],
-  ["mailers/emails/profile.rb", "Your SSH key has expired", ""],
-  ["mailers/emails/profile.rb", "A new personal access token has been created", ""],
-  ["mailers/emails/profile.rb", "Two-factor authentication disabled", ""],
-  ["mailers/emails/pages_domains.rb", "ACTION REQUIRED: Verification failed for GitLab Pages domain '{domain}'", ""],
-  ["mailers/emails/pages_domains.rb", "Verification succeeded for GitLab Pages domain '{domain}'", ""],
-  ["mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been disabled", ""],
-  ["mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been enabled", ""],
-  ["mailers/emails/projects.rb", "Project export error", ""],
-  ["mailers/emails/projects.rb", "Project cleanup has completed", ""],
-  ["views/notify/pipeline_success_email*", "Pipeline #{many} has passed!", ""],
-  ["views/notify/pipeline_fixed_email*", "Pipeline has been fixed and #{many} has passed!", ""],
-  ["views/notify/pipeline_failed_email*", "Pipeline #{many} has failed!", "Project: {app}"],
-  ["views/notify/remote_mirror_update_failed*", "A remote mirror update has failed.", "Source Project: {app} Last error: {net_error}"],
-  ["views/notify/repository_cleanup_success*", "Repository cleanup succeeded on {url}", "Repository size is now {size}"],
-  ["views/notify/project_was_exported*", "Project {app} was exported successfully.", "The download link will expire in 24 hours."],
-  ["views/notify/autodevops_disabled*", "Auto DevOps pipeline was disabled for {app}", ""],
-  ["views/notify/inactive_project_deletion*", "Due to inactivity, the {app} project is scheduled to be deleted on {day}.", ""],
+  ["PhpOutdated.php", "PHP version", "You are currently running PHP {old_php.now}. PHP {old_php.series} is deprecated since Nextcloud {old_php.since}. Nextcloud {old_php.next} may require at least PHP {old_php.needed}. Please upgrade to one of the officially supported PHP versions provided by the PHP Group as soon as possible."],
+]
+
+[[tool]]
+name = "gitlabhq/gitlabhq"
+folder = ""
+formats = [
+  ["app/mailers/emails/profile.rb", "Your personal access tokens will expire in {days} days or less", ""],
+  ["app/mailers/emails/profile.rb", "Your deploy token will expire in {days} days or less", ""],
+  ["app/mailers/emails/profile.rb", "Your personal access tokens have expired", ""],
+  ["app/mailers/emails/profile.rb", "Your SSH key expires soon", ""],
+  ["app/mailers/emails/profile.rb", "Your SSH key has expired", ""],
+  ["app/mailers/emails/profile.rb", "A new personal access token has been created", ""],
+  ["app/mailers/emails/profile.rb", "Two-factor authentication disabled", ""],
+  ["app/mailers/emails/pages_domains.rb", "ACTION REQUIRED: Verification failed for GitLab Pages domain '{domain}'", ""],
+  ["app/mailers/emails/pages_domains.rb", "Verification succeeded for GitLab Pages domain '{domain}'", ""],
+  ["app/mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been disabled", ""],
+  ["app/mailers/emails/pages_domains.rb", "GitLab Pages domain '{domain}' has been enabled", ""],
+  ["app/mailers/emails/projects.rb", "Project export error", ""],
+  ["app/mailers/emails/projects.rb", "Project cleanup has completed", ""],
+  ["app/views/notify/pipeline_success_email*", "Pipeline #{many} has passed!", ""],
+  ["app/views/notify/pipeline_fixed_email*", "Pipeline has been fixed and #{many} has passed!", ""],
+  ["app/views/notify/pipeline_failed_email*", "Pipeline #{many} has failed!", "Project: {app}"],
+  ["app/views/notify/remote_mirror_update_failed*", "A remote mirror update has failed.", "Source Project: {app} Last error: {net_error}"],
+  ["app/views/notify/repository_cleanup_success*", "Repository cleanup succeeded on {url}", "Repository size is now {size}"],
+  ["app/views/notify/project_was_exported*", "Project {app} was exported successfully.", "The download link will expire in 24 hours."],
+  ["app/views/notify/autodevops_disabled*", "Auto DevOps pipeline was disabled for {app}", ""],
+  ["app/views/notify/inactive_project_deletion*", "Due to inactivity, the {app} project is scheduled to be deleted on {day}.", ""],
+  ["locale/gitlab.pot", "A quarterly reconciliation is due on {day}", ""],
+  ["locale/gitlab.pot", "Your membership will expire in {days} days", ""],
+  ["locale/gitlab.pot", "Token expires in less than two weeks.", ""],
+  ["locale/gitlab.pot", "Your trial has {days} days left.", ""],
+  ["locale/gitlab.pot", "Your GitLab Duo Pro trial has expired", ""],
+  ["locale/gitlab.pot", "INFO: Your SSH key expires soon. Please generate a new key.", ""],
+  ["locale/gitlab.pot", "INFO: Your SSH key has expired. Please generate a new key.", ""],
+  ["locale/gitlab.pot", "One or more of your personal access tokens has expired.", ""],
+  ["locale/gitlab.pot", "This license has already expired.", ""],
+  ["locale/gitlab.pot", "Your trial is expired", ""],
+  ["locale/gitlab.pot", "This issue is due on: {day}", ""],
+  ["locale/gitlab.pot", "An update is due on: {day}", ""],
+  ["locale/gitlab.pot", "Issue is due tomorrow", ""],
+  ["locale/gitlab.pot", "This credential has expired", ""],
 ]
 
 [[tool]]
@@ -497,7 +518,355 @@ after = [
 ]
 
 # The invented network of the other files.
+[[tool]]
+name = "joomla/joomla-cms"
+folder = "administrator/language/en-GB/"
+formats = [
+  ["plg_task_updatenotification.ini", "Joomla! Update available for {app} – {url}", "Your site has discovered that there is an updated version of Joomla! available. Joomla! version currently installed: {joomla.old} Joomla! version available for installation: {joomla.new}"],
+  ["com_joomlaupdate.ini", "Automated Joomla Update Succeeded", "Your site has been successfully automatically updated from {joomla.old} to {joomla.new}."],
+  ["com_joomlaupdate.ini", "Joomla! update failed {app} – {url}", "Your site could not be updated from {joomla.old} to {joomla.new}."],
+  ["plg_quickicon_extensionupdate.ini", "Security update is available for {joomla_extension}!", ""],
+  ["plg_quickicon_eos.ini", "Support has ended for your version of Joomla 6. Upgrade to Joomla 7 as soon as possible.", ""],
+  ["plg_quickicon_eos.ini", "Joomla 6 has entered security only mode. Support ends {day}.", ""],
+  ["plg_quickicon_phpversioncheck.ini", "Your PHP version, {php}, is only receiving security fixes from the PHP project at this time.", "We recommend planning to upgrade to a newer PHP version before it reaches end of support on {day}."],
+  ["plg_system_tasknotification.ini", "Task Failure", "Planned execution of Scheduled Task#{few}, {job}, has failed with exit code {exit} at {date}."],
+  ["plg_system_tasknotification.ini", "New Orphaned Task", "Scheduled Task#{few}, {job}, has been orphaned. This likely means that the provider plugin was removed or disabled from your Joomla! installation."],
+]
+
+[[tool]]
+name = "drupal/drupal"
+folder = "core/modules/update/src/"
+formats = [
+  ["**/*.php", "New release(s) available for {app}", "There is a security update available for your version of Drupal. To ensure the security of your server, you should update immediately!"],
+  ["**/*.php", "New release(s) available for {app}", "There are security updates available for one or more of your modules or themes. To ensure the security of your server, you should update immediately!"],
+  ["**/*.php", "New release(s) available for {app}", "There are updates available for your version of Drupal. To ensure the proper functioning of your site, you should update as soon as possible."],
+  ["**/*.php", "New release(s) available for {app}", "There are updates available for one or more of your modules or themes. To ensure the proper functioning of your site, you should update as soon as possible."],
+  ["**/*.php", "Your version of Drupal is no longer supported. Upgrading is strongly recommended!", ""],
+]
+
+[[tool]]
+name = "moodle/moodle"
+folder = "public/"
+formats = [
+  ["lang/en/admin.php", "Moodle updates are available ({url})", "There is a newer Moodle version available! Moodle {moodle.new}"],
+  ["lang/en/admin.php", "There is a newer version for some of your plugins available!", ""],
+  ["lang/en/admin.php", "Command line upgrade from {moodle.old} to {moodle.new} completed successfully.", ""],
+  ["lang/en/admin.php", "An upgrade is pending", ""],
+  ["lang/en/admin.php", "OAuth 2 client \"{oauth}\" has secrets expiring in {days} days", "This secret expires soon. Rotate it before it expires to avoid service disruptions."],
+  ["lang/en/admin.php", "Client secret expired for the OAuth 2 client \"{oauth}\"", "The client secret for the OAuth 2 client \"{oauth}\" expired on {past}."],
+  ["lang/en/admin.php", "Site registration reporting has stopped", "Your site ({url}) is registered, but automatic registration reporting is paused because new registration data needs to be confirmed. Visit the site registration page to review and confirm the new data."],
+  ["lang/en/admin.php", "The admin/cli/cron.php script has not been run for {cron_late} and should run every {cron}.", ""],
+]
+
+[[tool]]
+name = "matomo-org/matomo"
+folder = ""
+formats = [
+  ["plugins/CoreUpdater/lang/en.json", "New Matomo {matomo} is available", "There is a new version of Matomo available for update"],
+  ["plugins/CoreUpdater/lang/en.json", "Updates available for your Matomo plugins", "Some plugins you use have been updated on the Marketplace: {matomo_plugin}"],
+  ["plugins/CoreUpdater/lang/en.json", "Matomo has been successfully updated!", ""],
+  ["plugins/CoreUpdater/lang/en.json", "Database Upgrade Required", ""],
+  ["plugins/Marketplace/lang/en.json", "Your license key expires soon, please contact {person}.", ""],
+  ["plugins/Marketplace/lang/en.json", "Your license key is expired, please contact {person}.", ""],
+  ["plugins/Marketplace/lang/en.json", "License expired", "The licenses for the following plugins are expired: {matomo_plugin}. You will no longer receive any updates for these plugins."],
+]
+
+[[tool]]
+name = "webmin/webmin"
+folder = ""
+formats = [
+  ["package-updates/lang/en", "Update to version {package.new} advised : {webmin_reason}", ""],
+  ["package-updates/lang/en", "Installed package {package.name} {package.new}.", ""],
+  ["package-updates/lang/en", "successfully installed {dozen} packages", ""],
+  ["package-updates/lang/en", "One of the installed packages requires a reboot to be fully applied.", ""],
+  ["status/lang/en", "{host}: Package updates require a reboot", ""],
+  ["webmin/lang/en", "Operating system {webmin_os.name} has been upgraded to version {webmin_os.new}", ""],
+]
+
+[[tool]]
+name = "goauthentik/authentik"
+folder = "authentik/admin/"
+formats = [
+  ["tasks.py", "New version {authentik} available!", ""],
+]
+
+[[tool]]
+name = "mag37/dockcheck"
+folder = ""
+formats = [
+  ["notify_templates/notify_v2.sh", "{host} - updates available.", "Containers on {host} with updates available: {app}"],
+  ["dockcheck.sh", "New version available! {dockcheck.old} ⇒ {dockcheck.new}", ""],
+]
+
+[[tool]]
+name = "grokability/snipe-it"
+folder = "resources/lang/en-US/"
+formats = [
+  ["mail.php", "Expiring Licenses Report", "There are {few_more} licenses expiring or terminating in the next {days} days."],
+  ["mail.php", "Expiring Assets Report", "There are {few_more} assets with expiring warranties or that are reaching their end of life in the next {days} days."],
+  ["mail.php", "OVERDUE: {asset} is overdue for checkin", "An asset checked out to you was due to be checked back in on {past}."],
+  ["mail.php", "Reminder: {asset} checkin deadline approaching", "An asset checked out to you is due to be checked back in on {day}."],
+  ["mail.php", "Action Required: Please Re-Accept Your Assigned Items", "Please re-accept the terms for the {few_more} items currently assigned to you."],
+  ["mail.php", "Reminder: You have Unaccepted Items", "An item was recently checked out under your name that requires acceptance, details are below."],
+  ["mail.php", "There are {few_more} assets that are coming up for audit within {days} days.", ""],
+]
+
+[[tool]]
+name = "ImranR98/Obtainium"
+folder = "assets/translations/"
+formats = [
+  ["en.json", "{android} was updated to {small_version}.", ""],
+  ["en.json", "{android} and 1 more app was updated.", ""],
+  ["en.json", "{android} and {few_more} more apps were updated.", ""],
+  ["en.json", "{android} may have been updated to {small_version}.", ""],
+]
+
+[[tool]]
+name = "OctoPrint/OctoPrint"
+folder = "src/octoprint/translations/de/LC_MESSAGES/"
+formats = [
+  ["messages.po", "Update successful, restart required!", "The update finished successfully, please restart OctoPrint now."],
+  ["messages.po", "Update successful, restarting!", "The update finished successfully and the server will now be restarted."],
+  ["messages.po", "The update finished successfully, please reboot the server now.", ""],
+  ["messages.po", "A restart is needed for the changes to take effect.", ""],
+]
+
+[[tool]]
+name = "IceWhaleTech/CasaOS-UI"
+folder = "src/assets/lang/"
+formats = [
+  ["en_US.json", "{app} has been updated to the latest version!", ""],
+  ["en_US.json", "CasaOS successfully upgraded.", ""],
+]
+
+[[tool]]
+name = "runtipi/runtipi"
+folder = "packages/backend/src/modules/i18n/translations/"
+formats = [
+  ["en-US.json", "App {app} updated successfully", ""],
+  ["en-US.json", "App {app} installed successfully", ""],
+  ["en-US.json", "Custom app {app} updated successfully!", ""],
+  ["en-US.json", "App {app} update requires Runtipi version {runtipi} or higher. Please update your instance.", ""],
+]
+
+[[tool]]
+name = "ajenti/ajenti"
+folder = "plugins/plugins/locale/"
+formats = [
+  ["app.pot", "Installed. A panel restart is required.", ""],
+  ["app.pot", "Uninstalled. A panel restart is required.", ""],
+]
+
+[[tool]]
+name = "home-assistant/frontend"
+folder = "src/translations/"
+formats = [
+  ["en.json", "Successfully updated firmware on {device_home}: {small_version}.", ""],
+  ["en.json", "The firmware update is complete! Your adapter is being restarted and your network will temporarily be unavailable.", ""],
+  ["en.json", "You need to restart Home Assistant for your changes to take effect.", ""],
+  ["en.json", "The app needs to be restarted for the changes to take effect.", ""],
+  ["en.json", "Needs to be reauthenticated or reconfigured", ""],
+]
+
+[[tool]]
+name = "MISP/MISP"
+folder = "app/Locale/"
+formats = [
+  ["default.pot", "Major versions require manual intervention — check the release instructions.", ""],
+  ["default.pot", "Update failure threshold reached — manual intervention required", ""],
+  ["default.pot", "Found {few_more} subkeys that have expired.", ""],
+]
+
+[[tool]]
+name = "seerr-team/seerr"
+folder = ""
+formats = [
+  ["src/i18n/locale/en.json", "Server Restart Required", "Please restart the server to apply the updated settings."],
+  ["src/i18n/locale/en.json", "{user}'s request is pending approval.", ""],
+  ["server/i18n/locale/en.json", "A new request for the following {media} is pending approval:", "{film}"],
+]
+
+[[tool]]
+name = "zammad/zammad"
+folder = "i18n/"
+formats = [
+  ["zammad.pot", "Package installed successfully.", ""],
+  ["zammad.pot", "Package updated successfully.", ""],
+  ["zammad.pot", "Some system settings have changed, please restart all Zammad processes!", ""],
+  ["zammad.pot", "Interrupted by a restart of the background worker process. Please restart manually or wait until the next execution time.", ""],
+  ["zammad.pot", "OAuth2 token is expired!", ""],
+  ["zammad.pot", "Hello, the customer service window for this conversation is about to expire, please reply to keep it open.", ""],
+]
+
+[[tool]]
+name = "frappe/frappe"
+folder = "frappe/locale/"
+formats = [
+  ["main.pot", "The application has been updated to a new version, please refresh this page", ""],
+  ["main.pot", "This mailbox needs to be reconnected", ""],
+  ["main.pot", "Please update your security settings from desk.", ""],
+  ["main.pot", "Security.txt will expire soon!", ""],
+  ["main.pot", "Your password has expired. Please set a new password.", ""],
+  ["main.pot", "This invitation expires in {days} days.", ""],
+]
+
+[[tool]]
+name = "NodeBB/NodeBB"
+folder = "public/language/en-GB/"
+formats = [
+  ["global.json", "This forum has just been updated to the latest version. Click here to refresh the page.", ""],
+]
+
+[[tool]]
+name = "inventree/InvenTree"
+folder = "src/frontend/src/locales/ar/"
+formats = [
+  ["messages.po", "Plugin installed successfully", ""],
+  ["messages.po", "manual restart required", ""],
+]
+
+[[tool]]
+name = "passbolt/passbolt_api"
+folder = "resources/locales/cs_CZ/"
+formats = [
+  ["default.po", "Your Passbolt instance was upgraded from Community Edition to Pro. Pro features are now available.", ""],
+  ["default.po", "Some of your passwords are expiring today.", ""],
+  ["default.po", "Some of your passwords are expired.", ""],
+  ["default.po", "Some of your passwords are expiring in {days} days.", ""],
+  ["default.po", "The SCIM secret token is about to expire", ""],
+  ["default.po", "The SCIM secret token has expired", ""],
+  ["default.po", "The SCIM secret token is expired, you are requested to rotate it.", ""],
+  ["default.po", "The SCIM secret token will expire soon, you are requested to rotate it.", ""],
+  ["default.po", "The SCIM secret token expires on {day}. Once it expires, user provisioning will stop.", ""],
+  ["default.po", "Subscription will expire in {days} days.", ""],
+  ["default.po", "The subscription is expired.", ""],
+]
+
+[[tool]]
+name = "grocy/grocy"
+folder = "localization/"
+formats = [
+  ["strings.pot", "{few_more} products are already expired", ""],
+  ["strings.pot", "{few_more} products are overdue", ""],
+  ["strings.pot", "{few_more} chores are due to be done", ""],
+  ["strings.pot", "{few_more} chores are overdue to be done", ""],
+  ["strings.pot", "{few_more} batteries are due to be charged", ""],
+  ["strings.pot", "{few_more} batteries are overdue to be charged", ""],
+  ["strings.pot", "{few_more} tasks are due to be done today", ""],
+  ["strings.pot", "{few_more} tasks are overdue to be done", ""],
+]
+
+[[tool]]
+name = "owncloud/core"
+folder = ""
+formats = [
+  ["lib/l10n/en_GB.json", "Your Enterprise license key has expired.", ""],
+  ["lib/l10n/en_GB.json", "Your Enterprise license key is about to expire (days remaining: {days}).", ""],
+  ["lib/l10n/en_GB.json", "The registered enterprise license key expires in {days} days", ""],
+  ["lib/l10n/en_GB.json", "Evaluation - expires in {days} days.", ""],
+  ["lib/l10n/en_GB.json", "Evaluation - expires today.", ""],
+]
+
+[[tool]]
+name = "TryGhost/Ghost"
+folder = "packages/i18n/locales/"
+formats = [
+  ["en/ghost.json", "Your subscription will expire on {day}.", ""],
+  ["en/ghost.json", "Your subscription has expired.", ""],
+  ["en/ghost.json", "Your subscription has been canceled and will expire on {day}. You can resume your subscription via your account settings.", ""],
+]
+
+[[tool]]
+name = "firefly-iii/firefly-iii"
+folder = "resources/lang/en_US/"
+formats = [
+  ["*.php", "You have {few_more} subscriptions that are overdue to be paid", ""],
+  ["*.php", "You have a subscription that is overdue to be paid", ""],
+]
+
+[[tool]]
+name = "frappe/erpnext"
+folder = "erpnext/locale/"
+formats = [
+  ["main.pot", "Supplier Quotation {order} has expired.", ""],
+  ["main.pot", "Blanket Order {order} expired on {past}", ""],
+  ["main.pot", "Overdue Limit crossed for customer {customer}. Overdue amount {amount.is} exceeds the allowed limit {amount.limit}.", ""],
+  ["main.pot", "Batch {batch} of Item {asset} has expired.", ""],
+]
+
+[[tool]]
+name = "bitwarden/clients"
+folder = "apps/web/src/locales/en/"
+formats = [
+  ["messages.json", "Your free trial ends in {days} days.", ""],
+  ["messages.json", "{company}, your free trial ends in {days} days.", ""],
+  ["messages.json", "Your subscription has expired. Please contact the support team for assistance.", ""],
+  ["messages.json", "Your subscription is expired", ""],
+  ["messages.json", "You have {soon.days} days left in your trial. You will be charged the total above on {soon.day}.", ""],
+]
+
+[[tool]]
+name = "matteocorti/check_ssl_cert"
+folder = ""
+formats = [
+  ["check_ssl_cert", "certificate element {few_more} ({domain}) will expire in {soon.days} day(s) on {soon.day}", ""],
+  ["check_ssl_cert", "certificate element {few_more} ({domain}) is expired (was valid until {past})", ""],
+  ["check_ssl_cert", "OCSP stapling will expire on {day}", ""],
+]
+
+[[tool]]
+name = "openbao/openbao"
+folder = "internal/vault/diagnose/"
+formats = [
+  ["tls_verification.go", "Leaf certificate (serial {hash}) is expired or near expiry. Time to expire is: {time}.", ""],
+  ["tls_verification.go", "Intermediate certificate (serial {hash}) is expired or near expiry. Time to expire is: {time}.", ""],
+  ["tls_verification.go", "Root certificate (serial {hash}) is expired or near expiry. Time to expire is: {time}.", ""],
+]
+
+[[tool]]
+name = "instructure/canvas-lms"
+folder = "app/messages/"
+formats = [
+  ["access_token_expiring_soon.email.erb", "Your Canvas access token will expire in 7 days", ""],
+]
+
 [values]
+order = ["PUR-SQTN-2026-00042", "PUR-SQTN-2026-00117", "MFG-BLR-2026-00008"]
+customer = ["Example Retail", "Example Foods", "Example Hotels"]
+company = ["Acme", "Acme Labs"]
+batch = ["LOT-0142", "LOT-0187", "LOT-0230"]
+amount.is = ["1,240.00", "5,310.50"]
+amount.limit = ["1,000.00", "5,000.00"]
+android = ["Signal", "Home Assistant", "Nextcloud", "ntfy", "Bitwarden"]
+runtipi = ["4.2.0", "4.5.1"]
+device_home = ["Hall thermostat", "Kitchen plug", "Garage sensor", "Zigbee adapter"]
+media = ["movie", "series"]
+film = ["Night Train", "The Long Winter", "Harbour Lights"]
+joomla_extension = ["Akeeba Backup", "JCE Editor", "Phoca Gallery", "RSForm! Pro", "YOOtheme"]
+joomla.old = ["6.0.2", "6.0.3", "6.1.0", "5.4.2"]
+joomla.new = ["6.0.3", "6.1.0", "6.1.1", "5.4.3"]
+old_php.now = ["8.2.30", "8.1.34"]
+old_php.series = ["8.2", "8.1"]
+old_php.since = ["33", "31"]
+old_php.next = ["35", "33"]
+old_php.needed = ["8.3", "8.2"]
+php = ["8.2.30", "8.3.29", "8.3.30"]
+exit = ["1", "2", "5", "124"]
+oauth = ["billing", "wiki", "shop-mobile", "reports", "calendar-sync"]
+moodle.old = ["5.1.1", "5.1.2", "5.0.4"]
+moodle.new = ["5.1.2", "5.2", "5.0.5"]
+cron_late = ["2 hours 14 mins", "1 day 3 hours", "4 days 6 hours"]
+cron = ["1 min", "5 mins", "15 mins"]
+matomo = ["6.0.0", "6.0.1", "6.1.0"]
+matomo_plugin = ["HeatmapSessionRecording", "Funnels", "CustomReports", "FormAnalytics", "MediaAnalytics"]
+webmin_os.name = ["Debian Linux", "Ubuntu Linux", "AlmaLinux"]
+webmin_os.new = ["13", "26.04", "10.1"]
+webmin_reason = ["Security update", "Bug fix", "New version"]
+authentik = ["2026.10.3", "2026.12.0", "2026.12.1"]
+dockcheck.old = ["v0.7.4", "v0.7.5", "v0.8.0"]
+dockcheck.new = ["v0.7.5", "v0.8.0", "v0.8.1"]
+few_more = ["2", "3", "4", "6", "11"]
+asset = ["Laptop 0142", "Laptop 0187", "Monitor 0031", "Phone 0068", "Server app-2"]
 host = ["edge-1", "app-1", "app-2", "db-1", "backup-1", "monitor-1"]
 store = ["main", "offsite", "nas", "vm-backups", "archive"]
 pool = ["weekly-tapes", "offsite-pool", "archive-pool"]
@@ -567,6 +936,8 @@ cert_error = ["the domain example.com doesn't point to this server", "order is i
 wordpress = ["6.9.1", "6.9.2", "7.0"]
 url = ["https://shop.example.com", "https://blog.example.com", "https://wiki.example.com", "https://www.example.com"]
 domain = ["example.com", "shop.example.com", "wiki.example.com", "mail.example.com", "docs.example.com"]
+# Before TODAY of formats.py, for what already ended.
+past = ["2026-11-29", "2026-11-22", "2026-11-10"]
 day = ["2027-01-15", "2027-02-01", "2027-03-10"]
 web_ok = ["200 - OK", "204 - No Content", "Port 5432 is open"]
 web_error = ["connect ECONNREFUSED 10.20.0.21:443", "timeout of 48000ms exceeded", "Request failed with status code 502", "getaddrinfo ENOTFOUND app-1"]
@@ -670,6 +1041,11 @@ new = ["0xde", "0x2c0003e0"]
 name = ["Debian 12", "Ubuntu 22.04", "Alpine Linux 3.22"]
 title = ["Debian 12 end of life", "Ubuntu 22.04 end of life", "Alpine Linux 3.22 end of life"]
 end = ["2028-06-30", "2027-04-01", "2027-05-01"]
+
+# The days that are left of TODAY, with their date.
+[values.soon]
+days = ["2", "3", "7", "14"]
+day = ["2026-12-03", "2026-12-04", "2026-12-08", "2026-12-15"]
 
 [values.java]
 name = ["21", "25"]

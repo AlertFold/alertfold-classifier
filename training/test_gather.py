@@ -8,9 +8,11 @@ import unittest
 from pathlib import Path
 
 import gather
+from release_notes import first_words
 from fill import APPS, WORDS, fill, one_branch, unfilled, values
 from formats import FORMATS, MOST, TODAY, tools, variations, written
 from gather import MAIL, WANTED, assigned, calls, clean, english, events, failures, falco, go_text, logs, message, parameters, percona, rule_texts, same, says, strimzi, value, yunohost
+from common import ROOT
 from raw import SOURCES
 from rough import ALL, KINDS, kind
 
@@ -555,6 +557,23 @@ func run() {
                 part, percent, total = (float(number) for number in re.findall(r"\d+(?:\.\d+)?", text))
                 self.assertAlmostEqual(100 * part / total, percent, delta=0.6, msg=text)
 
+    def test_what_ended_has_a_date_before_today(self):
+        found = [(date[1], texts) for *_, format in tools() for texts in variations(format)
+                 if (date := re.search(r"(?:\bexpired|was valid until|was due).{0,40}?(\d{4}-\d\d-\d\d)", " ".join(texts)))]
+        self.assertGreater(len(found), 50)
+        self.assertFalse([texts for date, texts in found if date >= TODAY.isoformat()])
+
+    def test_each_format_has_its_own_number(self):
+        numbers = [(name, index) for name, _, index, _ in tools()]
+        self.assertEqual(len(numbers), len(set(numbers)))
+
+    def test_nothing_that_we_fill_is_in_the_test(self):
+        held = [json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()]
+        check = gather.tested(held)
+        self.assertTrue(all(check(row["title"], row["summary"]) for row in held))
+        self.assertFalse([texts for *_, format in tools() for texts in variations(format) if check(*texts)])
+        self.assertFalse([row["title"] for row in gather.our_own() if check(row["title"], row["summary"])])
+
     def test_a_format_is_one_kind(self):
         # rough.py counts all the variations of a format as the kind of the first.
         for name, file, index, format in tools():
@@ -674,6 +693,173 @@ for host in hosts:
             self.assertRegex(fill(text, "x"), "^at \\d+$" if wanted == "at 12" else f"^{wanted}$", text)
         self.assertEqual(fill('{{ with "a" | query }}{{ if . }}OK{{ else }}{{ "fallback" }}{{ end }}{{ end }}', "x"), "OK")
         self.assertRegex(fill("parent {{ process }} running {{ cmdline }}", "x"), "^parent (nginx|postgres|bash|python3) running (curl|cat|ls) ")
+
+    def test_checks_of_nextcloud_and_wordpress(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "apps/settings/lib/SetupChecks").mkdir(parents=True)
+            (folder / "wp-admin/includes").mkdir(parents=True)
+            (folder / "apps/settings/lib/SetupChecks/Mail.php").write_text("""
+                public function getName(): string { return $this->l10n->t('Email test'); }
+                public function run(): SetupResult {
+                    return SetupResult::warning($this->l10n->t('You haven\\'t set your email server yet.'));
+                    return SetupResult::error($this->l10n->t('PHP %1$s is deprecated since long ago', [1]));
+                }""")
+            (folder / "wp-admin/includes/class-wp-site-health.php").write_text("""
+                'label' => __( 'Your plugins are all up to date' ),
+                'status' => 'good',
+                $result['label'] = __( 'You should remove inactive plugins' );
+                'label' => __( 'Plugin Versions' ),
+                'test' => 'plugin_version',""")
+            self.assertEqual(list(gather.nextcloud(folder)), [("Email test", "You haven't set your email server yet.")])
+            self.assertEqual([title for title, _ in gather.wordpress(folder)], ["Your plugins are all up to date", "You should remove inactive plugins"])
+
+    def test_what_is_in_the_test(self):
+        check = gather.tested([{"title": "Lock Deleted", "summary": ""}, {"title": "Google BigQuery", "summary": "Some queries fail with errors"}])
+        self.assertTrue(check("Lock Deleted", ""))
+        self.assertTrue(check("Google BigQuery", "Google"))
+        self.assertTrue(check("Some queries fail with errors", ""))
+        self.assertFalse(check("Disk is full", ""))
+        self.assertFalse(check("Google BigQuery", "All the tables were lost yesterday"))
+        # The name of an app can be the summary of any alert.
+        check = gather.tested([{"title": "Could not update container", "summary": "billing"}, {"title": "Ticket reminder", "summary": "Ticket 4187"}])
+        self.assertFalse(check("Too many restarts", "billing"))
+        self.assertFalse(check("Not solved", "Ticket 12"))
+        self.assertTrue(check("Could not update container", "billing"))
+        # A long one is cut in the training texts, and has no links.
+        long = "The [server](https://example.com/a) reads files that it should not. " + "Somebody can send a request without any password. " * 9
+        self.assertTrue(gather.tested([{"title": "A flaw", "summary": long}])(gather.clean("A flaw", None, False), gather.clean(long, None, False)))
+
+    def test_words_of_a_value(self):
+        self.assertEqual(gather.fitting("Failed to read the file at {{ path }}, state {{ state }} on {{ database }}"), "Failed to read the file at {{ path }}, state {{ state }} on {{ database }}")
+        self.assertEqual(gather.fitting("Expired at {{ expiresAt }}, seen at {{ last_seen_time }}"), "Expired at {{ timestamp }}, seen at {{ timestamp_again2 }}")
+        self.assertEqual(gather.fitting("Failed in {{ storage }}, finished in {{ elapsedTime }}"), "Failed in {{ storage }}, finished in {{ duration }}")
+        self.assertEqual(gather.fitting("{{ account }} has {{ podCount }} pods, {{ hcount }} hosts and {{ report }}"), "{{ account }} has {{ count }} pods, {{ count_again2 }} hosts and {{ report }}")
+
+        self.assertEqual(gather.fitting("Replicas {{ replicaCount }} of {{ replicaCount_again2 }} ready"), "Replicas {{ count }} of {{ count_again2 }} ready")
+
+        self.assertEqual(gather.fitting("Pods {{ podCount }}, nodes {{ nodeCount }}, pods {{ podCount }}"), "Pods {{ count }}, nodes {{ count_again2 }}, pods {{ count }}")
+        self.assertEqual(gather.in_order("Copied from {{ local_path }} to {{ remote_path }}"), "Copied from {{ local_path }} to {{ local_path_again2 }}")
+        self.assertEqual(gather.in_order("State change from {{ state }} to {{ state }}"), "State change from {{ state }} to {{ state_again2 }}")
+        self.assertEqual(gather.fitting("Took {{ elapsed }}ms for {{ count }} of {{ count_again2 }}"), "Took {{ count_again3 }}ms for {{ count }} of {{ count_again2 }}")
+        # With a unit it is a number.
+        self.assertEqual(gather.fitting("Not reachable for {{ elapsed }}ms, sleeping {{ interval }} seconds, {{ age }}s old"), "Not reachable for {{ count }}ms, sleeping {{ count_again2 }} seconds, {{ count_again3 }}s old")
+        self.assertEqual(gather.fitting("Failed to restore {{ resource }}s"), "Failed to restore {{ resource }}s")
+        self.assertEqual(gather.fitting("Backup completed (start time: {{ start_time }})"), "Backup completed (start time: {{ timestamp }})")
+
+    def test_formats_of_python_and_c(self):
+        def of(code):
+            return gather.python_text(ast.parse(code, mode="eval").body, [])
+
+        self.assertEqual(of('"Backup {} at 90% of %s failed".format(name)'), "Backup {{ name }} at 90% of %s failed")
+        self.assertEqual(of('_("Copy {0} to {1}, and {0} is {{old}}").format(first, second)'), "Copy {{ first }} to {{ second }}, and {{ first }} is {old}")
+        self.assertEqual(of('f"Moved from {src.name} to {dst.name}, {src.name} is free"'), "Moved from {{ name }} to {{ name_again2 }}, {{ name }} is free")
+        self.assertEqual(gather.of_c("Node %.*s left at %d%% of %s", ["len", "name", "load", "host"]), ("Node %v left at %d%% of %v", ["name", "load", "host"]))
+
+    def test_values_of_a_server(self):
+        entry = 'MessageEntry{ "%s", { "About it", "%s", "Critical", 1, { %s }, "None.", }},'
+        with tempfile.TemporaryDirectory() as name:
+            file = Path(name) / "redfish-core/include/registries/openbmc_message_registry.hpp"
+            file.parent.mkdir(parents=True)
+            file.write_text("\n".join((
+                entry % ("Low", "%1 sensor crossed a critical low threshold going low. Reading=%2 Threshold=%3.", '"string", "number", "number",'),
+                entry % ("Added", "%1 %2 with serial number %3 was installed.", '"string", "string", "string"'),
+                entry % ("Events", "%1 events were lost.", '"number"'))))
+            self.assertEqual([text for _, text in gather.openbmc(Path(name))], [
+                "CPU1 Temp sensor crossed a critical low threshold going low. Reading=4 Threshold=5.", "Power supply PSU1 with serial number ACME0142 was installed.", "{{ count }} events were lost."])
+
+    def test_notes_of_the_ports(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "UPDATING").write_text("Read this.\n\n20261224:\n  AFFECTS: users of security/openbao\n  AUTHOR: ana@example.com\n\n  Migrate the storage\n  first.\n\n    # bao migrate\n")
+            (Path(name) / "MOVED").write_text("# comment\nwww/old|www/new|2026-01-02|Has expired: Unmaintained upstream, use www/new\nwww/a|www/b|2026-01-02|Moved to a new category\n")
+            self.assertEqual(list(gather.ports(Path(name))), [("users of security/openbao", "Migrate the storage first."), ("www/old", "Has expired: Unmaintained upstream, use www/new")])
+        self.assertEqual(kind({"source": "freebsd/freebsd-ports", "title": "www/old", "summary": "Has expired: Upstream abandoned"})[0], "end-of-support")
+
+    def test_notes_have_no_placeholders(self):
+        text = gather.plain("The output path changed from `$out` to `$out/share`, see `services.web.sites.<name>.port` and users.&lt;name&gt;.group")
+        self.assertIsInstance(text, gather.Prose)
+        self.assertEqual(gather.plain("[](#opt-services.cgit) always had the backend of snapshot-<id>"), "services.cgit always had the backend of snapshot-id")
+        self.assertEqual(gather.plain("Set {option}`a.b` to `${pkgs.zsh}` or `${shell}`"), "Set a.b to ${pkgs.zsh} or ${shell}")
+        self.assertEqual(gather.clean(text, "a", False), "The output path changed from $out to $out/share, see services.web.sites.name.port and users.name.group")
+
+    def test_notes_for_who_upgrades(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name) / "releasenotes/notes"
+            folder.mkdir(parents=True)
+            (folder / "a.yaml").write_text("upgrade:\n  - |\n    Operators must set ``[api] key`` before\n    upgrading.\n\n    More details.\nfixes:\n  - Must not be here at all, never\n")
+            self.assertEqual(list(gather.openstack(Path(name))), [("Operators must set [api] key before upgrading.", "")])
+
+    def test_attacks_of_the_network(self):
+        with tempfile.TemporaryDirectory() as name:
+            file = Path(name) / "scripts/locales/en.lua"
+            file.parent.mkdir(parents=True)
+            file.write_text("""lang = {
+  ["alert_messages"] = {
+    ["icmp"] = "%{entity} is an ICMP flooder [%{value} &gt; %{threshold} flows/sec]",
+    ["icmp_descr"] = "Trigger an alert when there is a flood",
+    ["other"] = "Nobody knows the value %{strange} here",
+  },
+  ["alerts_dashboard"] = {
+    ["syn"] = "SYN Scan Attacker",
+  },
+  ["flow_risk"] = {
+  },
+}
+""")
+            self.assertEqual([title for title, _ in gather.ntopng(Path(name))], ["app-2 is an ICMP flooder [214 > 100 flows/sec]", "SYN Scan Attacker"])
+
+    def test_line_of_a_device(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "a.xml").write_text("""<events><event><descr>Long redundancy text of its maker</descr>
+<logmsg dest="logndisplay">&lt;p>Cisco Event: redundancySwitchover trap received peer=%parm[#1]%.&lt;/p></logmsg></event>
+<event><logmsg dest="logndisplay">Link up on %parm[#1]%</logmsg></event></events>""")
+            self.assertEqual(list(gather.opennms(Path(name))), [("Cisco Event: redundancySwitchover trap received", "")])
+        self.assertEqual(gather.without_name("Standby node "), "Standby node")
+        self.assertEqual(gather.without_name("Standby lost peer = "), "Standby lost ")
+        self.assertEqual(gather.without_name("Redundant Power Supply failure: "), "Redundant Power Supply failure")
+
+    def test_log_of_a_cluster(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "A.java").write_text("""
+LOG.warn("Broker {} is dead, last seen {}",
+    brokerId, seen);
+LOG.info("Node " + id + " is dead");
+LOG.error("Failed to parse the quorum option, no quorum");
+// LOG.warn("This node lost the quorum");
+LOG.warn("Replica is lagging {}% behind the leader", lag);
+""")
+            (Path(name) / "a.c").write_text("""serverLog(LL_NOTICE, "Failover election won: "
+    "I'm the new primary after %lld ms.", (long long) elapsed);
+serverLog(LL_WARNING, "Replica %s is lagging %d%% of the limit", replica, lag);""")
+            self.assertEqual(sorted(title for title, _ in gather.cluster(Path(name))), ["Broker {{ brokerId }} is dead, last seen {{ seen }}", "Failover election won: I'm the new primary after {{ count }} ms.",
+                "Replica is lagging {{ lag }}% behind the leader", "Replica {{ replica }} is lagging {{ count }}% of the limit"])
+
+    def test_changes_of_the_images(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "docker-wiki.md").write_text("* **10.07.25:** - Rebase to Alpine 3.22. Existing users should update their [nginx](https://a.b) confs. More.\n* **01.01.20:** - Initial Release.\n")
+            self.assertEqual(list(gather.linuxserver(Path(name))), [("wiki updated", "Rebase to Alpine 3.22. Existing users should update their nginx confs.")])
+
+    def test_log_of_python(self):
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "a.py").write_text("""
+LOG.info("Backup %(name)s finished in %(elapsed)s", {"name": n, "elapsed": t})
+LOG.info("Starting the backup now")
+logger.error(f"Failed to restore {backup.name}: {e}")
+logger.error("Bad value of the option")
+logger.info("Pruned %d old backups", n)
+logger.info(f"Restored {len(files)} files")
+print("Backup finished well")
+""")
+            self.assertEqual([title for title, _ in gather.python(Path(name))], ["Backup {{ name }} finished in {{ duration }}", "Failed to restore {{ name }}: {{ error }}", "Pruned {{ count }} old backups", "Restored {{ count }} files"])
+
+    def test_first_words_of_a_release(self):
+        self.assertEqual(first_words("The Linux &amp; macOS installer works again now."), "The Linux & macOS installer works again now.")
+        self.assertEqual(first_words("!!! IMPORTANT !!! - - - - -"), "")
+        self.assertEqual(first_words("Changelog for restic 0.20.0 (2026-11-19) ======="), "")
+        self.assertEqual(first_words("!!! IMPORTANT !!! Please back up your database before upgrading to this version."), "Please back up your database before upgrading to this version.")
+        self.assertEqual(first_words("!!! IMPORTANT !!! - - - - -\n\nThis release changes the schema of the users table."), "This release changes the schema of the users table.")
+        self.assertEqual(first_words("## News\n\n![a](b.png)\n\n* a list of changes here now\n\nThis version fixes the login of **old** accounts. It is safe. More."), "This version fixes the login of old accounts. It is safe.")
+        self.assertEqual(first_words("Thanks to all of the people who helped with this"), "")
 
     def test_protection_from_ddos(self):
         for title, wanted in {"DDoS Protection is blocking a lot of requests": "attack", "DDoS Protection has started kicking in": "attack", "DDoS protection is not enabled for shop": "misconfiguration", "Network issue of the DDoS Protection Services": "unreachable"}.items():

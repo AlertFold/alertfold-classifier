@@ -2,24 +2,26 @@
 
 Reads what training/raw.py downloaded. Then it removes what isn't in English, what repeats and
 what has no meaning, and marks as taken at most LIMIT texts of each source. Last, it adds the
-formats of data/formats.toml. Nothing gets a label here.
+formats of data/formats.toml and the alerts of data/written.toml. Nothing gets a label here: only
+what we wrote says its kind.
 """
 
 import ast
 import csv
 import hashlib
-import io
+import html
 import json
 import re
-import zipfile
 from collections import Counter, defaultdict
+from string import ascii_letters, digits
 
 import yaml
 
-from common import ROOT
+from common import ROOT, only_to_test
 from fill import APPS, WORDS, fill, unfilled, values
 from formats import rows as formats
 from raw import SOURCES, is_there, place, sources_version
+from written import rows as our_own
 
 LIMIT = 800
 LENGTH = 320
@@ -509,10 +511,16 @@ def in_order(text: str) -> str:
     if found := re.search(rf"\bfrom {ONE} (?:to|->) {ONE}", text):
         numbers = [name for name in found.groups() if values(name)[0].isdigit()]
         others = [name for name in found.groups() if name not in numbers]
+        one, two = found.groups()
+        # The name of the second says that it isn't the first: "from {{ local_path }} to {{ remote_path }}".
+        if one == two:
+            return text[:found.start()] + found[0][::-1].replace(f"{{{{ {two} }}}}"[::-1], f"{{{{ {two}_again2 }}}}"[::-1], 1)[::-1] + text[found.end():]
+        if values(one) is values(two) and f"{{{{ {one}_again2 }}}}" not in text:
+            return text.replace(f"{{{{ {two} }}}}", f"{{{{ {one}_again2 }}}}")
         # Only here: what comes later can be a number of attempts.
         old, new = "", ""
         if numbers and others and values(others[0]) is APPS:
-            old, new = others[0], "count_again2"
+            old, new = others[0], "count_again2" if "_again" in numbers[0] else f"{numbers[0]}_again2"
         elif numbers and others and values(others[0]) is not WORDS["error"]:
             old, new = numbers[0], f"{others[0]}_again2"
         if old:
@@ -629,7 +637,14 @@ def pigsty(folder):
             yield title, summary
 
 
-def logs(folder):
+# Of what a program only informs about, we take the work that finished. The rest is mostly what it's about to do.
+DONE = re.compile(r"\b(success(ful(ly)?)?|succeeded|complete[d]?|finished|upgraded|updated to|installed|restored|renewed|rotated|promoted|recovered|migrated|resized|rolled back|reboot(ed|ing)|cordoned|"
+                  r"drained|pruned|verified|new version|up.to.date|expir(ed|es|ing)|approv\w+|required|deprecated|no longer supported)\b", re.I)
+# And of what it warns about, what other sources have few of: the logs of large programs are mostly errors.
+RARE = re.compile(r"\b(backup|snapshot|restore|archiv|job|task|migration|deploy|upgrad|roll(ing)? ?(out|back)|failover|replica|quorum|standby|degraded|out of sync|heartbeat|stale|not report|no data|expir|deprecat|no longer supported|reboot|restart)", re.I)
+
+
+def logs(folder, names=r"\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)"):
     """What a server warns about in its log: a format with its values, or a text and the error."""
     codes = go_files(folder)
     # Some packages, which are the files of one folder, have a warn() of their own that takes a format, without the f in its name.
@@ -637,7 +652,7 @@ def logs(folder):
     for file, code in codes.items():
         own[file.parent].update(re.findall(r"^func (?:\([^)\n]*\) )?(\w+)\(format string, \w+ \.\.\.", code, re.M))
     for file, code in codes.items():
-        for call in calls(r"(?<!\bfmt)(?<!\berrors)\.(?:\w*Warnf|\w*Errorf|\w*Warn|Error|warn|error)", code):
+        for call in calls(r"(?<!\bfmt)(?<!\berrors)" + names, code):
             given = arguments(code[call.end() - 1:])
             if not given or not re.match(GO, given[0]):
                 continue
@@ -645,6 +660,244 @@ def logs(folder):
             text = written(text, given[1:]) if call[0].endswith("f(") or call[0][1:-1] in own[file.parent] else text + ": {{ error }}" * any(part.startswith("zap.Error(") for part in given[1:])
             if says(text):
                 yield re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text.strip()), ""
+
+
+def renamed(before: str, words: str, name: str, text: str, known: dict | None = None, after: str = "") -> str:
+    """With this name for the placeholders that have one of these whole words in theirs, and are between these: "path" has no "at"."""
+    known = {} if known is None else known
+
+    def one(value):
+        parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", value[2])
+        if not any(re.fullmatch(words, part, re.I) for part in parts):
+            return value[0]
+        # Two values with the same new name aren't the same value. Those that have it already keep their number.
+        same = known.setdefault(name, {found[0]: int(found[1] or 1) for found in re.finditer(rf"\b{name}(?:_again(\d+))?\b(?= \}}\}})", text)})
+        number = same.setdefault(value[2], max(same.values(), default=0) + 1)
+        new = f"{name}_again{number}" if number > 1 else name
+        same[new] = number
+        return f"{value[1]}{{{{ {new} }}}}"
+
+    return re.sub(rf"(?i)({before})\{{\{{ (\w+) \}}\}}{after}", one, text)
+
+
+TIME = r"\w*time(?:out)?|elapsed|interval|duration|delay|age|period|ttl"
+
+
+def fitting(text: str) -> str:
+    """With names for the values that say what they are only by the words around them, like "expired at %s"."""
+    known = {}
+    # "after %d seconds" has its unit already.
+    text = renamed("", r"\w+", "count", text, known, r"(?= ?(?:[mnuµ]s|secs?|seconds?|mins?|minutes?|hours?|days?|times)\b)")
+    text = renamed("", TIME, "count", text, known, r"(?=s\b)")
+    text = renamed(r"\b(?:at|until|since|on|expir\w+:?|now:|(?:start|end|begin|stop)\w* time:?) ", r"\w*time(?:stamp)?|date|at|expir\w*|until|now|value|unix", "timestamp", text, known)
+    text = renamed(r"\b(?:after|in|within|took|for) ", TIME, "duration", text, known)
+    return renamed("", r"(?!ac|dis)\w*counts?|num|numbers?|totals?|size|redundancy|attempts?|retries|\w*code|ports?|index", "count", text, known)
+
+
+def go(folder):
+    """What a program of Go reports to Kubernetes, warns about, and says that it finished."""
+    yield from events(folder)
+    yield from ((fitting(title), summary) for title, summary in logs(folder) if RARE.search(title))
+    for title, summary in logs(folder, r"\.(?:Infof|Info|Noticef?|Printf|Successf?|info)"):
+        # What it removes because it expired is its own cleaning, and nobody has to do anything.
+        if DONE.search(title) and not re.search(r"clean|remov|delet|purg|evict", title, re.I):
+            yield fitting(title), summary
+
+
+# Something that happened to a cluster, and not a mistake in its settings or a step inside of it.
+HAPPENED = re.compile("|".join((
+    r"\b(lost|los(es|ing)|regain|gained|no longer|without|(has )?no) .{0,30}\b(quorum|leader(ship)?|master|primary|majority)\b|quorum .{0,20}\b(lost|reached|regained|not|dissolved|present)",
+    r"\b(node|broker|server|replica|standby|primary|master|follower|slave|datanode|peer|member|we|this|it|i)\b.{0,40}\b(is|was|has been|been|became|becomes?|becoming|now) (\w+ )?(elected|promoted|demoted|dead|unhealthy|unreachable|down|lost|stale|behind|lagging|disconnected|out of sync|the (new )?(leader|master|primary))",
+    r"under.?replicated|split.?brain|\bfail(ing|ed)? ?over (to|from|of|started|completed|has|is|in progress|succe)|\bfailover\b.{0,30}\b(start|complet|succe|trigger|timed out|abort|won|detected)|\belection\b.{0,30}\b(won|lost|timed out|timeout|complet|expired|fail)",
+    r"(replica|replication|follower|slave|standby|mirror)\b.{0,40}\b(lag|behind|broken|stopped|lost|disconnected|terminated|missing|dead|fall)|(connection|contact) (with|to) .{0,15}\b(master|primary|leader|replica|standby|follower)\b.{0,15}\b(lost|closed|broken)|(insufficient|not enough|fewer|too few) .{0,25}\b(replicas|nodes|bookies|members|copies)",
+    r"(missed|no|without|lost|late|overdue|expired|not (received|sent|seen|heard)|haven't \w+)( \w+){0,3} heartbeats?|heartbeats? .{0,25}\b(expired|timed out|timeout|missed|lost|too old|not received|overdue)|not (heard|received|reported|responded)\b.{0,40}\b(for|since|in|within|from)\b|(is|are|become|became|marked|as|to) (dead|stale)\b|rebuil(d|t|ding) .{0,20}(complet|finish|start)",
+)), re.I)
+INSIDE = re.compile(r"(?:^(?:failed to|could not|cannot|can't|unable to|invalid|skip|ignor|unknown|parse|usage))|(?:\b(?:option|setting|configur\w+|argument|parameter|parse|syntax|--\w+|\.conf)\b)", re.I)
+JAVA = r"\b(?:LOG|LOGGER|log|logger|\w*[lL]og(?:ger)?)\.(?:warn|error|info|warning)"
+# The functions of these programs, and of PostgreSQL its macros.
+C = r"\b(?:serverLog|log_printf|LOGSYS_\w+|log_\w+|gf_log|gf_msg\w*|gf_smsg|proxy_\w+|errmsg\w*|elog|LogAndNotifyMessage)"
+
+
+def of_c(text: str, given: list[str]) -> tuple[str, list[str]]:
+    """A format of C as written() reads them, and its values without the lengths that each * takes."""
+    given, number = list(given), 0
+
+    def one(sign):
+        nonlocal number
+        if not sign[1]:     # %%
+            return sign[0]
+        del given[number:number + sign[0].count("*")]
+        number += 1
+        return "%d" if sign[1] in "diuxX" else "%v"
+
+    return re.sub(r"%%|%[-+#\d.*]*(?:ll|l|z|h|j)?([a-zA-Z])", one, text), given
+
+
+def cluster(folder):
+    """What a program with several members says when they change, in Java or C."""
+    for file in files(folder, ".java", ".c", ".cpp"):
+        code = without_comments(file.read_text(errors="ignore"))
+        for call in calls(JAVA if file.suffix == ".java" else C, code):
+            given = arguments(code[call.end() - 1:call.end() + 3000])
+            which = next((n for n, part in enumerate(given[:6]) if part.startswith('"')), None)
+            # A text with a value in the middle, like "node " + name, or with a macro of C, isn't complete.
+            if which is None or re.sub(r'"(?:[^"\\]|\\.)*"|[\s+]' if file.suffix == ".java" else r'"(?:[^"\\]|\\.)*"|\s', "", given[which]):
+                continue
+            text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', given[which])).replace('\\"', '"').replace("\\n", " ")
+            # In Java a % is only a sign.
+            text, values = (text.replace("%", "%%").replace("{}", "%v"), given[which + 1:]) if file.suffix == ".java" else of_c(text, given[which + 1:])
+            text = " ".join(fitting(written(text, values)).split())
+            if says(text) and HAPPENED.search(text) and not INSIDE.search(text):
+                yield re.sub(r"""['"`\[](\{\{ \w+ \}\})['"`\]]""", r"\1", text), ""
+
+
+# What the values of OpenBMC are, by what is before and after each one. The first that fits.
+BMC = [(re.compile(before + "$"), re.compile(after), value) for before, after, value in (
+    ("(?i)version ", "", "{{ version }}"), ("(?i)(user|account)\\w* ", "", "{{ user }}"), ("serial number ", "", "ACME0142"), ("DIMM=", "", "A1"), ("Mode=", "", "Mirroring"),
+    ("Error=", "", "0"), ("(?:Socket|Channel|Rank|Pair|Domain|Valid|Bus|Device|Function|Sensor Bus)[=:] ?", "", "1"), ("MUX Address: ", "", "0x70"),
+    ("Power supply ", "", "PSU1"), ("fan ", "", "Fan 1"), ("Service ", "", "bmcweb.service"), ("(?i)code ?=? ", "", "0x13"), ("password attempted on ", "", "SSH"), ("uploaded to ", "", "/images"),
+    ("(?:Power|Efficiency|power): ", "", "PSU"), ("asserted: ", "", "DIMM A1"), ("connected ", "", "over USB"), ("", " sensor crossed", "CPU1 Temp"), ("", " LAN", "eth0"), ("", " firmware", "BIOS"),
+    ("", " (?:over temperature|Voltage Regulator)", "CPU1"), ("", r" %\d with serial", "Power supply"), ("", " with serial", "PSU1"), ("^", " (?:inserted|removed)", "Fan 3"))]
+# How a sensor reads that crossed its threshold: which one, and to where.
+READS = {("high", "high"): ("93", "90"), ("high", "low"): ("88", "90"), ("low", "low"): ("4", "5"), ("low", "high"): ("6", "5")}
+REASONS = ["watchdog timeout", "image verification failed", "checksum mismatch", "authentication failure"]
+
+
+def openbmc(folder):
+    """The messages of the controller of a server: a name, and a text with its values by number. The registry says which are numbers."""
+    code = (folder / "redfish-core/include/registries/openbmc_message_registry.hpp").read_text()
+    part = r'"(?:[^"\\]|\\.)*"\s*'
+    for name, text, types in re.findall(rf'MessageEntry\{{\s*"(\w+)",\s*\{{\s*(?:{part})+,\s*((?:{part})+),\s*"\w+",\s*\d+,\s*\{{([^}}]*)\}}', code):
+        text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', text))
+        types = re.findall(r'"(\w+)"', types)
+        crossed = re.search(r"(high|low) threshold going (high|low)", text)
+
+        def one(sign, text=text, types=types, crossed=crossed, name=name):
+            before, after = text[:sign.start()], text[sign.end():]
+            if crossed and before.endswith(("Reading=", "Threshold=")):
+                return READS[crossed[1], crossed[2]][before.endswith("Threshold=")]
+            known = next((value for first, then, value in BMC if first.search(before) and then.match(after)), None)
+            text_value = int(sign[1]) > len(types) or types[int(sign[1]) - 1] == "string"
+            return known or (REASONS[len(name) % len(REASONS)] if text_value else "{{ count }}")
+
+        yield name, re.sub(r"%(\d)", one, text)
+
+
+# Of the thousands of messages of devices, the ones that other sources have few of.
+FEW = re.compile(r"redundan|fail(ed)? ?over|switch ?over|take ?over|give ?back|quorum|standby|hot ?spare|heart ?beat|stale|no (data|response)|not (respond|receiv)|expir|(comm\w*|contact|connection|agent|peer|link to \w+) ?(is )?(lost|failure|timeout)|lost ?(comm|contact)|mirror ?(broken|fail)|out ?of ?sync", re.I)
+STARLINGX = {"hostname": "app-1", "host_name": "app-1", "host name": "app-1", "instance_name": "shop", "tenant_name": "ana", "tenant": "ana", "reason_text": "no space left on device", "if-name": "eth0"}
+
+
+def starlingx(folder):
+    for event in yaml.safe_load((folder / "fm-doc/fm_doc/events.yaml").read_text()).values():
+        said = event.get("Description")
+        # One text, one for each severity, or several with an OR between them.
+        for text in (said if isinstance(said, list) else said.values() if isinstance(said, dict) else re.split(r"\n\s*OR\s*\n", str(said or ""))):
+            text = re.sub(r"\[, reason = [^\]]*\]{1,2}|<by [^|]*\|[^>]*>|\n *(?:CRITICAL|MAJOR|MINOR) *@.*", "", str(text), flags=re.S)
+            text = re.sub(r"<([^<>]+)>", lambda value: STARLINGX.get(value[1].lower(), "{{ " + re.sub(r"\W+", "_", value[1]) + " }}"), text)
+            if says(text) and "x%" not in text:
+                yield in_order(" ".join(text.split())), ""
+
+
+def without_name(text: str) -> str:
+    """What is before "name=" at the end of a text. Without the sign it is a word of a sentence, and stays, like the one in "failure: "."""
+    text = text.rstrip()
+    return text[:-1].rstrip().rstrip(ascii_letters + digits + "_.-") if text.endswith("=") else text.removesuffix(":")
+
+
+def opennms(folder):
+    """Its own line about each message of a device. The long description comes from who made the device, so it stays out."""
+    for file in files(folder, ".xml"):
+        for text in re.findall(r"<logmsg[^>]*>(.*?)</logmsg>", file.read_text(errors="ignore"), re.S):
+            text = re.sub(r"<[^>]*>", " ", html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", text)))
+            # Without the values, that are numbers of parameters here, and without the name before each one.
+            *before, rest = re.split(r"%[^%\s]+%", text)
+            text = " ".join(" ".join([*map(without_name, before), rest]).split()).strip(" .,;:-")
+            if FEW.search(text):
+                yield text, ""
+
+
+def juniper(folder):
+    for file in files(folder, ".rule"):
+        for text in re.findall(r'message "([^"]+)"', file.read_text(errors="ignore")):
+            if FEW.search(text):
+                yield fitting(re.sub(r"\$([\w-]+)", lambda value: "{{ " + value[1].replace("-", "_") + " }}", text)), ""
+
+
+def proxmox_ha(folder):
+    for file in files(folder, ".pm"):
+        for text in re.findall(r"""->log\(\s*['"]\w+['"],\s*"((?:[^"\\]|\\.)+)\"""", file.read_text()):
+            text = re.sub(r"\$[@!]", "{{ error }}", text.replace("\\n", " ").replace('\\"', '"'))
+            text = re.sub(r"\$(?:self->\{)?(\w+)\}?", lambda value: {"node": "{{ node }}", "sid": "vm:101", "nodename": "{{ node }}"}.get(value[1], "{{ " + value[1] + " }}"), text)
+            if says(text) and "{" not in re.sub(r"\{\{ \w+ \}\}", "", text) and "->" not in text and text.count("(") == text.count(")"):
+                yield " ".join(text.split()), ""
+
+
+TRANSLATED = ("_", "_LW", "_LE", "_LI")     # the functions of Python around a text that can be in other languages
+
+
+def python_text(node, given: list) -> str:
+    """The text of an expression of Python, with a placeholder for each value. Empty if it isn't in the code."""
+    known = {}
+
+    def name(value, number=False) -> str:
+        """Its name. src.name and dst.name are two values, so the second has a number."""
+        said = "{{ count }}" if number or isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id in ("len", "sum") else last(value)
+        same = known.setdefault(said, {})
+        which = same.setdefault(ast.unparse(value) if isinstance(value, ast.AST) else f"value {len(same)}", len(same) + 1)
+        return said if which == 1 else said.replace(" }}", f"_again{which} }}}}")
+
+    def last(value) -> str:
+        if isinstance(value, ast.Call):
+            return last(value.args[0]) if value.args and isinstance(value.func, ast.Name) else last(value.func)
+        word = getattr(value, "attr", None) or getattr(value, "id", None) or (value.slice.value if isinstance(value, ast.Subscript) and isinstance(getattr(value.slice, "value", None), str) else "value")
+        return "{{ " + {"e": "error", "ex": "error", "exc": "error", "err": "error"}.get(word, re.sub(r"\W", "_", word)) + " }}"
+
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+            values = iter(node.args)
+            named = {word.arg: word.value for word in node.keywords} | {str(n): value for n, value in enumerate(node.args)}
+            said = node.func.value
+            if isinstance(said, ast.Call) and said.args and isinstance(said.func, ast.Name) and said.func.id in TRANSLATED:
+                said = said.args[0]
+            # A % is only a sign here, and {{ is one brace.
+            if not isinstance(said, ast.Constant) or not isinstance(said.value, str):
+                return ""
+            return re.sub(r"\{\{|\}\}|\{([^}]*)\}", lambda m: m[0][0] if m[1] is None else name(named[word]) if (word := re.match(r"\w*", m[1])[0]) in named else name(next(values, None)), said.value)
+        return python_text(node.args[0], given) if node.args and isinstance(node.func, ast.Name) and node.func.id in TRANSLATED else ""
+    if isinstance(node, ast.JoinedStr):
+        return "".join(part.value if isinstance(part, ast.Constant) else name(part.value) for part in node.values)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        return python_text(node.left, node.right.elts if isinstance(node.right, ast.Tuple) else [node.right])
+    if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+        return ""
+    values = iter(given)
+
+    def one(sign):
+        if sign[2] == "%":
+            return "%"
+        value = ast.Name(sign[1]) if sign[1] else next(values, None)
+        return name(value, sign[2] in "di")
+
+    return re.sub(r"%(?:\((\w+)\))?[-+ #\d.]*([srdifxg%])", one, node.value)
+
+
+def python(folder):
+    """What a program of Python says in its log: what it finished, and of its warnings what other sources have few of."""
+    for file in files(folder, ".py"):
+        if {"tests", "test", "testing", "example_dags"} & set(file.relative_to(folder).parts):
+            continue
+        try:
+            tree = ast.parse(file.read_text())
+        except (SyntaxError, UnicodeDecodeError):     # a template, or Python 2
+            continue
+        for call in ast.walk(tree):
+            if isinstance(call, ast.Call) and call.args and isinstance(call.func, ast.Attribute) and re.search(r"log", ast.unparse(call.func.value), re.I):
+                level = call.func.attr
+                if level in ("warning", "warn", "error", "critical", "exception", "info"):
+                    text = " ".join(python_text(call.args[0], call.args[1:]).split())
+                    if says(text) and (DONE if level == "info" else RARE).search(text):
+                        yield in_order(fitting(re.sub(r"""['"`](\{\{ \w+ \}\})['"`]""", r"\1", text))), ""
 
 
 def strimzi(folder):
@@ -709,6 +962,52 @@ def firewall(folder):
                 yield text, ""
 
 
+ADDRESS = WORDS["ip"][0]
+# What the names of ntopng's values mean, for fill.py. The ones about more than a limit are together, so that they fit.
+NTOPNG = {"attacker": "198.51.100.77", "victim": "app-1", "entity": "app-2", "host": "app-2", "ip": ADDRESS, "numeric_ip": ADDRESS, "device": "edge-1", "port": "443", "iface": "eth0",
+          "num_victims": "14", "domains": "37", "proto": "SMB", "l7_proto": "SMB", "service": "dns", "mac": "02:42:0a:14:00:15", "op": ">", "threshold_sign": ">", "value": "214", "threshold": "100",
+          "value_cli": "214", "dyn_threshold_cli": "100", "value_srv": "160", "dyn_threshold_srv": "100", "ratio": "64", "score": "180", "attack": "SYN", "url": ""}
+
+
+def ntopng(folder):
+    """What a network monitor sends, from its English texts."""
+    code = (folder / "scripts/locales/en.lua").read_text()
+    for section in ("alert_messages", "alerts_dashboard", "flow_risk"):
+        for name, text in re.findall(r'^    \["(\w+)"\] = "((?:[^"\\]|\\.)*)"', code.split(f'\n  ["{section}"] = {{\n', 1)[1].split("\n  }", 1)[0], re.M):
+            # The explanation of a check, and the words of its page, aren't what it sends.
+            if re.search(r"(?<!alert)_descr$|_description$|title$|_help$", name) or re.match(r"Trigger|Checks? |Enable|Do you|Please|Detects", text):
+                continue
+            text = re.sub(r"<[^>]*>", "", text.replace('\\"', '"').replace("%%", "%")).replace("&gt;", ">").replace("&lt;", "<")
+            text = re.sub(r"%\{(\w+)\}", lambda value: NTOPNG.get(value[1], value[0]), text)
+            if "%{" not in text and len(text.split()) > 2:
+                yield " ".join(text.split()), ""
+
+
+def phpids(folder):
+    for rule in json.loads((folder / "lib/IDS/default_filter.json").read_text())["filters"]["filter"]:
+        yield rule["description"], ""
+
+
+def naxsi(folder):
+    for file in files(folder, ".rules"):
+        for text in re.findall(r'^[^#\n]*"msg:([^"]+)"', file.read_text(), re.M):
+            # It has also copied rules of the OWASP CRS, that we take from there.
+            if len(text.split()) > 2 and "CRS" not in text:
+                yield text, ""
+
+
+def zeek(folder):
+    for file in files(folder, ".zeek"):
+        code = file.read_text()
+        for call in re.finditer(r"\b(?:msg|message)\s*=\s*fmt\(", code):
+            given = arguments(code[call.end() - 1:])
+            if given and re.fullmatch(r'"(?:[^"\\]|\\.)*"', given[0]):
+                text = re.sub(r"%[\d.]*([a-zA-Z])", lambda sign: "%d" if sign[1] in "dfx" else "%v", given[0][1:-1].replace('\\"', '"'))
+                text = renamed("", r"src|orig|scanner|attacker\w*", "attacker", fitting(written(text, given[1:]))).replace("{{ attacker }}", "198.51.100.77")
+                if says(text):
+                    yield text, ""
+
+
 # Fields of an event that Falco puts inside of a sentence.
 FIELDS = {"%fd.name": "{{ file }}", "%proc.name": "{{ process }}", "%proc.pname": "{{ process }}", "%proc.aname": "{{ process }}", "%proc.cmdline": "{{ cmdline }}"}
 
@@ -745,6 +1044,115 @@ def sonarr(folder):
     for name, text in json.loads((folder / "src/NzbDrone.Core/Localization/Core/en.json").read_text()).items():
         if "HealthCheck" in name and says(text):
             yield named(text), ""
+
+
+def nextcloud(folder):
+    for file in sorted((folder / "apps/settings/lib/SetupChecks").glob("*.php")):
+        text = file.read_text()
+        name = re.search(r"function getName\(\)[^{]*\{\s*return \$this->l10n->t\('([^']+)'", text)
+        for said in re.findall(r"->t\(\s*'((?:[^'\\]|\\.)+)'", text.split("function run(")[-1]) if name else ():
+            # Without its value, "PHP %1$s is deprecated" or "between {start} and {end}" says too little.
+            if not re.search(r"%|\{\w+\}", said) and len(said.split()) > 3:
+                yield name[1], said.replace("\\'", "'")
+
+
+def ports(folder):
+    for entry in re.split(r"^\d{8}:\n", (folder / "UPDATING").read_text(errors="ignore"), flags=re.M)[1:]:
+        head, _, text = entry.partition("\n\n")
+        who = re.search(r"AFFECTS:\s*(.+?)(?=\n\s*AUTHOR|\Z)", head, re.S)
+        # The first paragraph says what changed or what to do. The others are mostly commands.
+        if who and (said := " ".join(text.split("\n\n")[0].split())):
+            yield " ".join(who[1].split()), Prose(re.sub(r"\$\{?(PREFIX|LOCALBASE)\}?", "/usr/local", said))
+    # Why a program was removed: some, or there would be few of the notes above among those that we take.
+    gone = {}
+    for line in (folder / "MOVED").read_text().splitlines():
+        port, _, _, why = (line.split("|") + ["", "", ""])[:4]
+        if ENDED.search(why) and len(why.split()) > 3:
+            gone.setdefault(same("", why), (port, why))
+    yield from sorted(gone.values(), key=lambda row: hashlib.sha256(" ".join(row).encode()).hexdigest())[:400]
+
+
+ENDED = re.compile(r"\beol|end.of.(life|support)|support (has )?(end|ceas)|(un|not |no longer )(maintain|support)|deprecat|abandon|obsolete|discontinu|dead upstream|archived", re.I)
+# Of the notes about a new version, the ones for who runs the program: what to do, what changed its version, and what ends.
+FOR_ADMINS = re.compile(r"\b(must|should|have to|needs? to|please|required?|manual\w*|migrat\w+|recommended|before upgrading|(updated|upgraded|bumped) (to|from))\b|" + ENDED.pattern, re.I)
+
+
+class Prose(str):
+    """What somebody wrote for people. It has no placeholders: a $out or {id} is part of it."""
+
+
+def plain(text: str) -> Prose:
+    """A note without the signs of Markdown and reStructuredText."""
+    # "sites.<name>.port" is an option, and <name> not a tag.
+    text = re.sub(r"(?<=[./-])<([\w-]+)>|<([\w-]+)>(?=[./-]\w)", lambda part: part[1] or part[2], html.unescape(text))
+    # NixOS fills in the text of these links.
+    text = re.sub(r"\[\]\(#opt-([^)\s]+)\)", r"\1", text)
+    text = re.sub(r"(?<!\$)\{\w+\}(?=`)|:[\w:]+:(?=`)|\[\]\([^)]*\)", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
+    return Prose(" ".join(re.sub(r"[`*]+_*", "", re.sub(r"`([^`<]+)<[^>`]*>`_*", lambda link: link[1].rstrip(), text)).split()))
+
+
+def notes(texts):
+    for text in map(plain, texts):
+        if 5 <= len(text.split()) and len(text) <= 400 and not text.endswith(":") and FOR_ADMINS.search(text):
+            yield text, ""
+
+
+def openstack(folder):
+    """What its teams tell who upgrades, and for some projects what the program writes in its log."""
+    for file in files(folder / "releasenotes", ".yaml"):
+        found = yaml.safe_load(file.read_text()) or {}
+        for part in ("upgrade", "deprecations", "critical"):
+            said = found.get(part) or []
+            # The first paragraph. The others are examples and details.
+            yield from notes(re.split(r"\n\s*\n|::", text)[0] for text in ([said] if isinstance(said, str) else said) if isinstance(text, str))
+    yield from python(folder)
+
+
+def nixos(folder):
+    for file in files(folder, ".md"):
+        yield from notes(found[1] for found in re.finditer(r"^- (.*(?:\n  .*\S.*)*)", file.read_text(), re.M))
+
+
+def linuxserver(folder):
+    """What changed in each image, which its users see after an update."""
+    for file in files(folder, ".md"):
+        for text in re.findall(r"^\* \*\*[\d.]+:?\*\*:?(.+)", file.read_text(), re.M):
+            # Two sentences: the rest are details.
+            said = " ".join(re.split(r"(?<=[.!?])\s+(?=[A-Z])", plain(text.strip().removeprefix("-")))[:2])
+            if len(said.split()) > 3 and not re.search(r"initial release|deprecat", said, re.I):
+                yield file.stem.removeprefix("docker-") + " updated", Prose(said)
+
+
+def hive(folder):
+    """The reasons that it finds in the log of an installation that failed, and what it says itself."""
+    text = (folder / "config/configmaps/install-log-regexes-configmap.yaml").read_text()
+    for reason, message in re.findall(r"installFailingReason: *(\S+)\n\s*installFailingMessage: *(.+)", text):
+        yield reason, message.strip("\"' ")
+    yield from go(folder)
+
+
+def releases(license: str):
+    """What the feed of a project sends when there is a new version."""
+    def read(_):
+        for row in map(json.loads, (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()):
+            if row["license"] == license and not only_to_test(row["repo"]):
+                name = row["repo"].split("/")[1]
+                yield row["tag"] if name.lower() in row["tag"].lower() else f"{name} {row['tag']}", Prose(row["text"])
+    return read
+
+
+def release_sources() -> list[dict]:
+    """One for each license, because each text has the one of its project."""
+    found = {json.loads(line)["license"] for line in (ROOT / "data/raw/release-notes.jsonl").read_text().splitlines()}
+    return [{"name": "release-notes", "group": "Updates", "use": "alerts", "license": license, "read": releases(license)} for license in sorted(found)]
+
+
+def wordpress(folder):
+    text = (folder / "wp-admin/includes/class-wp-site-health.php").read_text()
+    # Only the results: the names of the checks are labels too, but have no status.
+    for said in re.findall(r"\$result\['label'\] += __\( '((?:[^'\\]|\\.)+)'|'label' +=> __\( '((?:[^'\\]|\\.)+)' \),\s*'status'", text):
+        said = said[0] or said[1]
+        yield said.replace("\\'", "'"), ""
 
 
 # Values that only make sense together.
@@ -814,17 +1222,6 @@ def cve(folder):
                 yield row["CVE-ID"], row["DESCRIPTION"]
 
 
-def reports(folder):
-    with zipfile.ZipFile(folder / "data.zip") as archive:
-        for name in ("aws", "azure", "gcp"):
-            for row in csv.DictReader(io.TextIOWrapper(archive.open(f"2_clean_data/{name}.csv"), "utf-8")):
-                text = row.get("external_description") or row["description"]
-                heading = re.search(r"<h3[^>]*>(.*?)</h3>", text, re.S)
-                title = re.sub(r"\[RESOLVED\]|\(Tracking ID.*?\)", "", row.get("status") or (heading[1] if heading else "")).strip()
-                first = re.sub(r"<[^>]+>|&nbsp;", " ", text[heading.end():] if heading else text)
-                yield title or first, row.get("service") or row.get("service_name") or "Azure"
-
-
 def both(folder):
     yield from prometheus(folder)
     yield from events(folder)
@@ -838,9 +1235,15 @@ OTHERS = {
     "panther-labs/panther-analysis": fields("DisplayName", "Description", ".yml"), "crowdsecurity/hub": crowdsec,
     "chainguard-dev/osquery-defense-kit": osquery, "truenas/middleware": truenas, "home-assistant/core": home_assistant,
     "systemd/systemd": systemd, "status-pages": table("incidents.csv", "title", "vendor"),
-    "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve, "cloud-incident-reports": reports,
+    "world-outages-ledger": table("events.csv", "title", "provider"), "cve": cve,
     "prowler-cloud/prowler": prowler, "Checkmarx/kics": kics, "aquasecurity/trivy-checks": trivy, "coreruleset/coreruleset": firewall, "librenms/librenms": librenms, "falcosecurity/rules": falco, "percona/pmm": percona,
-    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr,
+    "strimzi/strimzi-kafka-operator": strimzi, "nats-io/nats-server": logs, "pgsty/pigsty": pigsty, "etcd-io/etcd": logs, "Sonarr/Sonarr": sonarr, "Radarr/Radarr": sonarr, "Lidarr/Lidarr": sonarr, "Prowlarr/Prowlarr": sonarr, "Readarr/Readarr": sonarr, "freebsd/freebsd-ports": ports, "NixOS/nixpkgs": nixos, "openbmc/bmcweb": openbmc, "starlingx/fault": starlingx, "OpenNMS/opennms": opennms, "Juniper/healthbot-rules": juniper, "proxmox/pve-ha-manager": proxmox_ha, "ntop/ntopng": ntopng, "PHPIDS/PHPIDS": phpids, "wargio/naxsi": naxsi, "zeek/zeek": zeek,
+    **dict.fromkeys(("apache/kafka", "apache/zookeeper", "apache/cassandra", "apache/hbase", "apache/hadoop", "apache/ozone", "apache/druid", "apache/pinot", "apache/rocketmq", "apache/bookkeeper", "apache/doris", "valkey-io/valkey", "corosync/corosync", "EnterpriseDB/repmgr", "hapostgres/pg_auto_failover", "sysown/proxysql", "postgres/postgres", "gluster/glusterfs"), cluster),
+    "linuxserver/docker-documentation": linuxserver, "openshift/hive": hive, "saltstack/salt": python, "blakeblackshear/frigate": python, "freeipa/freeipa": python,
+    **dict.fromkeys(("cilium/cilium", "rancher/rancher", "operator-framework/operator-lifecycle-manager", "kubernetes-sigs/cluster-api"), go),
+    "apache/airflow": python, "EnterpriseDB/barman": python,
+    **dict.fromkeys(("seaweedfs/seaweedfs", "kubevirt/kubevirt", "velero-io/velero", "argoproj/argo-cd", "goharbor/harbor", "kubernetes-csi/external-snapshotter", "vitessio/vitess", "k3s-io/k3s"), go),
+    **{f"openstack/{name}": openstack for name in ("cinder", "nova", "neutron", "keystone", "glance", "ironic", "octavia", "manila", "kolla-ansible", "openstack-ansible")}, "nextcloud/server": nextcloud, "WordPress/WordPress": wordpress,
     "YunoHost/yunohost": yunohost, "mail-in-a-box/mailinabox": mail_server, "discourse/discourse": discourse, "cloudnative-pg/cloudnative-pg": both,
 }
 
@@ -892,7 +1295,7 @@ MOVED = re.compile(r"\W*As part of content migration", re.I)
 
 
 def clean(text: str, key: str | None, template: bool = True) -> str:
-    text = re.sub(r"</[^>]*>(?=[.,;:!?)])", "", text.replace("\\n", " "))
+    text = re.sub(r"</[^>]*>(?=[.,;:!?)])", "", re.sub(r"\\n|\\t(?=[\d\s{%])", " ", text))
     text = re.sub(r"<(?!https?:)[a-zA-Z/][^>]*>|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or " ", text)
     if MOVED.match(text):
         return ""
@@ -922,20 +1325,41 @@ def same(title: str, summary: str) -> str:
     return re.sub(r"[\W\d_]+", "", re.sub(r"\b[\w-]*\d[\w.:-]*\b", "", f"{title} {summary}")).lower()
 
 
+def tested(held: list[dict]):
+    """Whether an alert says the same as one of the test."""
+    # Without the empty ones: nearly half of the alerts have no summary, and they aren't the same because of that.
+    # As they are, and as they would be in the training texts: shorter, and without links.
+    def of_words(summary):     # "shop" or "Ticket 4187" can be the summary of any alert
+        return len(re.findall(r"[^\W\d_]{2,}", summary)) > 2
+
+    held = held + [{"title": clean(row["title"], None, False), "summary": clean(row["summary"], None, False)} for row in held]
+    whole = {same(row["title"], row["summary"]) for row in held} | {same(row["summary"], "") for row in held if of_words(row["summary"])}
+    titles = {same(row["title"], "") for row in held}
+    whole.discard("")
+
+    def check(title: str, summary: str) -> bool:
+        shapes = {same(title, summary), same(title, "")} | ({same(summary, "")} if of_words(summary) else set())
+        # An equal title is the same alert only if the summary says nothing more than a name.
+        return bool(shapes & whole) or len(summary.split()) < 3 and same(title, "") in titles
+    return check
+
+
 def main():
     old = [s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "alerts" and not is_there(s)]
     if old:
         raise SystemExit(f"Run raw.py first. Not what data/sources.toml asks for: {', '.join(old)}")
     # Without it, rough.py doesn't count: the texts aren't complete until the end.
     (ROOT / "data/texts.version").unlink(missing_ok=True)
-    reasons, counts, rows, seen = Counter(), defaultdict(Counter), [], set()
-    for source in SOURCES["repository"] + SOURCES["dataset"]:
-        if source["use"] != "alerts" or not (read := OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
+    reasons, counts, kept, seen = Counter(), defaultdict(Counter), defaultdict(list), set()
+    in_test = tested([json.loads(line) for line in (ROOT / "data/heldout.jsonl").read_text().splitlines()])
+    for source in SOURCES["repository"] + SOURCES["dataset"] + release_sources():
+        if source["use"] != "alerts" or not (read := source.get("read") or OTHERS.get(source["name"]) or {"Prometheus rules": prometheus, "Kubernetes events": events}.get(source["group"])):
             continue
         # Detections and incidents have no placeholders: what looks like one is part of the text.
-        template, mine = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco, []
+        templates = source["group"] not in ("Security detections", "Incidents", "Vulnerabilities") or read is falco
         for title, summary in read(place(source)):
             counts[source["name"]]["found"] += 1
+            template = templates and not isinstance(title, Prose) and not isinstance(summary, Prose)
             key = f"{source['name']}/{title}/{summary}"
             # Two rules with the same template are the same alert, whatever we fill in. So are two with the same result.
             shapes = {same(clean(title, None, template), clean(summary, None, template))}
@@ -944,24 +1368,35 @@ def main():
             whole = f"{title} {summary}"
             words = re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", whole).lower())
             why = ("no title" if not re.search(r"[^\W\d_]", title) else "no meaning" if len(set(words)) < 2 else "placeholders" if template and unfilled(whole)
-                   else "not English" if not english(whole) else "repeated" if shapes & seen else None)
+                   else "in the test" if in_test(title, summary) else "not English" if not english(whole) else "repeated" if shapes & seen else None)
             if why:
                 reasons[why] += 1
                 continue
             seen |= shapes
             digest = hashlib.sha256(key.encode()).hexdigest()
-            mine.append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
-        counts[source["name"]]["kept"] = len(mine)
+            kept[source["name"]].append({"id": digest[:12], "source": source["name"], "license": source["license"], "title": title, "summary": "" if summary == title else summary})
+    rows = []
+    # By name, because the notes of releases are there once for each license.
+    for name, mine in kept.items():
         # By the digest: the same ones each time, from anywhere in the source.
         rows += [r | {"taken": number < LIMIT} for number, r in enumerate(sorted(mine, key=lambda r: r["id"]))]
-        counts[source["name"]]["taken"] = min(len(mine), LIMIT)
-    made = formats()
-    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made))
+        counts[name] |= {"kept": len(mine), "taken": min(len(mine), LIMIT)}
+    made = [row for row in formats() if not in_test(row["title"], row["summary"])]
+    # What we wrote also passes the same checks.
+    ours = our_own(lambda title, summary: not in_test(title, summary) and english(f"{title} {summary}") and same(title, summary) not in seen and not seen.add(same(title, summary)))
+    # Whatever is added here later: nothing of the test trains.
+    if leaked := [row["title"] for row in rows + made + ours if in_test(row["title"], row["summary"])]:
+        raise SystemExit(f"In the test too: {'; '.join(leaked[:9])}")
+    # A source without texts would be on the page for nothing.
+    if empty := {s["name"] for s in SOURCES["repository"] + SOURCES["dataset"] if s["use"] == "alerts"} - {r["source"] for r in rows + made}:
+        raise SystemExit(f"No texts from {', '.join(sorted(empty))}. Write a reader, or take it out of data/sources.toml")
+    (ROOT / "data/texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + made + ours))
     (ROOT / "data/texts.version").write_text(sources_version() + "\n")
     for name, count in counts.items():
         print(f"{name:45} {count['found']:7} found {count['kept']:6} kept {count['taken']:5} taken")
     print(len(rows), "texts,", sum(r["taken"] for r in rows), "taken. Left out:", dict(reasons))
     print("And", len(made), "texts from", len({r["format"] for r in made}), "formats of data/formats.toml")
+    print("And", len(ours), "of data/written.toml")
 
 
 if __name__ == "__main__":

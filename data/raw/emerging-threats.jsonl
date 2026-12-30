@@ -1,0 +1,294 @@
+{"sid": 2009780, "class": "attempted-recon", "message": "ET WEB_SPECIFIC_APPS Joomla Full Path Disclosure -- content.php"}
+{"sid": 2025846, "class": "attempted-recon", "message": "ET WEB_SPECIFIC_APPS Microhard Systems 3G/4G Cellular Ethernet and Serial Gateway - Configuration Download"}
+{"sid": 2010794, "class": "attempted-recon", "message": "ET WEB_SERVER DFind w00tw00t GET-Requests"}
+{"sid": 2015484, "class": "attempted-recon", "message": "ET SCAN w3af User-Agent 2"}
+{"sid": 2026464, "class": "attempted-recon", "message": "ET SCAN Hello Peppa! Scan Activity"}
+{"sid": 2011027, "class": "attempted-recon", "message": "ET SCAN w3af Scan In Progress ARGENTINA Req Method"}
+{"sid": 2013054, "class": "attempted-recon", "message": "ET USER_AGENTS PyCurl Suspicious User Agent Outbound"}
+{"sid": 2008640, "class": "attempted-recon", "message": "ET SCAN SIP erase_registrations/add registrations attempt"}
+{"sid": 2010953, "class": "attempted-recon", "message": "ET SCAN Skipfish Web Application Scan Detected"}
+{"sid": 2008417, "class": "attempted-recon", "message": "ET SCAN Wapiti Web Server Vulnerability Scan"}
+{"sid": 2013173, "class": "attempted-recon", "message": "ET USER_AGENTS Atomic_Email_Hunter User-Agent Inbound"}
+{"sid": 2008609, "class": "attempted-recon", "message": "ET SCAN Sivus VOIP Vulnerability Scanner SIP Scan"}
+{"sid": 2024917, "class": "attempted-recon", "message": "ET EXPLOIT AVTECH Unauthenticated Command Injection in DVR Devices"}
+{"sid": 2072752, "class": "attempted-recon", "message": "ET ACTIVEX OpenSSH Vulnerable Version Banner Observed (CVE-2026-123158)"}
+{"sid": 2011142, "class": "attempted-recon", "message": "ET WEB_SERVER PHP Easteregg Information-Disclosure (php-logo)"}
+{"sid": 2009555, "class": "attempted-recon", "message": "ET SCAN Absinthe SQL Injection Tool HTTP Header Detected"}
+{"sid": 2011089, "class": "attempted-recon", "message": "ET SCAN DavTest WebDav Vulnerability Scanner Default User Agent Detected"}
+{"sid": 2009481, "class": "attempted-recon", "message": "ET SCAN Grendel-Scan Web Application Security Scan Detected"}
+{"sid": 2017162, "class": "attempted-recon", "message": "ET SCAN SipCLI VOIP Scan"}
+{"sid": 2025845, "class": "attempted-recon", "message": "ET WEB_SPECIFIC_APPS Microhard Systems 3G/4G Cellular Ethernet and Serial Gateway - Configuration Download"}
+{"sid": 2009485, "class": "attempted-recon", "message": "ET WEB_SERVER /etc/shadow Detected in URI"}
+{"sid": 2030576, "class": "attempted-recon", "message": "ET EXPLOIT Possible SAP NetWeaver CVE-2020-6287 Probe"}
+{"sid": 2011030, "class": "attempted-recon", "message": "ET SCAN Netsparker Scan in Progress"}
+{"sid": 2012726, "class": "attempted-recon", "message": "ET SCAN OpenVAS User-Agent Inbound"}
+{"sid": 2053042, "class": "attempted-recon", "message": "ET WEB_SPECIFIC_APPS Apache Flink Arbitrary File Read Attempt (CVE-2020-17519)"}
+{"sid": 2015527, "class": "network-scan", "message": "ET WEB_SERVER Fake Googlebot UA 2 Inbound"}
+{"sid": 2072829, "class": "network-scan", "message": "ET HUNTING Java4Shell POC User-Agent Observed (CVE-2026-114938)"}
+{"sid": 2001972, "class": "network-scan", "message": "ET SCAN Behavioral Unusually fast Terminal Server Traffic Potential Scan or Infection (Inbound)"}
+{"sid": 2068436, "class": "network-scan", "message": "ET HUNTING Fortigate Forticlient EMS Multi-Tennant Fingerprinting Attempt"}
+{"sid": 2007802, "class": "network-scan", "message": "ET SCAN Grim's Ping ftp scanning tool"}
+{"sid": 2019876, "class": "network-scan", "message": "ET SCAN SSH BruteForce Tool with fake PUTTY version"}
+{"sid": 2036252, "class": "network-scan", "message": "ET SCAN RDP Connection Attempt from Nmap"}
+{"sid": 2029054, "class": "network-scan", "message": "ET SCAN Zmap User-Agent (Inbound)"}
+{"sid": 2048464, "class": "network-scan", "message": "ET FTP Vulnerable WS_FTP Version in FTP Banner Response (CVE-2023-40044)"}
+{"sid": 2025461, "class": "network-scan", "message": "ET SCAN NYU Internet Census UA Inbound"}
+{"sid": 2020853, "class": "network-scan", "message": "ET SCAN H.323 Scanning device"}
+{"sid": 2017615, "class": "network-scan", "message": "ET SCAN NETWORK Outgoing Masscan detected"}
+{"sid": 2015023, "class": "network-scan", "message": "ET WEB_SERVER IIS 8.3 Filename With Wildcard (Possible File/Dir Bruteforce)"}
+{"sid": 2010686, "class": "network-scan", "message": "ET SCAN ICMP =XXXXXXXX Likely Precursor to Scan"}
+{"sid": 2031505, "class": "network-scan", "message": "ET SCAN WordPress Scanner Performing Multiple Requests to Windows Live Writer XML"}
+{"sid": 2032091, "class": "network-scan", "message": "ET SCAN DNS Query for allports.exposed"}
+{"sid": 2054452, "class": "network-scan", "message": "ET ADWARE_PUP IP Scanner Tool Update Request (GET)"}
+{"sid": 2017616, "class": "network-scan", "message": "ET SCAN NETWORK Incoming Masscan detected"}
+{"sid": 2010954, "class": "network-scan", "message": "ET SCAN crimscanner User-Agent detected"}
+{"sid": 2005689, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Rialto SQL Injection Attempt -- listfull.asp ID INSERT"}
+{"sid": 2007369, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Link Exchange Lite SQL Injection Attempt -- search.asp UNION SELECT"}
+{"sid": 2012881, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS e107 permLink Parameter Remote File inclusion Attempt"}
+{"sid": 2012437, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS WordPress Zotpress citation Parameter Cross Site Scripting Attempt"}
+{"sid": 2006786, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Aspee and Dogantepe Ziyaretci Defteri SQL Injection Attempt -- giris.asp kullanici DELETE"}
+{"sid": 2004500, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Savas Guestbook SQL Injection Attempt -- add2.php country UNION SELECT"}
+{"sid": 2005877, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS E-SMARTCART SQL Injection Attempt -- productdetail.asp product_id SELECT"}
+{"sid": 2011058, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Oracle E-Business Suite Financials jtfwcpnt.jsp DELETE FROM SQL Injection Attempt"}
+{"sid": 2011377, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS SaurusCMS com_del.php class_path Parameter Remote File Inclusion Attempt"}
+{"sid": 2005917, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS PHP-Update SQL Injection Attempt -- guestadd.php newwebsite ASCII"}
+{"sid": 2005243, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS webSPELL SQL Injection Attempt -- gallery.php picID ASCII"}
+{"sid": 2013984, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Zabbix popup.php  SELECT FROM SQL Injection Vulnerability"}
+{"sid": 2004346, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS X-Ice News System SQL Injection Attempt -- devami.asp id DELETE"}
+{"sid": 2004007, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS ol bookmarks SQL Injection Attempt -- index.php id INSERT"}
+{"sid": 2005680, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Nicola Asuni All In One Control Panel (AIOCP) SQL Injection Attempt -- cp_functions_downloads.php download_category UPDATE"}
+{"sid": 2011059, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Oracle E-Business Suite Financials jtfwcpnt.jsp UNION SELECT SQL Injection Attempt"}
+{"sid": 2007367, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Link Exchange Lite SQL Injection Attempt -- linkslist.asp psearch UPDATE"}
+{"sid": 2007220, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS 8pixel.net simpleblog SQL Injection Attempt -- edit.asp id DELETE"}
+{"sid": 2004154, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS JGBBS SQL Injection Attempt -- search.asp title INSERT"}
+{"sid": 2004192, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS phpx SQL Injection Attempt -- print.php news_id ASCII"}
+{"sid": 2004829, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Bookmark4U SQL Injection Attempt -- config.php sqlcmd UNION SELECT"}
+{"sid": 2005108, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS ASP EDGE SQL Injection Attempt -- artreplydelete.asp username DELETE"}
+{"sid": 2005269, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS Easebay Resources Paypal Subscription Manager SQL Injection Attempt -- memberlist.php keyword UNION SELECT"}
+{"sid": 2006515, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS PHPAccounts SQL Injection Attempt -- index.php Outgoing_Type_ID UPDATE"}
+{"sid": 2004331, "class": "web-application-attack", "message": "ET WEB_SPECIFIC_APPS BP Blog SQL Injection Attempt -- default.asp layout SELECT"}
+{"sid": 2014141, "class": "attempted-dos", "message": "ET DOS LOIC Javascript DDoS Outbound"}
+{"sid": 2021172, "class": "attempted-dos", "message": "ET DOS Possible Sentinal LM Amplification attack (Request) Inbound"}
+{"sid": 2019102, "class": "attempted-dos", "message": "ET DOS Possible SSDP Amplification Scan in Progress"}
+{"sid": 2012150, "class": "attempted-dos", "message": "ET WEB_SERVER PHP Large Subnormal Double Precision Floating Point Number PHP DoS in URI"}
+{"sid": 2021171, "class": "attempted-dos", "message": "ET DOS Possible Sentinal LM Amplification attack (Response) Inbound"}
+{"sid": 2019018, "class": "attempted-dos", "message": "ET DOS Possible NTP DDoS Inbound Frequent Un-Authed PEER_LIST_SUM Requests IMPL 0x03"}
+{"sid": 2021170, "class": "attempted-dos", "message": "ET DOS Possible Sentinal LM  Application attack in progress Outbound (Response)"}
+{"sid": 2019346, "class": "attempted-dos", "message": "ET DOS Terse HTTP GET Likely LOIC"}
+{"sid": 2059017, "class": "attempted-dos", "message": "ET EXPLOIT Microsoft LDAP Referral Response Inbound (CVE-2024-49113)"}
+{"sid": 2019013, "class": "attempted-dos", "message": "ET DOS Likely NTP DDoS In Progress PEER_LIST_SUM Response to Non-Ephemeral Port IMPL 0x03"}
+{"sid": 2019348, "class": "attempted-dos", "message": "ET DOS Terse HTTP GET Likely AnonMafiaIC DDoS tool"}
+{"sid": 2019347, "class": "attempted-dos", "message": "ET DOS HTTP GET AAAAAAAA Likely FireFlood"}
+{"sid": 2023831, "class": "attempted-dos", "message": "ET DOS Excessive Large Tree Connect Response"}
+{"sid": 2029984, "class": "attempted-dos", "message": "ET WEB_CLIENT Possible Apache DDos UA Observed (DDos Apache) Inbound"}
+{"sid": 2061256, "class": "attempted-dos", "message": "ET WEB_SPECIFIC_APPS SonicWall SonicOS Unauthenticated Stack-Based Buffer Overflow (CVE-2023-0656) M2"}
+{"sid": 2025849, "class": "attempted-dos", "message": "ET WEB_SPECIFIC_APPS Microhard Systems 3G/4G Cellular Ethernet and Serial Gateway - Process Kill"}
+{"sid": 2027963, "class": "attempted-dos", "message": "ET WEB_CLIENT Great Cannon DDoS JS M3"}
+{"sid": 2003194, "class": "attempted-dos", "message": "ET VOIP Multiple Unauthorized SIP Responses TCP"}
+{"sid": 2017918, "class": "attempted-dos", "message": "ET DOS Possible NTP DDoS Inbound Frequent Un-Authed MON_LIST Requests IMPL 0x02"}
+{"sid": 2019019, "class": "attempted-dos", "message": "ET DOS Possible NTP DDoS Inbound Frequent Un-Authed PEER_LIST_SUM Requests IMPL 0x02"}
+{"sid": 2027964, "class": "attempted-dos", "message": "ET WEB_CLIENT Great Cannon DDoS JS M4"}
+{"sid": 2003193, "class": "attempted-dos", "message": "ET VOIP REGISTER Message Flood TCP"}
+{"sid": 2012151, "class": "attempted-dos", "message": "ET WEB_SERVER PHP Large Subnormal Double Precision Floating Point Number PHP DoS Inbound"}
+{"sid": 2012926, "class": "attempted-dos", "message": "ET WEB_SERVER Apache APR apr_fnmatch Stack Overflow Denial of Service"}
+{"sid": 2009700, "class": "attempted-dos", "message": "ET VOIP Multiple Unauthorized SIP Responses UDP"}
+{"sid": 2023568, "class": "attempted-admin", "message": "ET EXPLOIT CVE-2016-3210 Exploit Observed ITW M1 Nov 30"}
+{"sid": 2027376, "class": "attempted-admin", "message": "ET EXPLOIT Eir D1000 Remote Command Injection Attempt Outbound"}
+{"sid": 2066750, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS TrendNet formWsc peerPin Parameter Command Injection Attempt (CVE-2025-15139)"}
+{"sid": 2065888, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS FLIR setDateTime Command Injection Attempt (CVE-2025-5126)"}
+{"sid": 2032905, "class": "attempted-admin", "message": "ET EXPLOIT [FIREEYE] Suspicious Pulse Secure HTTP Request (CVE-2021-22893) M2"}
+{"sid": 2033751, "class": "attempted-admin", "message": "ET EXPLOIT Possible Pulse Secure VPN RCE Chain Stage 2 Inbound - Upload Malicious Config (CVE-2020-8260)"}
+{"sid": 2017969, "class": "attempted-admin", "message": "ET EXPLOIT Netgear passwordrecovered.cgi attempt"}
+{"sid": 2034092, "class": "attempted-admin", "message": "ET FILE_SHARING File Sharing Wizard 1.5.0 - SEH Overflow Inbound (CVE-2019-16724)"}
+{"sid": 2064805, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS Tenda SetIPTVCfg list Parameter Command Injection Attempt (CVE-2025-57296)"}
+{"sid": 2033514, "class": "attempted-admin", "message": "ET EXPLOIT ysoserial Payload in HTTP Header (CommonsCollections1/CommonsCollections3) M3"}
+{"sid": 2033510, "class": "attempted-admin", "message": "ET EXPLOIT ysoserial Payload in HTTP Header (Clojure1) M3"}
+{"sid": 2034455, "class": "attempted-admin", "message": "ET EXPLOIT Possible Gitlab CE/EE Image Parser RCE Inbound (CVE-2021-22205)"}
+{"sid": 2034711, "class": "attempted-admin", "message": "ET EXPLOIT Possible Apache log4j RCE Attempt (udp nis) (CVE-2021-44228)"}
+{"sid": 2063950, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS ABB Cylon Flxeon users.js oldPassword/newPassword Parameter Command Injection Attempt"}
+{"sid": 2033405, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS Possible Apache Struts OGNL Remote Code Execution Inbound (CVE-2019-0230)"}
+{"sid": 2049926, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS GL.iNet Authentication Bypass/SQL Injection attempt (CVE-2023-50919)"}
+{"sid": 2033857, "class": "attempted-admin", "message": "ET EXPLOIT Mirai Infection Attempt via OS Command Injection Inbound (CVE-2021-32305)"}
+{"sid": 2060783, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS KLog Server Directory Traversal Attempt (CVE-2025-1035)"}
+{"sid": 2065116, "class": "attempted-admin", "message": "ET WEB_SPECIFIC_APPS D-Link s3.cgi Multiple Parameters Command Injection Attempt (CVE-2024-8129, CVE-2024-8130)"}
+{"sid": 2030206, "class": "attempted-admin", "message": "ET EXPLOIT UCM6202 1.0.18.13 - Remote Command Injection Attempt"}
+{"sid": 2053458, "class": "attempted-admin", "message": "ET WEB_SERVER Possible SQL Injection INSERT INTO in HTTP Request Body"}
+{"sid": 2033545, "class": "attempted-admin", "message": "ET HUNTING ysoserial.NET Payload in HTTP Header (Spring1/Spring2) M1"}
+{"sid": 2009044, "class": "attempted-admin", "message": "ET SCAN SQLNinja Attempt To Create xp_cmdshell Session"}
+{"sid": 2034974, "class": "attempted-admin", "message": "ET EXPLOIT Realize Operations Manager API SSRF Attempt (CVE-2021-21975)"}
+{"sid": 2019922, "class": "attempted-admin", "message": "ET EXPLOIT Possible GoldenPac Priv Esc in-use"}
+{"sid": 2019111, "class": "attempted-user", "message": "ET WEB_CLIENT Malicious iframe guessing router password 1"}
+{"sid": 2014943, "class": "attempted-user", "message": "ET ACTIVEX Possible Autodesk MapGuide Viewer ActiveX LayersViewWidth Method Access Denial of Service 2"}
+{"sid": 2014739, "class": "attempted-user", "message": "ET ACTIVEX Potential ThreeDify Designer ActiveX Control cmdExport Method Access Buffer Overflow"}
+{"sid": 2025820, "class": "attempted-user", "message": "ET WEB_SPECIFIC_APPS GitList Argument Injection"}
+{"sid": 2011485, "class": "attempted-user", "message": "ET WEB_CLIENT RealPlayer FLV Parsing Integer Overflow Attempt"}
+{"sid": 2025826, "class": "attempted-user", "message": "ET EXPLOIT IBM QRadar SIEM Unauthenticated Remote Code Execution"}
+{"sid": 2031562, "class": "attempted-user", "message": "ET EXPLOIT Zimbra <8.8.11 - XML External Entity Injection/SSRF Attempt (CVE-2019-9621)"}
+{"sid": 2033842, "class": "attempted-user", "message": "ET EXPLOIT Possible Realtek SDK - formWlanMultipleAP Stack Buffer Overflow Inbound (CVE-2021-35393)"}
+{"sid": 2026092, "class": "attempted-user", "message": "ET EXPLOIT Ghostscript LockDistillerParams type confusion attempt (SMTP)"}
+{"sid": 2009981, "class": "attempted-user", "message": "ET FTP Possible FTP Daemon Username SELECT FROM SQL Injection Attempt"}
+{"sid": 2067421, "class": "attempted-user", "message": "ET EXPLOIT Quest KACE Desktop Authority Insecure Named Pipe InvokeCOM Operation (CVE-2025-67813)"}
+{"sid": 2016148, "class": "attempted-user", "message": "ET WEB_SPECIFIC_APPS WordPress Plugin Advanced Custom Fields Remote File Inclusion"}
+{"sid": 2026013, "class": "attempted-user", "message": "ET WEB_SPECIFIC_APPS Geutebrueck re_porter 16 - Cross-Site Scripting 5"}
+{"sid": 2025805, "class": "attempted-user", "message": "ET EXPLOIT bin bash base64 encoded Remote Code Execution 2"}
+{"sid": 2025773, "class": "attempted-user", "message": "ET EXPLOIT Nagios XI Remote Code Execution 2"}
+{"sid": 2015490, "class": "attempted-user", "message": "ET ACTIVEX Possible beSTORM ActiveX (WinGraphviz.dll) Remote Heap Overflow"}
+{"sid": 2018656, "class": "attempted-user", "message": "ET WEB_CLIENT Adobe Flash Player Rosetta Flash compressed CWS"}
+{"sid": 2010976, "class": "attempted-user", "message": "ET WEB_SPECIFIC_APPS JcomBand toolbar ActiveX Control isRegistered Property Buffer Overflow Attempt"}
+{"sid": 2026567, "class": "attempted-user", "message": "ET EXPLOIT Possible CVE-2018-4407 - Apple ICMP DoS PoC"}
+{"sid": 2022912, "class": "attempted-user", "message": "ET WEB_SERVER Apache Continuum Arbitrary Command Execution"}
+{"sid": 2022542, "class": "attempted-user", "message": "ET EXPLOIT Possible 2015-7547 PoC Server Response"}
+{"sid": 2025853, "class": "attempted-user", "message": "ET WEB_SPECIFIC_APPS Microhard Systems 3G/4G Cellular Ethernet and Serial Gateway - Add Admin Passwd"}
+{"sid": 2049405, "class": "attempted-user", "message": "ET WEB_SERVER Simple JSP WebShell Landing Page"}
+{"sid": 2014835, "class": "attempted-user", "message": "ET ACTIVEX Possible SonicWALL SSL-VPN End-Point Interrogator/Installer ActiveX Control Install3rdPartyComponent Method Buffer Overflow"}
+{"sid": 2026012, "class": "attempted-user", "message": "ET WEB_SPECIFIC_APPS Geutebrueck re_porter 16 - Cross-Site Scripting 4"}
+{"sid": 2021110, "class": "exploit-kit", "message": "ET EXPLOIT_KIT DNSChanger EK Secondary Landing May 12 2015 M2"}
+{"sid": 2050714, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Parrot TDS Domain in DNS Lookup (webdatacache .com)"}
+{"sid": 2060791, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain in TLS SNI (srpkoa .com)"}
+{"sid": 2023878, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Terror EK Landing M1 Feb 07 2016 M1"}
+{"sid": 2065565, "class": "exploit-kit", "message": "ET EXPLOIT_KIT ZPHP Domain in DNS Lookup (polimakels .com)"}
+{"sid": 2068953, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain in DNS Lookup (orantow .com)"}
+{"sid": 2069947, "class": "exploit-kit", "message": "ET EXPLOIT_KIT tdsshop Inject Script M1"}
+{"sid": 2058343, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain in DNS Lookup (selmanc .com)"}
+{"sid": 2072132, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Observed DNS Query to ClickFix Domain (informal4u .com)"}
+{"sid": 2050894, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Parrot TDS Domain in DNS Lookup (absolutecache .com)"}
+{"sid": 2064268, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Malicious TA2726 TDS Domain in TLS SNI (javascriptbasics .com)"}
+{"sid": 2060399, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Malicious TA2726 TDS Domain in DNS Lookup (nacionalmedia .com)"}
+{"sid": 2016796, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Possible Java Applet JNLP applet_ssv_validated in Base64"}
+{"sid": 2067331, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain in DNS Lookup (weibast .com)"}
+{"sid": 2071923, "class": "exploit-kit", "message": "ET EXPLOIT_KIT BlueMoon EK CnC Beacon Outbound (fail)"}
+{"sid": 2069781, "class": "exploit-kit", "message": "ET EXPLOIT_KIT ZPHP Domain in TLS SNI (lucidbranchlab .top)"}
+{"sid": 2071264, "class": "exploit-kit", "message": "ET EXPLOIT_KIT ZPHP Domain in DNS Lookup (isctmasjid .org)"}
+{"sid": 2059718, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain in DNS Lookup (opticna .com)"}
+{"sid": 2072187, "class": "exploit-kit", "message": "ET EXPLOIT_KIT ClickFix Domain in DNS Lookup (grinosp .digital)"}
+{"sid": 2072133, "class": "exploit-kit", "message": "ET EXPLOIT_KIT Observed ClickFix Domain (supplypopfiletoday .monster in TLS SNI)"}
+{"sid": 2065680, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain in DNS Lookup (edentista .com)"}
+{"sid": 2011906, "class": "exploit-kit", "message": "ET EXPLOIT_KIT exploit kit x/load/svchost.exe"}
+{"sid": 2061750, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain in TLS SNI (lynmor .com)"}
+{"sid": 2065241, "class": "exploit-kit", "message": "ET EXPLOIT_KIT ZPHP Domain in TLS SNI (forceadvance .com)"}
+{"sid": 2066437, "class": "exploit-kit", "message": "ET EXPLOIT_KIT LandUpdate808 Domain (zealmovies .com) in TLS SNI"}
+{"sid": 2063039, "class": "trojan-activity", "message": "ET MALWARE TA569 Gholoader CnC Domain in TLS SNI (specification .saferunion .com)"}
+{"sid": 2065495, "class": "trojan-activity", "message": "ET MALWARE Observed TA455 Domain (alwayslivehealthy .com in TLS SNI)"}
+{"sid": 2022846, "class": "trojan-activity", "message": "ET WEB_SERVER Possible CVE-2016-5118 Exploit SVG attempt M1"}
+{"sid": 2023123, "class": "trojan-activity", "message": "ET MALWARE Possible Pegasus Related DNS Lookup (track-your-fedex-package .org)"}
+{"sid": 2047088, "class": "trojan-activity", "message": "ET MALWARE Gamaredon APT Related Domain in DNS Lookup (baruta .ru)"}
+{"sid": 2033821, "class": "trojan-activity", "message": "ET MALWARE Cobalt Strike Activity (GET)"}
+{"sid": 2069140, "class": "trojan-activity", "message": "ET MALWARE BPFDoor CnC Domain in DNS Lookup (ntpupdate .ddnsgeek .com)"}
+{"sid": 2025729, "class": "trojan-activity", "message": "ET MOBILE_MALWARE iOS/Bahamut DNS Lookup 3"}
+{"sid": 2046601, "class": "trojan-activity", "message": "ET MOBILE_MALWARE Android Spy PREDATOR CnC Domain in DNS Lookup"}
+{"sid": 2037528, "class": "trojan-activity", "message": "ET ATTACK_RESPONSE Havoc/Sliver Framework TLS Certificate Observed"}
+{"sid": 2038916, "class": "trojan-activity", "message": "ET MALWARE Win32/RecordBreaker - Observed UA M3 (TakeMyPainBack)"}
+{"sid": 2065092, "class": "trojan-activity", "message": "ET ATTACK_RESPONSE ReverseLoader Base64 Encoded Executable In Image M2"}
+{"sid": 2020826, "class": "trojan-activity", "message": "ET MALWARE Potential Dridex.Maldoc Minimal Executable Request"}
+{"sid": 2046442, "class": "trojan-activity", "message": "ET MOBILE_MALWARE Android Spy PREDATOR CnC Domain in DNS Lookup"}
+{"sid": 2008378, "class": "trojan-activity", "message": "ET USER_AGENTS Suspicious User-Agent (ErrCode)"}
+{"sid": 2031280, "class": "trojan-activity", "message": "ET CURRENT_EVENTS [Fireeye] Backdoor.HTTP.BEACON.[Yelp GET]"}
+{"sid": 2067922, "class": "trojan-activity", "message": "ET MALWARE zgRAT / PureLogs CnC Plugin Request"}
+{"sid": 2037519, "class": "trojan-activity", "message": "ET ATTACK_RESPONSE Havoc/Sliver Framework TLS Certificate Observed"}
+{"sid": 2036408, "class": "trojan-activity", "message": "ET MALWARE TraderTraitor dafom CnC Checkin M1 (POST)"}
+{"sid": 2020380, "class": "trojan-activity", "message": "ET MALWARE Possible Deep Panda User-Agent"}
+{"sid": 2044139, "class": "trojan-activity", "message": "ET MALWARE Win32/Comrerop Checkin"}
+{"sid": 2063947, "class": "trojan-activity", "message": "ET MALWARE TinyLoader CnC Response M1"}
+{"sid": 2054103, "class": "trojan-activity", "message": "ET MALWARE JS/UnkRAT RC4 Encrypted Payload Inbound"}
+{"sid": 2066382, "class": "trojan-activity", "message": "ET ATTACK_RESPONSE Obfuscated PowerShell Payload Inbound"}
+{"sid": 2049886, "class": "trojan-activity", "message": "ET MALWARE Win32/Sfuzuan Variant Payload Fetch"}
+{"sid": 2063203, "class": "command-and-control", "message": "ET MALWARE TA829 Requesting Next Stage"}
+{"sid": 2017279, "class": "command-and-control", "message": "ET MALWARE Win32.Rovnix.I Checkin"}
+{"sid": 2029059, "class": "command-and-control", "message": "ET MALWARE Win32/Emotet CnC Activity (POST) M5"}
+{"sid": 2017917, "class": "command-and-control", "message": "ET MALWARE W32/Ferret DDOS Bot CnC Beacon 2"}
+{"sid": 2065215, "class": "command-and-control", "message": "ET MALWARE iMonitor EAM CnC Server Response (DEVNLOADCLIENT)"}
+{"sid": 2033320, "class": "command-and-control", "message": "ET MOBILE_MALWARE PJobRat CnC Checkin"}
+{"sid": 2034427, "class": "command-and-control", "message": "ET MALWARE Jasper URI Path Observed M3"}
+{"sid": 2022213, "class": "command-and-control", "message": "ET MALWARE ELF/lizkebab CnC Activity (Flooding 1)"}
+{"sid": 2034224, "class": "command-and-control", "message": "ET MALWARE Win32/Backdoor.Graphon Checkin Activity (GET)"}
+{"sid": 2025251, "class": "command-and-control", "message": "ET MALWARE ELF/TooEasy Miner CnC Checkin"}
+{"sid": 2030110, "class": "command-and-control", "message": "ET MALWARE nspps Backdoor - Task Response"}
+{"sid": 2043153, "class": "command-and-control", "message": "ET MALWARE ViperSoftX HTTP CnC Activity"}
+{"sid": 2057559, "class": "command-and-control", "message": "ET MALWARE Observed Rogue RDP (UAC-0215) Domain (s3-ua.cloud In TLS RDP Traffic)"}
+{"sid": 2031002, "class": "command-and-control", "message": "ET MALWARE PoetRAT Upload via HTTP"}
+{"sid": 2020480, "class": "command-and-control", "message": "ET MALWARE Trojan.NSIS.Comame.A Checkin"}
+{"sid": 2030041, "class": "command-and-control", "message": "ET MALWARE BAZAR CnC Domain in DNS Lookup"}
+{"sid": 2013728, "class": "command-and-control", "message": "ET MALWARE Win32/OnLineGames GetMyIP Style Checkin"}
+{"sid": 2071870, "class": "command-and-control", "message": "ET MALWARE TonRAT CnC Payload Request (.ps1)"}
+{"sid": 2026955, "class": "command-and-control", "message": "ET MALWARE BrushaLoader CnC DNS Lookup"}
+{"sid": 2043075, "class": "command-and-control", "message": "ET MALWARE Observed DNS Query to RisePro Domain (jojo-files .com)"}
+{"sid": 2033730, "class": "command-and-control", "message": "ET MOBILE_MALWARE Android Vultr Checkin"}
+{"sid": 2027690, "class": "command-and-control", "message": "ET MALWARE Inter Skimmer CnC Domain in DNS Lookup"}
+{"sid": 2037847, "class": "command-and-control", "message": "ET MALWARE Win32/SystemHijack.gen CnC Checkin"}
+{"sid": 2027573, "class": "command-and-control", "message": "ET MALWARE Gift Cardshark CnC Domain in DNS Lookup"}
+{"sid": 2034042, "class": "command-and-control", "message": "ET MALWARE ReflectiveGnome Download Activity"}
+{"sid": 2032490, "class": "credential-theft", "message": "ET PHISHING Successful Mailbox Deactivation Phish 2016-08-19"}
+{"sid": 2021298, "class": "credential-theft", "message": "ET PHISHING Successful Dropbox Phish June 17 2015"}
+{"sid": 2029850, "class": "credential-theft", "message": "ET PHISHING GOV UK Possible COVID-19 Phish 2020-04-06"}
+{"sid": 2032585, "class": "credential-theft", "message": "ET PHISHING Successful Facebook Phish 2016-10-12"}
+{"sid": 2032130, "class": "credential-theft", "message": "ET PHISHING Successful Amazon Phish M1 2016-10-05"}
+{"sid": 2045608, "class": "credential-theft", "message": "ET PHISHING W3LL STORE Credential Phish Landing Page (Capt) 2023-05-05"}
+{"sid": 2032249, "class": "credential-theft", "message": "ET PHISHING Successful Apple ID Phish M1 2016-10-04"}
+{"sid": 2032074, "class": "credential-theft", "message": "ET PHISHING Successful Outlook Password Update Phish M3 2016-09-01"}
+{"sid": 2025013, "class": "credential-theft", "message": "ET PHISHING Possible Successful Generic Phish (set) Nov 20 2017"}
+{"sid": 2029672, "class": "credential-theft", "message": "ET PHISHING Successful Facebook Phish 2019-04-12"}
+{"sid": 2031012, "class": "credential-theft", "message": "ET PHISHING Possible Successful Generic Windows.net Hosted Phish 2020-10-14"}
+{"sid": 2024061, "class": "credential-theft", "message": "ET PHISHING Successful Apple Phish M2 Mar 15 2017"}
+{"sid": 2050433, "class": "credential-theft", "message": "ET EXPLOIT Possible Malicious x-sharing-config-url SMTP header observed (CVE-2023-35636)"}
+{"sid": 2024047, "class": "credential-theft", "message": "ET PHISHING Successful National Bank Phish Mar 13 2017"}
+{"sid": 2032497, "class": "credential-theft", "message": "ET PHISHING Successful HealthEquity Phish 2016-09-01"}
+{"sid": 2039590, "class": "credential-theft", "message": "ET PHISHING Generic Credential Phish Landing Page 2022-10-28"}
+{"sid": 2037050, "class": "credential-theft", "message": "ET PHISHING Apple Credential Phish Landing Page M2 2022-06-21"}
+{"sid": 2032614, "class": "credential-theft", "message": "ET PHISHING Successful Personalized Outlook Phish 2016-10-26"}
+{"sid": 2024010, "class": "credential-theft", "message": "ET PHISHING Successful Craigslist (RO) Phish M2 Feb 24 2017"}
+{"sid": 2029757, "class": "credential-theft", "message": "ET PHISHING Possible Successful COVID-19 Related Phish M1"}
+{"sid": 2032252, "class": "credential-theft", "message": "ET PHISHING Successful Apple Phish M1 2016-10-07"}
+{"sid": 2031798, "class": "credential-theft", "message": "ET PHISHING Successful Chase Phish 2015-12-22"}
+{"sid": 2025001, "class": "credential-theft", "message": "ET PHISHING Possible Successful Websocket Credential Phish Sep 15 2017"}
+{"sid": 2032306, "class": "credential-theft", "message": "ET PHISHING Successful Bank of America Phish M2 2016-11-23"}
+{"sid": 2032212, "class": "credential-theft", "message": "ET PHISHING Successful Credential Phish (Multiple Brands) 2016-12-22"}
+{"sid": 2017873, "class": "coin-mining", "message": "ET COINMINER W32/BitCoinMiner.MultiThreat Stratum Protocol Mining.Notify Work Server Response"}
+{"sid": 2046702, "class": "coin-mining", "message": "ET COINMINER Win32/Repl_it Coin Miner CnC Checkin"}
+{"sid": 2051004, "class": "coin-mining", "message": "ET MALWARE [ANY.RUN] SilentCryptoMiner Check-in POST Request"}
+{"sid": 2017871, "class": "coin-mining", "message": "ET COINMINER W32/BitCoinMiner.MultiThreat Subscribe/Authorize Stratum Protocol Message"}
+{"sid": 2030872, "class": "coin-mining", "message": "ET MALWARE Observed CoinMiner CnC Domain (enoyq5xy70oq .x .pipedream .net in TLS SNI)"}
+{"sid": 2038676, "class": "coin-mining", "message": "ET MALWARE Win32/Nitrokod CnC Domain (nitrokod .com) in DNS Lookup"}
+{"sid": 2026475, "class": "coin-mining", "message": "ET WEB_CLIENT Fake FlashPlayer Update Leading to CoinMiner M2 2018-10-12"}
+{"sid": 2036289, "class": "coin-mining", "message": "ET COINMINER CoinMiner Domain in DNS Lookup (pool .hashvault .pro)"}
+{"sid": 2017878, "class": "coin-mining", "message": "ET COINMINER W32/BitCoinMiner.MultiThreat Getblocktemplate Protocol Server Connection"}
+{"sid": 2026750, "class": "coin-mining", "message": "ET COINMINER Random Hash Pascalcoin Miner Checkin"}
+{"sid": 2031465, "class": "coin-mining", "message": "ET COINMINER Win32/Ymacco.AA2F Checking (Multiple OS)"}
+{"sid": 2013539, "class": "coin-mining", "message": "ET MALWARE BKDR_BTMINE.MNR BitCoin Miner Server Checkin"}
+{"sid": 2033901, "class": "coin-mining", "message": "ET COINMINER Observed DNS Query to herominers Domain (herominers .com)"}
+{"sid": 2024721, "class": "coin-mining", "message": "ET COINMINER CoinHive In-Browser Miner Detected"}
+{"sid": 2028623, "class": "coin-mining", "message": "ET COINMINER Observed Suspicious SSL Cert (Minerpool - CoinMining)"}
+{"sid": 2018504, "class": "coin-mining", "message": "ET MALWARE W32/Zeus.BitcoinMiner Variant CnC Beacon"}
+{"sid": 2013536, "class": "coin-mining", "message": "ET MALWARE BKDR_BTMINE.MNR BitCoin Miner Retrieving Server IP Addresses"}
+{"sid": 2019826, "class": "coin-mining", "message": "ET MALWARE W32/Coinminer.Backdoor CnC Beacon"}
+{"sid": 2040353, "class": "coin-mining", "message": "ET COINMINER Observed DNS Query to Cryptocurrency Mining Pool Domain (xmr .2miners .com)"}
+{"sid": 2047928, "class": "coin-mining", "message": "ET MALWARE CoinMiner Domain in DNS Lookup (pool .supportxmr .com)"}
+{"sid": 2025141, "class": "coin-mining", "message": "ET MALWARE Injected WP Keylogger/Coinminer Domain Detected (cloudflare .solutions in DNS Lookup)"}
+{"sid": 2072652, "class": "coin-mining", "message": "ET MALWARE Observed Crypto Miner Domain (irm .st in TLS SNI)"}
+{"sid": 2072653, "class": "coin-mining", "message": "ET MALWARE Generic Crypto Miner Payload Inbound"}
+{"sid": 2013538, "class": "coin-mining", "message": "ET MALWARE BKDR_BTMINE.MNR BitCoin Miner Retrieving New Malware From Server"}
+{"sid": 2030813, "class": "coin-mining", "message": "ET MALWARE C3Pool CoinMiner Setup Script Download"}
+{"sid": 2046191, "class": "successful-admin", "message": "ET WEB_SPECIFIC_APPS MOVEit File Transfer - Successful CSRF Token Request on guestaccess.aspx - CVE-2023-34362 Stage 1b"}
+{"sid": 2052359, "class": "successful-admin", "message": "ET EXPLOIT Selenium Server Grid Chrome 3.141.59 Remote Code Execution - Successful"}
+{"sid": 2050989, "class": "successful-admin", "message": "ET WEB_SPECIFIC_APPS ConnectWise ScreenConnect - Successful SetupWizard Auth Bypass CWE-288 (CVE-2024-1709)"}
+{"sid": 2009220, "class": "successful-admin", "message": "ET SCAN Tomcat upload from external source"}
+{"sid": 2049258, "class": "successful-admin", "message": "ET EXPLOIT F5 BIG-IP - Successful Password Reset Attempt - Observed Post CVE-2023-46747 Activity"}
+{"sid": 2022348, "class": "successful-admin", "message": "ET WEB_SERVER WEBSHELL JSP/Backdoor Shell Access"}
+{"sid": 2017609, "class": "successful-admin", "message": "ET WEB_SERVER PHP WebShell Embedded In PNG (INBOUND)"}
+{"sid": 2039485, "class": "successful-admin", "message": "ET WEB_SERVER Successful FortiOS Auth Bypass Attempt - Config Leaked (CVE-2022-40684)"}
+{"sid": 2057227, "class": "successful-admin", "message": "ET EXPLOIT PTZOptics PT30X Successful Authentication Bypass (CVE-2024-8956)"}
+{"sid": 2008953, "class": "successful-admin", "message": "ET ATTACK_RESPONSE Possible MS CMD Shell opened on local system"}
+{"sid": 2018392, "class": "successful-admin", "message": "ET ATTACK_RESPONSE Possible  MS CMD Shell opened on local system 2"}
+{"sid": 2020086, "class": "successful-admin", "message": "ET ATTACK_RESPONSE Microsoft WMIC Prompt Outbound"}
+{"sid": 2020088, "class": "successful-admin", "message": "ET ATTACK_RESPONSE SysInternals sc.exe Output Outbound"}
+{"sid": 2046048, "class": "successful-admin", "message": "ET WEB_SERVER LEMURLOOT WebShell Interaction Header (X-siLock-Comment) - Observed in MOVEit File Transfer - OUTBOUND (Active Compromise)"}
+{"sid": 2017608, "class": "successful-admin", "message": "ET WEB_SERVER PHP WebShell Embedded In JPG (INBOUND)"}
+{"sid": 2018290, "class": "successful-admin", "message": "ET WEB_SERVER WEBSHELL CFM Shell Access"}
+{"sid": 2044751, "class": "successful-admin", "message": "ET ATTACK_RESPONSE Interactive Reverse Shell Without TTY (Outbound)"}
+{"sid": 2049618, "class": "successful-admin", "message": "ET EXPLOIT Successful ownCloud Remote Improper Authentication Attempt (CVE-2023-49105)"}
+{"sid": 2017606, "class": "successful-admin", "message": "ET WEB_SERVER PHP WebShell Embedded In PNG (OUTBOUND)"}
+{"sid": 2046050, "class": "successful-admin", "message": "ET WEB_SERVER LEMURLOOT WebShell Interaction Header - X-siLock-Step1 -1 Data Exfil Response - Observed in MOVEit File Transfer - OUTBOUND (Active Compromise)"}
+{"sid": 2036817, "class": "successful-admin", "message": "ET EXPLOIT Bonitasoft Successful Default User Login Attempt (Possible Staging for CVE-2022-25237)"}
+{"sid": 2017604, "class": "successful-admin", "message": "ET WEB_SERVER PHP WebShell Embedded In GIF (OUTBOUND)"}
+{"sid": 2039419, "class": "successful-admin", "message": "ET WEB_SERVER Successful FortiOS Auth Bypass Attempt - SSH Key Upload (CVE-2022-40684)"}
+{"sid": 2050992, "class": "successful-admin", "message": "ET WEB_SPECIFIC_APPS ConnectWise ScreenConnect - Successful User Creation via SetupWizard with Auth Bypass CWE-288 (CVE-2024-1709)"}
+{"sid": 2017605, "class": "successful-admin", "message": "ET WEB_SERVER PHP WebShell Embedded In JPG (OUTBOUND)"}
