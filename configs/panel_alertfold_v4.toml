@@ -1,0 +1,140 @@
+# AlertFold 5-annotator consensus profile (v4) for tools/panel_labeler.
+# Combines 5 completely distinct model families (1 voter each, equal weight 1.0):
+#   - DeepSeek (OpenRouter Baidu, generative)
+#   - Qwen4 (Spark qwen4-35b-a3b, generative)
+#   - Gemma 4 (Spark karpo-decision-31b, decision head)
+#   - TypeSafe (OpenRouter jev-1.16, decision head)
+#   - Liquid AI (OpenRouter d1.3-ultra, decision head)
+# Kept on prompt_tag = "kinds-v3" so existing cached entries stay compatible.
+
+[task]
+name = "alertfold_kinds"
+prompt_tag = "kinds-v3"
+system_prompt_file = "../data/KINDS.md"
+user_template = "Alert:\n{text}"
+choices = [
+    "down",
+    "unreachable",
+    "no-data",
+    "capacity",
+    "slow",
+    "errors",
+    "redundancy",
+    "hardware",
+    "attack",
+    "intrusion",
+    "sensitive-change",
+    "software-flaw",
+    "misconfiguration",
+    "available",
+    "installed",
+    "end-of-support",
+    "job-failed",
+    "deploy-failed",
+    "deadline",
+    "action-needed",
+    "success",
+    "other",
+]
+secondary_choices = [
+    "outage",
+    "degradation",
+    "security",
+    "vulnerability",
+    "update",
+    "task",
+    "none",
+]
+system_prompt = """
+Label strictly from what the text says happened; source, severity, and query are not used.
+
+### Extra Tie-Breaking Rules (v3)
+Use other ONLY as a last resort when the text is clearly not an operational problem, update, vulnerability, security event, or actionable task. If any specific kind fits, always choose the specific kind over other.
+misconfiguration, end-of-support, hardware, and errors are never other.
+The word 'deployment' alone does not make an alert deploy-failed: 0/N replicas ready is down, fewer than wanted (e.g. 2/3) is redundancy, and deploy-failed is only for a failed build, rollout, upgrade, or config load.
+Scrape/collector failures and stopped data feeds are no-data, not down or other; failed backup/snapshot/cron executions are job-failed, not errors.
+"""
+
+[panel]
+annotators = [
+    "deepseek-flash",
+    "qwen4-35b-a3b",
+    "karpo-decision-31b",
+    "jev-1.16",
+    "d1.3-ultra",
+]
+arbiter = "claude-cli"
+min_consensus_ratio = 0.60
+arbitrate_splits = true
+arbitrate_3_2 = false
+blend_mode = "weighted"
+priority_choices = []
+
+[annotators.deepseek-flash]
+adapter = "openai_compat"
+model = "deepseek/deepseek-v4.1-flash-1214"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+pricing_id = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+logprobs = true
+extra_body = { reasoning = { enabled = false }, provider = { only = ["baidu"], allow_fallbacks = false } }
+weight = 1.0
+parallel = 8
+
+[annotators.qwen4-35b-a3b]
+adapter = "openai_compat"
+model = "qwen4-35b-a3b"
+base_url = "http://127.0.0.1:18311/v1"
+pricing_id = "local/free"
+logprobs = true
+weight = 1.0
+parallel = 12
+timeout_s = 120.0
+extra_body = { chat_template_kwargs = { enable_thinking = false } }
+
+[annotators.karpo-decision-31b]
+adapter = "decider"
+model = "karpo-decision-31b"
+base_url = "http://127.0.0.1:18332"
+endpoint_path = "/v1/systemone"
+choice_key = "kind"
+pricing_id = "local/free"
+weight = 1.0
+parallel = 12
+timeout_s = 120.0
+
+[annotators."jev-1.16"]
+adapter = "decider"
+model = "typesafe/jev-1.16"
+base_url = "https://openrouter.ai/api"
+endpoint_path = "/v1/decisions"
+api_key_env = "OPENROUTER_API_KEY"
+choice_key = "kind"
+pricing_id = "typesafe/jev-1.16"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+weight = 1.0
+parallel = 16
+timeout_s = 60.0
+
+[annotators."d1.3-ultra"]
+adapter = "decider"
+model = "liquid/d1.3-ultra"
+base_url = "https://openrouter.ai/api"
+endpoint_path = "/v1/decisions"
+api_key_env = "OPENROUTER_API_KEY"
+choice_key = "kind"
+pricing_id = "liquid/d1.3-ultra"
+headers = { HTTP-Referer = "https://alertfold.local", X-Title = "panel-labeler" }
+weight = 1.0
+parallel = 16
+timeout_s = 60.0
+
+[annotators.claude-cli]
+adapter = "cli"
+preset = "claude"
+model = "claude-cli"
+pricing_id = "anthropic/claude-sonnet-5-6"
+parallel = 2
+timeout_s = 120.0
+unset_env = ["ANTHROPIC_API_KEY"]

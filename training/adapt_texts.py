@@ -18,7 +18,7 @@ def adapt_row(row: dict[str, Any], pp: LogPreprocessor) -> dict[str, Any]:
     safe_raw = pp.scrub_secrets(raw)
     masked = pp.mask_message(raw)
     rec = LogRecord(raw_message=safe_raw)
-    return {
+    out: dict[str, Any] = {
         "id": row.get("id") or template_hash(masked),
         "source_system": row.get("source", ""),
         "license": row.get("license", ""),
@@ -27,6 +27,13 @@ def adapt_row(row: dict[str, Any], pp: LogPreprocessor) -> dict[str, Any]:
         "template_hash": template_hash(masked),
         "taken": bool(row.get("taken", True)),
     }
+    if row.get("written"):
+        out["written"] = row["written"]
+        out["split_pin"] = "train"
+    if row.get("format"):
+        out["format"] = row["format"]
+        out["split_pin"] = "train"
+    return out
 
 
 def adapt_file(input_path: Path, output_path: Path, taken_only: bool = False) -> int:

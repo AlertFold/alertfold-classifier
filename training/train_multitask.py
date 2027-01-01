@@ -384,7 +384,10 @@ def evaluate(
         issue_hard_auc = _pair_auc(is_arr, iy_arr, hard_only=True)
 
     issue_score = issue_hard_auc if issue_hard_auc > 0.0 else issue_auc
-    composite = 0.35 * issue_score + 0.25 * dedup_auc + 0.25 * strict_f1 + 0.15 * kind_f1
+    if dedup_loader is None and issue_loader is None:
+        composite = 0.60 * strict_f1 + 0.40 * kind_f1
+    else:
+        composite = 0.35 * issue_score + 0.25 * dedup_auc + 0.25 * strict_f1 + 0.15 * kind_f1
     return {
         "nature_strict_macro_f1": strict_f1,
         "nature_lenient_macro_f1": lenient_f1,
@@ -508,25 +511,36 @@ def train(args: argparse.Namespace) -> None:
     pair_collate = PairCollate(preprocessor, tokenizer)
     g = torch.Generator().manual_seed(args.seed)
 
+    classify_only = bool(getattr(args, "classify_only", False))
+    use_dedup = (not classify_only) and args.dedup_weight > 0.0
+    use_issue = (not classify_only) and args.issue_weight > 0.0
+
     cls_train = ClassificationDataset(args.train_templates, preprocessor)
-    dedup_train = TextPairDataset(args.train_dedup_pairs, preprocessor)
-    issue_train = TextPairDataset(args.train_issue_pairs, preprocessor)
-
-    for path, dataset in (
-        (args.train_templates, cls_train),
-        (args.train_dedup_pairs, dedup_train),
-        (args.train_issue_pairs, issue_train),
-    ):
-        if len(dataset) == 0:
-            raise ValueError(f"{path} has no rows to train on")
-
+    if len(cls_train) == 0:
+        raise ValueError(f"{args.train_templates} has no rows to train on")
     cls_loader = DataLoader(cls_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=cls_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
-    dedup_loader = DataLoader(dedup_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
-    issue_loader = DataLoader(issue_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+
+    dedup_loader = None
+    if use_dedup:
+        if not args.train_dedup_pairs:
+            raise ValueError("--train-dedup-pairs is required when dedup_weight > 0 (or pass --classify-only)")
+        dedup_train = TextPairDataset(args.train_dedup_pairs, preprocessor)
+        if len(dedup_train) == 0:
+            raise ValueError(f"{args.train_dedup_pairs} has no rows to train on")
+        dedup_loader = DataLoader(dedup_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+
+    issue_loader = None
+    if use_issue:
+        if not args.train_issue_pairs:
+            raise ValueError("--train-issue-pairs is required when issue_weight > 0 (or pass --classify-only)")
+        issue_train = TextPairDataset(args.train_issue_pairs, preprocessor)
+        if len(issue_train) == 0:
+            raise ValueError(f"{args.train_issue_pairs} has no rows to train on")
+        issue_loader = DataLoader(issue_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=pair_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
 
     val_cls_loader = DataLoader(ClassificationDataset(args.val_templates, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=cls_collate)
-    val_dedup_loader = DataLoader(TextPairDataset(args.val_dedup_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if args.val_dedup_pairs and Path(args.val_dedup_pairs).exists() else None
-    val_issue_loader = DataLoader(TextPairDataset(args.val_issue_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if args.val_issue_pairs and Path(args.val_issue_pairs).exists() else None
+    val_dedup_loader = DataLoader(TextPairDataset(args.val_dedup_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if use_dedup and args.val_dedup_pairs and Path(args.val_dedup_pairs).exists() else None
+    val_issue_loader = DataLoader(TextPairDataset(args.val_issue_pairs, preprocessor), batch_size=args.batch_size, shuffle=False, collate_fn=pair_collate) if use_issue and args.val_issue_pairs and Path(args.val_issue_pairs).exists() else None
 
     if args.dummy_backbone:
         backbone = _TinyDummyBackbone()
@@ -580,7 +594,11 @@ def train(args: argparse.Namespace) -> None:
         ]
     )
 
-    steps_per_epoch = max(len(cls_loader), len(dedup_loader), len(issue_loader))
+    steps_per_epoch = max(
+        len(cls_loader),
+        len(dedup_loader) if dedup_loader is not None else 0,
+        len(issue_loader) if issue_loader is not None else 0,
+    )
     total_steps = steps_per_epoch * args.epochs
     scheduler = get_cosine_schedule_with_warmup(
         optimizer, num_warmup_steps=int(0.1 * total_steps), num_training_steps=total_steps
@@ -609,8 +627,8 @@ def train(args: argparse.Namespace) -> None:
     for epoch in range(start_epoch, args.epochs + 1):
         model.train()
         cls_iter = itertools.cycle(cls_loader) if len(cls_loader) < steps_per_epoch else iter(cls_loader)
-        dedup_iter = itertools.cycle(dedup_loader) if len(dedup_loader) < steps_per_epoch else iter(dedup_loader)
-        issue_iter = itertools.cycle(issue_loader) if len(issue_loader) < steps_per_epoch else iter(issue_loader)
+        dedup_iter = (itertools.cycle(dedup_loader) if len(dedup_loader) < steps_per_epoch else iter(dedup_loader)) if dedup_loader is not None else None
+        issue_iter = (itertools.cycle(issue_loader) if len(issue_loader) < steps_per_epoch else iter(issue_loader)) if issue_loader is not None else None
         totals = {"issue": 0.0, "dedup": 0.0, "nature": 0.0, "kind": 0.0, "kind_soft": 0.0}
         soft_steps = 0
 
@@ -618,16 +636,14 @@ def train(args: argparse.Namespace) -> None:
             if args.max_steps and step_idx >= args.max_steps:
                 break
             cb = {k: v.to(device) for k, v in next(cls_iter).items()}
-            db = {k: v.to(device) for k, v in next(dedup_iter).items()}
-            ib = {k: v.to(device) for k, v in next(issue_iter).items()}
+            db = {k: v.to(device) for k, v in next(dedup_iter).items()} if dedup_iter is not None else None
+            ib = {k: v.to(device) for k, v in next(issue_iter).items()} if issue_iter is not None else None
 
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16):
                 _, _, kind_l = model(cb["input_ids"], cb["attention_mask"])
-                d_a, _, _ = model(db["input_ids_a"], db["attention_mask_a"])
-                d_b, _, _ = model(db["input_ids_b"], db["attention_mask_b"])
-                _, i_a, _ = model(ib["input_ids_a"], ib["attention_mask_a"])
-                _, i_b, _ = model(ib["input_ids_b"], ib["attention_mask_b"])
+                d_a, d_b = (model(db["input_ids_a"], db["attention_mask_a"])[0], model(db["input_ids_b"], db["attention_mask_b"])[0]) if db is not None else (None, None)
+                i_a, i_b = (model(ib["input_ids_a"], ib["attention_mask_a"])[1], model(ib["input_ids_b"], ib["attention_mask_b"])[1]) if ib is not None else (None, None)
 
             # Hierarchical 22->7 rollup & CoSENT strictly in float32 outside bf16 autocast.
             l_nature = rolled_up_nature_loss(kind_l, cb["nature_probs"], m_22_to_7)
@@ -642,11 +658,11 @@ def train(args: argparse.Namespace) -> None:
                 soft_steps += 1
             else:
                 l_kind = l_kind_ce
-            l_dedup = dedup_cosent_fn(d_a, d_b, db["score"])
-            l_issue = issue_cosent_fn(i_a, i_b, ib["score"])
+            l_dedup = dedup_cosent_fn(d_a, d_b, db["score"]) if db is not None and d_a is not None and d_b is not None else kind_l.sum().float() * 0.0
+            l_issue = issue_cosent_fn(i_a, i_b, ib["score"]) if ib is not None and i_a is not None and i_b is not None else kind_l.sum().float() * 0.0
             loss = (
-                args.issue_weight * l_issue
-                + args.dedup_weight * l_dedup
+                (args.issue_weight * l_issue if use_issue else 0.0)
+                + (args.dedup_weight * l_dedup if use_dedup else 0.0)
                 + args.nature_weight * l_nature
                 + args.kind_weight * l_kind
             )
@@ -750,6 +766,7 @@ def main() -> None:
     p.add_argument("--resume", action="store_true", help="Resume from <output-dir>/last_checkpoint.pt if present.")
     p.add_argument("--max-steps", type=int, default=0, help="Optional cap on steps per epoch (smoke tests).")
     p.add_argument("--dummy-backbone", action="store_true", help="Use tiny local dummy encoder (offline smoke tests only).")
+    p.add_argument("--classify-only", action="store_true", help="Train only the 22-kind + 7-nature classification heads (no pair files needed).")
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()
     if args.smoke_overfit:
@@ -757,11 +774,11 @@ def main() -> None:
         return
     try:
         args.train_templates = safe_path(args.train_templates)
-        args.train_dedup_pairs = safe_path(args.train_dedup_pairs)
-        args.train_issue_pairs = safe_path(args.train_issue_pairs)
+        args.train_dedup_pairs = safe_path(args.train_dedup_pairs) if (not args.classify_only and args.dedup_weight > 0 and args.train_dedup_pairs) else None
+        args.train_issue_pairs = safe_path(args.train_issue_pairs) if (not args.classify_only and args.issue_weight > 0 and args.train_issue_pairs) else None
         args.val_templates = safe_path(args.val_templates)
-        args.val_dedup_pairs = safe_path(args.val_dedup_pairs) if args.val_dedup_pairs else None
-        args.val_issue_pairs = safe_path(args.val_issue_pairs) if args.val_issue_pairs else None
+        args.val_dedup_pairs = safe_path(args.val_dedup_pairs) if (not args.classify_only and args.dedup_weight > 0 and args.val_dedup_pairs) else None
+        args.val_issue_pairs = safe_path(args.val_issue_pairs) if (not args.classify_only and args.issue_weight > 0 and args.val_issue_pairs) else None
         args.output_dir = safe_path(args.output_dir)
     except ValueError as error:
         p.error(str(error))
