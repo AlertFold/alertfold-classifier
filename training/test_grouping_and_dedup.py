@@ -86,6 +86,43 @@ class TestEvalGrouping(unittest.TestCase):
         edges = {("frontend-proxy-service-1", "checkout-service-1"), ("checkout-service-1", "frontend-proxy-service-1")}
         self.assertTrue(_service_match("frontend-proxy", "checkout", edges))
         self.assertFalse(_service_match("ad", "checkout", edges))
+        self.assertFalse(_service_match("service", "ad-service-1", set()))
+        ns_edges = {("otel-demo-namespace-1", "ad-deployment-1"), ("ad-deployment-1", "otel-demo-namespace-1")}
+        self.assertFalse(_service_match("otel-demo", "ad", ns_edges))
+
+    def test_cluster_events_max_duration_and_zero_vec_centroid(self) -> None:
+        evs = [{"time": i * 600, "host": "h1", "service": "api", "text": f"e{i}"} for i in range(6)]
+        # Unbounded sliding gap chains all 6 into one cluster; max_duration=1500s splits into 2.
+        unbounded = _cluster_events(evs, method="time_window", window_secs=900, depends_on={}, sim_threshold=0.5, decay_per_min=0)
+        bounded = _cluster_events(evs, method="time_window", window_secs=900, max_duration_secs=1500, depends_on={}, sim_threshold=0.5, decay_per_min=0)
+        self.assertEqual(len(set(unbounded)), 1)
+        self.assertEqual(len(set(bounded)), 2)
+
+        # Empty/OOV vector must not corrupt an existing cluster centroid in hybrid mode.
+        ev_oov = [
+            {"time": 0, "host": "h1", "service": "api", "text": "hello"},
+            {"time": 10, "host": "h1", "service": "api", "text": ""},
+            {"time": 20, "host": "h1", "service": "api", "text": "hello"},
+        ]
+        vecs = np.array([[1.0, 0.0], [0.0, 0.0], [1.0, 0.0]], dtype=np.float32)
+        pred = _cluster_events(ev_oov, method="hybrid_meta_emb", window_secs=900, depends_on={}, sim_threshold=0.45, decay_per_min=0.005, vectors=vecs)
+        self.assertEqual(pred, [0, 1, 0])
+
+    def test_evaluate_timelines_handles_empty_tfidf_vocab(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "tls.jsonl"
+            p.write_text(
+                json.dumps({
+                    "source": "punct",
+                    "events": [
+                        {"type": "alert", "time": "2025-01-01T00:00:00Z", "service": "api", "host": "h1", "text": "... --- !!!", "issue": "i1"},
+                        {"type": "alert", "time": "2025-01-01T00:01:00Z", "service": "api", "host": "h1", "text": "### ???", "issue": "i1"},
+                    ],
+                }) + "\n",
+                encoding="utf-8",
+            )
+            rep = evaluate_timelines(p, methods=["tfidf_time", "hybrid_meta_tfidf"], event_types={"alert"})
+            self.assertEqual(rep["timelines_evaluated"], 1)
 
     def test_score_timeline_predictions_matches_bruteforce_and_single_issue_ari(self) -> None:
         truth = ["i1", "i1", "i2", "i2", "i3", None, None, None]
@@ -204,6 +241,11 @@ class TestMineRealDedupPairs(unittest.TestCase):
                 'Multiple web server 400 error codes from same source ip. cloud.dmz.flores.wheeler.biz:80 10.38.243.125 - - [30/Jan/2022:07:56:09 +0000] "GET /a HTTP/1.1" 404 123',
                 'Multiple web server 400 error codes from same source ip. 192.168.130.77 - - [18/Jan/2022:12:17:29 +0000] "GET /HNAP1 HTTP/1.1" 403 456',
             ),
+            (
+                "ait-ads",
+                'Web server 400 error code. cloud.dmz.flores.wheeler.biz:443 10.38.243.24 - - [28/Jan/2022:13:38:01 +0000] "PROPFIND /remote.php/dav HTTP/1.1" 404 3859 "-" "Mozilla/5.0"',
+                'Web server 400 error code. 172.17.130.196 - - [18/Jan/2022:12:17:50 +0000] "GET /036457d.html HTTP/1.1" 404 363 "https://intranet.price.fox.org" "WPScan v3.8.20"',
+            ),
         ]
         for src, a, b in cases:
             sa = _dedup_skeleton(self.pp.mask_message(a), src)
@@ -224,12 +266,40 @@ class TestMineRealDedupPairs(unittest.TestCase):
                 "ERROR dispatcherServlet : 503 Service Unavailable",
             )
         )
+        self.assertTrue(
+            _repeat_has_semantic_conflict(
+                '127.0.0.6 - - [23/Jan/2024:23:24:51 +0800] "GET /api/v1/orders HTTP/1.1" 200 1',
+                '127.0.0.6 - - [23/Jan/2024:23:24:52 +0800] "POST /api/v1/orders HTTP/1.1" 200 2',
+            )
+        )
         self.assertFalse(
             _repeat_has_semantic_conflict(
                 "RequestErrorRate in checkout above 0 (current: 0.77)",
                 "RequestErrorRate in checkout above 0 (current: 0.39)",
             )
         )
+
+    def test_mine_from_timelines_hash_matches_preprocessor(self) -> None:
+        from log_preprocessor import template_hash
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "tls.jsonl"
+            tl = {
+                "source": "rcaeval",
+                "license": "MIT",
+                "incident_id": "inc-h",
+                "events": [
+                    {"service": "s", "template_hash": "stale_hash_1234", "text": "set cookie674031b1768f350001151550"},
+                    {"service": "s", "template_hash": "stale_hash_1234", "text": "set cookie67402b83768f350001150270"},
+                    {"service": "s", "template_hash": "stale_hash_9999", "text": "RequestErrorRate checkout above 0 (current: 0.77)"},
+                    {"service": "s", "template_hash": "stale_hash_9999", "text": "RequestErrorRate checkout above 0 (current: 0.39)"},
+                ],
+            }
+            p.write_text(json.dumps(tl) + "\n", encoding="utf-8")
+            pairs = mine_from_timelines(p, self.pp, max_repeats=10, max_same_svc_neg=10, max_overlap_neg=10, seed=1)
+            for row in pairs:
+                self.assertEqual(row["template_hash_a"], template_hash(self.pp.mask_message(row["a"])))
+                self.assertEqual(row["template_hash_b"], template_hash(self.pp.mask_message(row["b"])))
+                self.assertNotIn("stale_hash", row["template_hash_a"])
         self.assertTrue(
             _opposite_polarity(
                 "[Normal] Applied (StressChaos/otel-demo-ad-cpu-stress-abc12): Successfully apply chaos",

@@ -68,7 +68,15 @@ _NOISE_WORDS = frozenset({
 _K8S_GEN_NAME_RE = re.compile(r"\b([a-z][a-z0-9]*(?:-[a-z0-9]+){2,})-([a-z0-9]{5})\b")
 _CREATE_OBJ_RE = re.compile(r"(Create new object:\s+[a-z][a-z0-9-]+)-[a-z0-9]{5}(?=\s|$)")
 _USER_VAL_RE = re.compile(r"\b((?:for\s+(?:invalid\s+)?user|invalid\s+user|FAILED\s+LOGIN\s+for)\s+)[A-Za-z0-9._-]+", re.I)
-_HTTP_REQ_RE = re.compile(r'"(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+[^"]+\s+HTTP/[^"]+"', re.I)
+_HTTP_REQ_RE = re.compile(
+    r'"(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|PROPFIND|MKCOL|COPY|MOVE|LOCK|UNLOCK|TRACE|CONNECT)\s+[^"]+\s+HTTP/[^"]+"',
+    re.I,
+)
+_HTTP_METHOD_RE = re.compile(
+    r'"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|PROPFIND|MKCOL|COPY|MOVE|LOCK|UNLOCK|TRACE|CONNECT)\s',
+    re.I,
+)
+_WEB_ACCESS_ERR_RE = re.compile(r"(Web server <NUM> error code\.\s+<IP>\s+-\s+-\s+\[<TS>\]).*")
 _ACCESS_LOG_TS_RE = re.compile(r"\[<TS>\]|\[[^\]]{15,32}\+\d{4}\]")
 _QUOTED_UA_RE = re.compile(r'"Mozilla/[^"]*"')
 _FIRING_RE = re.compile(r"\b(fail|failed|failure|err|error|err-|down|critical|unhealthy|degraded|problem|bad|timeout|expired)\b", re.I)
@@ -85,10 +93,14 @@ _SEMANTIC_STATUS_WORDS = frozenset({
 
 
 def _repeat_has_semantic_conflict(raw_a: str, raw_b: str) -> bool:
-    """Reject real_repeat pairs where aggressive masking collapsed distinct errors, APIs, or methods."""
+    """Reject real_repeat pairs where aggressive masking collapsed distinct errors, APIs, methods, or HTTP verbs."""
     sa = {m.group(1) or m.group(2) for m in _HTTP_STATUS_RE.finditer(raw_a)}
     sb = {m.group(1) or m.group(2) for m in _HTTP_STATUS_RE.finditer(raw_b)}
     if sa and sb and sa != sb:
+        return True
+    va = {m.upper() for m in _HTTP_METHOD_RE.findall(raw_a)}
+    vb = {m.upper() for m in _HTTP_METHOD_RE.findall(raw_b)}
+    if va and vb and va != vb:
         return True
     aa = {m.group(1).lower() for m in _API_SVC_RE.finditer(raw_a)}
     ab = {m.group(1).lower() for m in _API_SVC_RE.finditer(raw_b)}
@@ -119,6 +131,7 @@ def _dedup_skeleton(masked: str, source: str) -> str:
     s = _KEY_ANGLE_VAL_RE.sub(lambda m: f"{m.group(1) or m.group(2)}=<VAL>", s)
     s = _ACCESS_LOG_TS_RE.sub("[<TS>]", s)
     s = re.sub(r"(?:<HOST>\s+)?(<IP>\s+-\s+-\s+\[<TS>\])", r"\1", s)
+    s = _WEB_ACCESS_ERR_RE.sub(r"\1 <ACCESS_LOG>", s)
     s = _HTTP_REQ_RE.sub('"<HTTP_REQ>"', s)
     s = _QUOTED_UA_RE.sub('"<UA>"', s)
     s = _USER_VAL_RE.sub(r"\1<USER>", s)
@@ -221,7 +234,9 @@ def _mine_from_timelines_with_stats(
                 masked = pp.mask_message(raw)
                 if not masked:
                     continue
-                th = str(ev.get("template_hash") or template_hash(masked))
+                # Always compute template_hash from the exact emitted text masked by LogPreprocessor
+                # (never trust stale pre-normalized hashes from timelines.jsonl).
+                th = template_hash(masked)
                 svc = str(ev.get("service") or "").strip().lower()
                 if th not in tpl_meta:
                     skel = _dedup_skeleton(masked, src)

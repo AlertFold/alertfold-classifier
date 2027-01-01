@@ -35,6 +35,23 @@ from paths import safe_path
 
 _ISO_Z_RE = re.compile(r"Z$")
 _SEG_SPLIT_RE = re.compile(r"[^a-z0-9]+")
+_K8S_NODE_SUFFIX_RE = re.compile(
+    r"-(?:pod|service|deployment|replicaset|statefulset|daemonset|namespace|endpoint|endpoints|config|configmap|secret|ingress|job|cronjob)(?:-\d+)?$"
+)
+_GENERIC_K8S_WORDS = frozenset({
+    "pod", "service", "deployment", "replicaset", "statefulset", "daemonset",
+    "namespace", "endpoint", "endpoints", "config", "configmap", "secret",
+    "ingress", "job", "cronjob", "default", "kube", "system",
+})
+
+
+def _strip_k8s_suffix(name: str) -> str:
+    s = name.strip().lower()
+    prev = None
+    while s != prev:
+        prev = s
+        s = _K8S_NODE_SUFFIX_RE.sub("", s)
+    return s
 
 
 def _parse_ts(ts: Any) -> float | None:
@@ -77,13 +94,16 @@ def _tokens_of(name: str) -> tuple[str, ...]:
 def _segment_match(short: str, long: str) -> bool:
     """True when `short` equals `long` or appears as a whole delimiter-separated span in `long`.
 
-    Prevents false positives like 'ad' matching 'load-generator' or 'address'.
+    Prevents false positives like 'ad' matching 'load-generator', 'su' matching 'sudo',
+    or generic K8s words like 'service' matching 'ad-service-1'.
     """
     if short == long:
         return True
     ts = _tokens_of(short)
     tl = _tokens_of(long)
     if not ts or not tl or len(ts) > len(tl):
+        return False
+    if len(ts) == 1 and ts[0] in _GENERIC_K8S_WORDS:
         return False
     k = len(ts)
     return any(tl[i : i + k] == ts for i in range(len(tl) - k + 1))
@@ -93,13 +113,22 @@ def _service_match(a: str, b: str, edges: set[tuple[str, str]]) -> bool:
     sa, sb = a.strip().lower(), b.strip().lower()
     if not sa or not sb:
         return False
+    if sa == sb:
+        return True
     if _segment_match(sa, sb) or _segment_match(sb, sa):
         return True
     if (sa, sb) in edges:
         return True
-    # Match ITBench-style group IDs like "frontend-proxy-service-1" against "frontend-proxy" on segment boundaries.
+    # Match ITBench-style group IDs like "frontend-proxy-service-1" against "frontend-proxy"
+    # after stripping K8s kind+index suffixes (avoiding namespace-wide false matches).
     for ea, eb in edges:
-        if (_segment_match(sa, ea) and _segment_match(sb, eb)) or (_segment_match(sb, ea) and _segment_match(sa, eb)):
+        # Namespace containment edges link every resource in a namespace and aren't service dependencies.
+        if "-namespace" in ea or "-namespace" in eb:
+            continue
+        ea_s, eb_s = _strip_k8s_suffix(ea), _strip_k8s_suffix(eb)
+        if not ea_s or not eb_s or ea_s == eb_s:
+            continue
+        if (sa == ea_s and sb == eb_s) or (sb == ea_s and sa == eb_s):
             return True
     return False
 
@@ -164,6 +193,7 @@ def _cluster_events(
     depends_on: dict[str, Any],
     sim_threshold: float,
     decay_per_min: float,
+    max_duration_secs: float = 0.0,
     vectors: np.ndarray | list[dict[int, float]] | None = None,
 ) -> list[int]:
     """Online single-pass clustering returning one integer cluster ID per event (aligned to input order)."""
@@ -201,6 +231,8 @@ def _cluster_events(
             if t_i is not None and t_last is not None:
                 dt = abs(t_i - t_last)
                 if dt > window_secs:
+                    continue
+                if max_duration_secs > 0.0 and cl["first_t"] is not None and (t_i - cl["first_t"]) > max_duration_secs:
                     continue
                 dt_min = dt / 60.0
             else:
@@ -241,22 +273,31 @@ def _cluster_events(
         if best_cid == -1:
             best_cid = len(clusters)
             clusters.append({
+                "first_t": t_i,
                 "last_t": t_i,
                 "hosts": {h_i} if h_i else set(),
                 "services": {s_i} if s_i else set(),
                 "count": 1,
-                "centroid": dict(v_i) if v_i is not None else None,
+                "vec_count": 1 if (v_i is not None and len(v_i) > 0) else 0,
+                "centroid": dict(v_i) if (v_i is not None and len(v_i) > 0) else ({} if v_i is not None else None),
             })
         else:
             cl = clusters[best_cid]
-            if t_i is not None and (cl["last_t"] is None or t_i > cl["last_t"]):
-                cl["last_t"] = t_i
+            if t_i is not None:
+                if cl["first_t"] is None or t_i < cl["first_t"]:
+                    cl["first_t"] = t_i
+                if cl["last_t"] is None or t_i > cl["last_t"]:
+                    cl["last_t"] = t_i
             if h_i:
                 cl["hosts"].add(h_i)
             if s_i:
                 cl["services"].add(s_i)
-            if v_i is not None and cl["centroid"] is not None:
-                cl["centroid"] = _update_sparse_centroid(cl["centroid"], v_i, cl["count"])
+            if v_i is not None and len(v_i) > 0 and cl["centroid"] is not None:
+                if cl["vec_count"] == 0:
+                    cl["centroid"] = dict(v_i)
+                else:
+                    cl["centroid"] = _update_sparse_centroid(cl["centroid"], v_i, cl["vec_count"])
+                cl["vec_count"] += 1
             cl["count"] += 1
         pred[i] = best_cid
 
@@ -290,16 +331,17 @@ def score_timeline_predictions(truth_issues: list[Any], pred_cids: list[int]) ->
             assigned_p.append(pi)
 
     total_same_true = sum(_comb2(k) for k in issue_counts.values())
-    tp = sum(_comb2(k) for k in pair_counts.values())
+    tp_by_cluster: Counter[int] = Counter()
+    for (_ti, cid), k in pair_counts.items():
+        tp_by_cluster[cid] += _comb2(k)
+    tp = sum(tp_by_cluster.values())
     fn = total_same_true - tp
 
     # False merges: (assigned, assigned) with different truth issue OR (assigned, noise) in the same cluster.
     fp = 0
     for cid, ca in cluster_assigned.items():
         cn = cluster_noise.get(cid, 0)
-        # All pairs among assigned events in cid minus true positives in cid
-        tp_in_c = sum(_comb2(k) for (ti, c), k in pair_counts.items() if c == cid)
-        fp += (_comb2(ca) - tp_in_c) + (ca * cn)
+        fp += (_comb2(ca) - tp_by_cluster.get(cid, 0)) + (ca * cn)
 
     noise_total = sum(cluster_noise.values())
     noise_attached = sum(cn for cid, cn in cluster_noise.items() if cid in cluster_assigned)
@@ -387,6 +429,7 @@ def evaluate_timelines(
     *,
     methods: list[str],
     window_min: float = 15.0,
+    max_duration_min: float = 0.0,
     sim_threshold: float = 0.45,
     decay_per_min: float = 0.005,
     event_types: set[str] | None = None,
@@ -433,8 +476,12 @@ def evaluate_timelines(
     tfidf_vecs: list[list[dict[int, float]]] = []
     emb_vecs: list[np.ndarray] = []
     if any("tfidf" in m for m in methods) and all_texts:
-        vec = TfidfVectorizer(max_features=8000, ngram_range=(1, 2), sublinear_tf=True)
-        sparse_rows = _csr_to_sparse_rows(vec.fit_transform(all_texts))
+        try:
+            vec = TfidfVectorizer(max_features=8000, ngram_range=(1, 2), sublinear_tf=True)
+            sparse_rows = _csr_to_sparse_rows(vec.fit_transform(all_texts))
+        except ValueError:
+            # Empty vocabulary (e.g. punctuation-only texts) degrades gracefully to zero vectors.
+            sparse_rows = [{} for _ in all_texts]
         off = 0
         for tl in kept_tls:
             k = len(tl["events"])
@@ -449,6 +496,7 @@ def evaluate_timelines(
             off += k
 
     window_secs = window_min * 60.0
+    max_duration_secs = max_duration_min * 60.0
     results: dict[str, Any] = {}
     for method in methods:
         all_parts: list[dict[str, Any]] = []
@@ -468,6 +516,7 @@ def evaluate_timelines(
                 depends_on=tl.get("depends_on") or {},
                 sim_threshold=sim_threshold,
                 decay_per_min=decay_per_min,
+                max_duration_secs=max_duration_secs,
                 vectors=vecs,
             )
             sc = score_timeline_predictions([e.get("issue") for e in evs], pred)
@@ -485,6 +534,7 @@ def evaluate_timelines(
         "meta_coverage": meta_coverage,
         "settings": {
             "window_min": window_min,
+            "max_duration_min": max_duration_min,
             "sim_threshold": sim_threshold,
             "decay_per_min": decay_per_min,
             "event_types": sorted(event_types) if event_types else None,
@@ -503,7 +553,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "# Grouping Evaluation Report",
         "",
         f"- Timelines evaluated: **{report['timelines_evaluated']}** (skipped {report['timelines_skipped_no_issue_labels']} without `issue` labels)",
-        f"- Window: `{st['window_min']} min` | `sim_threshold={st['sim_threshold']}` | `decay_per_min={st['decay_per_min']}` | `event_types={st['event_types'] or 'all'}`",
+        f"- Window: `{st['window_min']} min` sliding gap (`max_duration_min={st.get('max_duration_min', 0.0)}`) | `sim_threshold={st['sim_threshold']}` | `decay_per_min={st['decay_per_min']}` | `event_types={st['event_types'] or 'all'}`",
         "- `ARI (multi-issue)` is computed only on timelines with `>= 2` distinct ground-truth issues (`n/a` when all scenarios have 1 issue + noise).",
         "",
         "## Overall (micro pairwise over same-issue events vs. noise)",
@@ -551,7 +601,8 @@ def main() -> None:
         "--methods",
         default="time_window,host_time,service_time,service_or_dep_time,tfidf_time,hybrid_meta_tfidf",
     )
-    p.add_argument("--window-min", type=float, default=15.0)
+    p.add_argument("--window-min", type=float, default=15.0, help="Sliding max gap between consecutive events in a cluster.")
+    p.add_argument("--max-duration-min", type=float, default=0.0, help="Optional hard cap on cluster duration from first event (0 = disabled).")
     p.add_argument("--sim-threshold", type=float, default=0.45)
     p.add_argument("--decay-per-min", type=float, default=0.005)
     p.add_argument("--event-types", default=None, help="Optional comma-separated event types filter (e.g. alert).")
@@ -570,6 +621,7 @@ def main() -> None:
         safe_path(args.timelines),
         methods=methods,
         window_min=args.window_min,
+        max_duration_min=args.max_duration_min,
         sim_threshold=args.sim_threshold,
         decay_per_min=args.decay_per_min,
         event_types=etypes,
