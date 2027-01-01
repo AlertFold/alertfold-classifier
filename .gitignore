@@ -20,3 +20,4 @@ __pycache__
 /data/labels/
 /data/splits/
 /onnx_artifacts/
+/bench/out/onnx_*/

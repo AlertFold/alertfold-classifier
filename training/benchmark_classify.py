@@ -216,7 +216,7 @@ class ClassifyModel:
         if self._backend == "onnx":
             pad_id = 0
             for i in range(0, len(texts), batch_size):
-                batch_ids = [self.pp.encode_and_truncate(t, self._tok) for t in texts[i : i + batch_size]]
+                batch_ids = [self.pp.smart_tokenize(t, self._tok)["input_ids"] for t in texts[i : i + batch_size]]
                 max_len = max(len(x) for x in batch_ids)
                 ids = np.full((len(batch_ids), max_len), pad_id, dtype=np.int64)
                 mask = np.zeros((len(batch_ids), max_len), dtype=np.int64)
@@ -234,7 +234,7 @@ class ClassifyModel:
             pad_id = int(self._tok.pad_token_id or 0)
             with torch.no_grad():
                 for i in range(0, len(texts), batch_size):
-                    batch_ids = [self.pp.encode_and_truncate(t, self._tok) for t in texts[i : i + batch_size]]
+                    batch_ids = [self.pp.smart_tokenize(t, self._tok)["input_ids"] for t in texts[i : i + batch_size]]
                     max_len = max(len(x) for x in batch_ids)
                     ids = torch.full((len(batch_ids), max_len), pad_id, dtype=torch.long)
                     mask = torch.zeros((len(batch_ids), max_len), dtype=torch.long)

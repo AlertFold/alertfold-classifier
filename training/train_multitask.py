@@ -38,11 +38,15 @@ def build_kind_to_nature_matrix(kind_labels: list[str] | None = None) -> np.ndar
 
 KIND_TO_NATURE_MATRIX = build_kind_to_nature_matrix(KIND_LABELS)
 
-# Verified per-backbone pooling modes (CLS for IBM Granite, mean for Ettin Stage 1).
+# Verified per-backbone pooling modes (CLS for IBM Granite, mean for Ettin / LEAF-MT).
 DEFAULT_POOLING: dict[str, Literal["cls", "mean"]] = {
+    "ibm-granite/granite-embedding-english-r2": "cls",
+    "ibm-granite/granite-embedding-97m-multilingual-r2": "cls",
     "ibm-granite/granite-embedding-small-english-r2": "cls",
     "ibm-granite/granite-embedding-30m-english": "cls",
     "jhu-clsp/ettin-encoder-17m": "mean",
+    "jhu-clsp/ettin-encoder-32m": "mean",
+    "jhu-clsp/ettin-encoder-68m": "mean",
     "MongoDB/mdbr-leaf-mt": "mean",
 }
 

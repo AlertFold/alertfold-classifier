@@ -409,7 +409,7 @@ def _embed_onnx(bundle_dir: Path, texts: list[str], batch_size: int = 64) -> np.
 
     out: list[np.ndarray] = []
     for i in range(0, len(texts), batch_size):
-        seqs = [pp.encode_and_truncate(t, tok) for t in texts[i : i + batch_size]]
+        seqs = [pp.smart_tokenize(t, tok)["input_ids"] for t in texts[i : i + batch_size]]
         ml = max(len(s) for s in seqs)
         ids = np.zeros((len(seqs), ml), dtype=np.int64)
         mask = np.zeros((len(seqs), ml), dtype=np.int64)

@@ -1,0 +1,198 @@
+{
+  "host": {
+    "system": "Darwin",
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "cores": 16,
+    "cpu": "Apple M4 Max"
+  },
+  "settings": {
+    "threads": 1,
+    "alerts": 150,
+    "warmup": 25,
+    "runs": 1,
+    "max_length": 256
+  },
+  "models": [
+    {
+      "model": "MongoDB/mdbr-leaf-mt",
+      "slug": "MongoDB__mdbr-leaf-mt",
+      "pooling": "mean",
+      "hidden_size": 384,
+      "params": 22713216,
+      "max_length": 256,
+      "fp32_mb": 86.2,
+      "i8_mb": 21.8,
+      "i8_error": null,
+      "fp32": {
+        "file_mb": 86.2,
+        "p50_ms": 1.99,
+        "p95_ms": 4.96,
+        "p99_ms": 6.6,
+        "mean_ms": 2.56,
+        "alerts_per_s": 390.9,
+        "samples": 150
+      },
+      "int8": {
+        "file_mb": 21.8,
+        "p50_ms": 1.84,
+        "p95_ms": 5.28,
+        "p99_ms": 7.11,
+        "mean_ms": 2.43,
+        "alerts_per_s": 410.8,
+        "samples": 150
+      },
+      "peak_rss_mb": 4146.0
+    },
+    {
+      "model": "jhu-clsp/ettin-encoder-17m",
+      "slug": "jhu-clsp__ettin-encoder-17m",
+      "pooling": "mean",
+      "hidden_size": 256,
+      "params": 16797440,
+      "max_length": 256,
+      "fp32_mb": 64.2,
+      "i8_mb": 16.3,
+      "i8_error": null,
+      "fp32": {
+        "file_mb": 64.2,
+        "p50_ms": 1.19,
+        "p95_ms": 2.75,
+        "p99_ms": 3.95,
+        "mean_ms": 1.48,
+        "alerts_per_s": 674.7,
+        "samples": 150
+      },
+      "int8": {
+        "file_mb": 16.3,
+        "p50_ms": 1.23,
+        "p95_ms": 2.97,
+        "p99_ms": 3.98,
+        "mean_ms": 1.51,
+        "alerts_per_s": 663.1,
+        "samples": 150
+      },
+      "peak_rss_mb": 4146.0
+    },
+    {
+      "model": "jhu-clsp/ettin-encoder-32m",
+      "slug": "jhu-clsp__ettin-encoder-32m",
+      "pooling": "mean",
+      "hidden_size": 384,
+      "params": 31883136,
+      "max_length": 256,
+      "fp32_mb": 121.8,
+      "i8_mb": 30.8,
+      "i8_error": null,
+      "fp32": {
+        "file_mb": 121.8,
+        "p50_ms": 2.62,
+        "p95_ms": 6.17,
+        "p99_ms": 8.48,
+        "mean_ms": 3.32,
+        "alerts_per_s": 301.3,
+        "samples": 150
+      },
+      "int8": {
+        "file_mb": 30.8,
+        "p50_ms": 2.48,
+        "p95_ms": 6.25,
+        "p99_ms": 8.57,
+        "mean_ms": 3.13,
+        "alerts_per_s": 319.1,
+        "samples": 150
+      },
+      "peak_rss_mb": 4146.0
+    },
+    {
+      "model": "ibm-granite/granite-embedding-small-english-r2",
+      "slug": "ibm-granite__granite-embedding-small-english-r2",
+      "pooling": "cls",
+      "hidden_size": 384,
+      "params": 47662464,
+      "max_length": 256,
+      "fp32_mb": 182.1,
+      "i8_mb": 45.9,
+      "i8_error": null,
+      "fp32": {
+        "file_mb": 182.1,
+        "p50_ms": 4.79,
+        "p95_ms": 11.28,
+        "p99_ms": 15.25,
+        "mean_ms": 6.09,
+        "alerts_per_s": 164.1,
+        "samples": 150
+      },
+      "int8": {
+        "file_mb": 45.9,
+        "p50_ms": 4.16,
+        "p95_ms": 10.99,
+        "p99_ms": 15.18,
+        "mean_ms": 5.3,
+        "alerts_per_s": 188.8,
+        "samples": 150
+      },
+      "peak_rss_mb": 4146.0
+    },
+    {
+      "model": "ibm-granite/granite-embedding-97m-multilingual-r2",
+      "slug": "ibm-granite__granite-embedding-97m-multilingual-r2",
+      "pooling": "cls",
+      "hidden_size": 384,
+      "params": 97441152,
+      "max_length": 256,
+      "fp32_mb": 372.0,
+      "i8_mb": 93.4,
+      "i8_error": null,
+      "fp32": {
+        "file_mb": 372.0,
+        "p50_ms": 4.57,
+        "p95_ms": 10.17,
+        "p99_ms": 13.97,
+        "mean_ms": 5.69,
+        "alerts_per_s": 175.7,
+        "samples": 150
+      },
+      "int8": {
+        "file_mb": 93.4,
+        "p50_ms": 3.54,
+        "p95_ms": 8.92,
+        "p99_ms": 12.93,
+        "mean_ms": 4.57,
+        "alerts_per_s": 218.9,
+        "samples": 150
+      },
+      "peak_rss_mb": 4146.0
+    },
+    {
+      "model": "ibm-granite/granite-embedding-english-r2",
+      "slug": "ibm-granite__granite-embedding-english-r2",
+      "pooling": "cls",
+      "hidden_size": 768,
+      "params": 149014272,
+      "max_length": 256,
+      "fp32_mb": 569.0,
+      "i8_mb": 143.0,
+      "i8_error": null,
+      "fp32": {
+        "file_mb": 569.0,
+        "p50_ms": 15.04,
+        "p95_ms": 34.5,
+        "p99_ms": 45.18,
+        "mean_ms": 19.23,
+        "alerts_per_s": 52.0,
+        "samples": 150
+      },
+      "int8": {
+        "file_mb": 143.0,
+        "p50_ms": 11.25,
+        "p95_ms": 28.71,
+        "p99_ms": 39.55,
+        "mean_ms": 14.2,
+        "alerts_per_s": 70.4,
+        "samples": 150
+      },
+      "peak_rss_mb": 4146.0
+    }
+  ]
+}
