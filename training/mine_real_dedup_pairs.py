@@ -35,13 +35,14 @@ from build_format_pairs import (
 )
 from log_preprocessor import LogPreprocessor, template_hash
 from mine_diverse_logs import structural_skeleton
-from only_to_test import is_test_only_pair, heldout_hashes, test_sources
+from only_to_test import heldout_hashes, is_test_only_pair
 from paths import safe_path
 
 ROOT = Path(__file__).resolve().parent.parent
 _WORD_RE = re.compile(r"[a-z0-9_]+")
 _ALPHA_WORD_RE = re.compile(r"\b[a-z]{3,}\b")
 _PLACEHOLDER_TAG_RE = re.compile(r"<[A-Z_]+>")
+_FQDN_HOST_RE = re.compile(r"\b(?:[a-z0-9-]+\.)+(?:com|org|net|biz|info|local|internal|svc|cluster)\b(?::(?:<NUM>|\d+))?", re.I)
 _SYSLOG_HOST_RE = re.compile(r"(<TS>\s+)[a-zA-Z0-9._-]+(\s+[a-zA-Z0-9._-]+(?:\[<NUM>\])?:)")
 _SUDO_RE = re.compile(r"(sudo:\s+)[A-Za-z0-9._-]+(\s*:\s*TTY=)[^\s;]+(\s*;\s*PWD=)[^\s;]+")
 _SU_SWITCH_RE = re.compile(r"(su\[<NUM>\]:\s+\+\s+(?:<PATH>|/dev/pts/(?:<NUM>|\d+))\s+)[A-Za-z0-9._-]+:[A-Za-z0-9._-]+")
@@ -72,6 +73,36 @@ _ACCESS_LOG_TS_RE = re.compile(r"\[<TS>\]|\[[^\]]{15,32}\+\d{4}\]")
 _QUOTED_UA_RE = re.compile(r'"Mozilla/[^"]*"')
 _FIRING_RE = re.compile(r"\b(fail|failed|failure|err|error|err-|down|critical|unhealthy|degraded|problem|bad|timeout|expired)\b", re.I)
 _RESOLVED_RE = re.compile(r"\b(ok|ok-|success|successful|successfully|succeeded|finished|completed|resolved|recovered|healthy|up)\b", re.I)
+_NEG_FAIL_RE = re.compile(r"\b(fail|failed|failure|err|error|timeout|expired|applied|apply|down|unhealthy|degraded|critical)\b", re.I)
+_NEG_RECOVER_RE = re.compile(r"\b(recovered|recover|resolved|resolve|healthy)\b", re.I)
+_HTTP_STATUS_RE = re.compile(r'(?:HTTP/\d\.\d"\s+([1-5]\d{2})\b|\b([45]\d{2})\s+(?:Internal|Bad|Not|Service|Unauthorized|Forbidden|Gateway))')
+_API_SVC_RE = re.compile(r"/api/v\d+/([a-z0-9_-]+)(?:/([a-z0-9_-]+))?", re.I)
+_JAVA_METHOD_RE = re.compile(r"\bat\s+([a-zA-Z0-9_$.]+)\(")
+_SEMANTIC_STATUS_WORDS = frozenset({
+    "internal", "unavailable", "forbidden", "unauthorized", "timeout", "denied",
+    "refused", "reset", "bad", "gateway", "overflow", "exhausted", "corrupt",
+})
+
+
+def _repeat_has_semantic_conflict(raw_a: str, raw_b: str) -> bool:
+    """Reject real_repeat pairs where aggressive masking collapsed distinct errors, APIs, or methods."""
+    sa = {m.group(1) or m.group(2) for m in _HTTP_STATUS_RE.finditer(raw_a)}
+    sb = {m.group(1) or m.group(2) for m in _HTTP_STATUS_RE.finditer(raw_b)}
+    if sa and sb and sa != sb:
+        return True
+    aa = {m.group(1).lower() for m in _API_SVC_RE.finditer(raw_a)}
+    ab = {m.group(1).lower() for m in _API_SVC_RE.finditer(raw_b)}
+    if aa and ab and aa != ab:
+        return True
+    ma = set(_JAVA_METHOD_RE.findall(raw_a))
+    mb = set(_JAVA_METHOD_RE.findall(raw_b))
+    if ma and mb and ma != mb:
+        return True
+    wa = set(_ALPHA_WORD_RE.findall(raw_a.lower())) & _SEMANTIC_STATUS_WORDS
+    wb = set(_ALPHA_WORD_RE.findall(raw_b.lower())) & _SEMANTIC_STATUS_WORDS
+    if wa != wb and (wa or wb):
+        return True
+    return False
 
 
 def _dedup_skeleton(masked: str, source: str) -> str:
@@ -79,6 +110,7 @@ def _dedup_skeleton(masked: str, source: str) -> str:
     origin = "wazuh" if source == "ait-ads" else ""
     s = structural_skeleton(masked, origin)
     s = _MONTH_DAY_TIME_RE.sub("<TS>", s)
+    s = _FQDN_HOST_RE.sub("<HOST>", s)
     s = _SYSLOG_HOST_RE.sub(r"\1<HOST>\2", s)
     s = _SUDO_RE.sub(r"\1<USER>\2<TTY>\3<PATH>", s)
     s = _SU_SWITCH_RE.sub(r"\1<USER>:<USER>", s)
@@ -86,6 +118,7 @@ def _dedup_skeleton(masked: str, source: str) -> str:
     s = _CONTEXT_WORDS_RE.sub(r"\1[<VAL>]", s)
     s = _KEY_ANGLE_VAL_RE.sub(lambda m: f"{m.group(1) or m.group(2)}=<VAL>", s)
     s = _ACCESS_LOG_TS_RE.sub("[<TS>]", s)
+    s = re.sub(r"(?:<HOST>\s+)?(<IP>\s+-\s+-\s+\[<TS>\])", r"\1", s)
     s = _HTTP_REQ_RE.sub('"<HTTP_REQ>"', s)
     s = _QUOTED_UA_RE.sub('"<UA>"', s)
     s = _USER_VAL_RE.sub(r"\1<USER>", s)
@@ -147,13 +180,13 @@ def _jaccard(a: frozenset[str], b: frozenset[str]) -> float:
 
 
 def _opposite_polarity(a: str, b: str) -> bool:
-    fa, ra = bool(_FIRING_RE.search(a)), bool(_RESOLVED_RE.search(a))
-    fb, rb = bool(_FIRING_RE.search(b)), bool(_RESOLVED_RE.search(b))
-    # Require one clearly firing (not resolved-only) and the other clearly resolved (not firing-only).
-    return (fa and not ra and rb and not fb) or (fb and not rb and ra and not fa) or (fa and rb and not ra and fb)
+    fa, ra = bool(_NEG_FAIL_RE.search(a)), bool(_NEG_RECOVER_RE.search(a))
+    fb, rb = bool(_NEG_FAIL_RE.search(b)), bool(_NEG_RECOVER_RE.search(b))
+    # One side clearly firing/active-fault and the other clearly recovered/resolved.
+    return (fa and not ra and rb and not fb) or (fb and not rb and ra and not fa)
 
 
-def mine_from_timelines(
+def _mine_from_timelines_with_stats(
     timelines_path: Path,
     pp: LogPreprocessor,
     *,
@@ -163,8 +196,9 @@ def mine_from_timelines(
     max_repeat_per_skel: int = 2,
     max_neg_per_skel: int = 4,
     seed: int = 42,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
     rng = random.Random(seed)
+    stats = {"rejected_repeat_conflicts": 0, "rejected_opposite_polarity_negs": 0}
     by_hash: dict[str, list[dict[str, Any]]] = defaultdict(list)
     seen_raw_per_hash: dict[str, set[str]] = defaultdict(set)
     tpl_meta: dict[str, dict[str, Any]] = {}
@@ -221,7 +255,7 @@ def mine_from_timelines(
     used_pair_keys: set[tuple[str, str, str]] = set()
     repeat_skel_count: Counter[str] = Counter()
 
-    # 1. Exact real repeats (distinct raw messages -> identical masked template_hash)
+    # 1. Exact real repeats (distinct raw messages -> identical masked template_hash, conflict-checked)
     repeat_candidates = [th for th, items in by_hash.items() if len(items) >= 2]
     rng.shuffle(repeat_candidates)
     for th in repeat_candidates:
@@ -232,9 +266,22 @@ def mine_from_timelines(
             continue
         items = by_hash[th]
         rng.shuffle(items)
-        a, b = items[0], items[1]
-        if a["raw"] == b["raw"]:
+        chosen: tuple[dict[str, Any], dict[str, Any]] | None = None
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                a, b = items[i], items[j]
+                if a["raw"] == b["raw"]:
+                    continue
+                if _repeat_has_semantic_conflict(a["raw"], b["raw"]):
+                    stats["rejected_repeat_conflicts"] += 1
+                    continue
+                chosen = (a, b)
+                break
+            if chosen is not None:
+                break
+        if chosen is None:
             continue
+        a, b = chosen
         repeat_skel_count[sh] += 1
         pairs.append({
             "a": a["raw"],
@@ -246,12 +293,14 @@ def mine_from_timelines(
             "incident_id": a["incident_id"],
             "template_hash_a": th,
             "template_hash_b": th,
-            "label_basis": "same_masked_template_distinct_raw",
+            "label_basis": "same_masked_template_distinct_raw_conflict_checked",
         })
 
-    # 2. Hard same-service negatives (different dedup skeleton, same real source+service, lexical overlap prioritized)
-    svc_neg: list[dict[str, Any]] = []
+    # Shared negative skeleton reuse counter across BOTH negative miners prevents hubness > max_neg_per_skel.
     neg_skel_count: Counter[str] = Counter()
+
+    # 2. Hard same-service negatives (different dedup skeleton, same real source+service, moderate-high overlap)
+    svc_neg: list[dict[str, Any]] = []
     svc_groups = list(by_src_svc.items())
     rng.shuffle(svc_groups)
     for (src, svc), hashes in svc_groups:
@@ -260,7 +309,7 @@ def mine_from_timelines(
             continue
         rng.shuffle(uniq)
         sample_h = uniq[:40]
-        cand_list: list[tuple[float, str, str]] = []
+        cand_list: list[tuple[float, float, str, str]] = []
         for i in range(len(sample_h)):
             for j in range(i + 1, min(len(sample_h), i + 16)):
                 ha, hb = sample_h[i], sample_h[j]
@@ -268,6 +317,9 @@ def mine_from_timelines(
                 if ma["skel_hash"] == mb["skel_hash"]:
                     continue
                 if not _has_meaningful_diff(ma["skel"], mb["skel"]):
+                    continue
+                if _opposite_polarity(ma["text"], mb["text"]):
+                    stats["rejected_opposite_polarity_negs"] += 1
                     continue
                 jac = _jaccard(ma["tokens"], mb["tokens"])
                 if 0.15 <= jac <= 0.72:
@@ -302,11 +354,22 @@ def mine_from_timelines(
         if len(svc_neg) >= max_same_svc_neg * 2:
             break
     svc_neg.sort(key=lambda r: (abs(r["jaccard"] - 0.50), r["template_hash_a"]))
-    pairs.extend(svc_neg[:max_same_svc_neg])
+    kept_svc_neg = svc_neg[:max_same_svc_neg]
+    pairs.extend(kept_svc_neg)
 
-    # 3. High lexical-overlap negatives (different dedup skeleton, same source, Jaccard 0.35-0.85)
+    # Recompute neg_skel_count strictly from emitted same-service negatives (dropped excess shouldn't block overlap).
+    neg_skel_count = Counter()
+    for row in kept_svc_neg:
+        neg_skel_count[tpl_meta[row["template_hash_a"]]["skel_hash"]] += 1
+        neg_skel_count[tpl_meta[row["template_hash_b"]]["skel_hash"]] += 1
+    used_pair_keys = {
+        ("neg", min(tpl_meta[r["template_hash_a"]]["skel_hash"], tpl_meta[r["template_hash_b"]]["skel_hash"]),
+         max(tpl_meta[r["template_hash_a"]]["skel_hash"], tpl_meta[r["template_hash_b"]]["skel_hash"]))
+        for r in kept_svc_neg
+    }
+
+    # 3. High lexical-overlap negatives (different dedup skeleton, same source, Jaccard 0.30-0.72)
     ov_neg: list[dict[str, Any]] = []
-    ov_skel_count: Counter[str] = Counter()
     buckets = list(by_src_tok.items())
     rng.shuffle(buckets)
     for (src, _tok), hashes in buckets:
@@ -321,18 +384,21 @@ def mine_from_timelines(
                 sha, shb = ma["skel_hash"], mb["skel_hash"]
                 if sha == shb:
                     continue
-                if ov_skel_count[sha] >= max_neg_per_skel or ov_skel_count[shb] >= max_neg_per_skel:
+                if neg_skel_count[sha] >= max_neg_per_skel or neg_skel_count[shb] >= max_neg_per_skel:
                     continue
                 key = ("neg", min(sha, shb), max(sha, shb))
                 if key in used_pair_keys:
                     continue
                 if not _has_meaningful_diff(ma["skel"], mb["skel"]):
                     continue
+                if _opposite_polarity(ma["text"], mb["text"]):
+                    stats["rejected_opposite_polarity_negs"] += 1
+                    continue
                 jac = _jaccard(ma["tokens"], mb["tokens"])
                 if 0.30 <= jac <= 0.72:
                     used_pair_keys.add(key)
-                    ov_skel_count[sha] += 1
-                    ov_skel_count[shb] += 1
+                    neg_skel_count[sha] += 1
+                    neg_skel_count[shb] += 1
                     ov_neg.append({
                         "a": ma["text"],
                         "b": mb["text"],
@@ -353,6 +419,30 @@ def mine_from_timelines(
         if len(ov_neg) >= max_overlap_neg:
             break
     pairs.extend(ov_neg)
+    return pairs, stats
+
+
+def mine_from_timelines(
+    timelines_path: Path,
+    pp: LogPreprocessor,
+    *,
+    max_repeats: int = 1200,
+    max_same_svc_neg: int = 1200,
+    max_overlap_neg: int = 800,
+    max_repeat_per_skel: int = 2,
+    max_neg_per_skel: int = 4,
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    pairs, _stats = _mine_from_timelines_with_stats(
+        timelines_path,
+        pp,
+        max_repeats=max_repeats,
+        max_same_svc_neg=max_same_svc_neg,
+        max_overlap_neg=max_overlap_neg,
+        max_repeat_per_skel=max_repeat_per_skel,
+        max_neg_per_skel=max_neg_per_skel,
+        seed=seed,
+    )
     return pairs
 
 
@@ -456,7 +546,7 @@ def main() -> None:
     args = p.parse_args()
 
     pp = LogPreprocessor()
-    pairs = mine_from_timelines(
+    pairs, mine_stats = _mine_from_timelines_with_stats(
         safe_path(args.timelines),
         pp,
         max_repeats=args.max_repeats,
@@ -482,6 +572,13 @@ def main() -> None:
             continue
         clean.append(pr)
 
+    neg_jacs = sorted(float(p["jaccard"]) for p in clean if p["score"] == 0.0 and "jaccard" in p)
+    neg_hub: Counter[str] = Counter()
+    for p in clean:
+        if p["score"] == 0.0:
+            neg_hub[p["template_hash_a"]] += 1
+            neg_hub[p["template_hash_b"]] += 1
+
     out_p = safe_path(args.out)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     with out_p.open("w", encoding="utf-8") as f:
@@ -490,8 +587,18 @@ def main() -> None:
 
     card = {
         "total_pairs": len(clean),
+        "verified": False,
+        "verification_basis": "rule_mined_skeleton_and_polarity_checked_not_human_verified",
         "dropped_test_only": dropped_test,
         "rejected_firing_resolved_specs": rej_fr,
+        "rejected_repeat_conflicts": mine_stats["rejected_repeat_conflicts"],
+        "rejected_opposite_polarity_negs": mine_stats["rejected_opposite_polarity_negs"],
+        "max_negative_template_reuse": neg_hub.most_common(1)[0][1] if neg_hub else 0,
+        "negative_jaccard": {
+            "min": neg_jacs[0] if neg_jacs else 0.0,
+            "p50": neg_jacs[len(neg_jacs) // 2] if neg_jacs else 0.0,
+            "max": neg_jacs[-1] if neg_jacs else 0.0,
+        },
         "by_pair_type": dict(Counter(p["pair_type"] for p in clean).most_common()),
         "by_score": {str(k): v for k, v in sorted(Counter(p["score"] for p in clean).items())},
         "by_source": dict(Counter(p["source_system"] for p in clean).most_common(15)),

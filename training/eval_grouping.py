@@ -34,6 +34,7 @@ from sklearn.metrics import adjusted_rand_score
 from paths import safe_path
 
 _ISO_Z_RE = re.compile(r"Z$")
+_SEG_SPLIT_RE = re.compile(r"[^a-z0-9]+")
 
 
 def _parse_ts(ts: Any) -> float | None:
@@ -69,19 +70,90 @@ def _norm_edges(depends_on: dict[str, Any]) -> set[tuple[str, str]]:
     return edges
 
 
+def _tokens_of(name: str) -> tuple[str, ...]:
+    return tuple(t for t in _SEG_SPLIT_RE.split(name.strip().lower()) if t)
+
+
+def _segment_match(short: str, long: str) -> bool:
+    """True when `short` equals `long` or appears as a whole delimiter-separated span in `long`.
+
+    Prevents false positives like 'ad' matching 'load-generator' or 'address'.
+    """
+    if short == long:
+        return True
+    ts = _tokens_of(short)
+    tl = _tokens_of(long)
+    if not ts or not tl or len(ts) > len(tl):
+        return False
+    k = len(ts)
+    return any(tl[i : i + k] == ts for i in range(len(tl) - k + 1))
+
+
 def _service_match(a: str, b: str, edges: set[tuple[str, str]]) -> bool:
     sa, sb = a.strip().lower(), b.strip().lower()
     if not sa or not sb:
         return False
-    if sa == sb or sa in sb or sb in sa:
+    if _segment_match(sa, sb) or _segment_match(sb, sa):
         return True
     if (sa, sb) in edges:
         return True
-    # Match ITBench-style group IDs like "frontend-proxy-service-1" against "frontend-proxy"
+    # Match ITBench-style group IDs like "frontend-proxy-service-1" against "frontend-proxy" on segment boundaries.
     for ea, eb in edges:
-        if (sa in ea and sb in eb) or (sb in ea and sa in eb):
+        if (_segment_match(sa, ea) and _segment_match(sb, eb)) or (_segment_match(sb, ea) and _segment_match(sa, eb)):
             return True
     return False
+
+
+def _dense_to_sparse_rows(mat: np.ndarray) -> list[dict[int, float]]:
+    norms = np.linalg.norm(mat, axis=-1, keepdims=True)
+    normed = mat / np.clip(norms, 1e-8, None)
+    rows: list[dict[int, float]] = []
+    for i in range(normed.shape[0]):
+        row = normed[i]
+        nz = np.flatnonzero(row)
+        rows.append({int(j): float(row[j]) for j in nz})
+    return rows
+
+
+def _csr_to_sparse_rows(mat: Any) -> list[dict[int, float]]:
+    """Convert an L2-normalized scipy CSR matrix into compact sparse dicts."""
+    mat = mat.tocsr()
+    rows: list[dict[int, float]] = []
+    indptr, indices, data = mat.indptr, mat.indices, mat.data
+    for i in range(mat.shape[0]):
+        start, end = int(indptr[i]), int(indptr[i + 1])
+        if start == end:
+            rows.append({})
+            continue
+        vals = data[start:end]
+        norm = float(np.linalg.norm(vals))
+        scale = 1.0 / max(norm, 1e-8)
+        rows.append({int(indices[k]): float(data[k] * scale) for k in range(start, end)})
+    return rows
+
+
+def _sparse_dot(a: dict[int, float], b: dict[int, float]) -> float:
+    if len(a) > len(b):
+        a, b = b, a
+    return sum(v * b[k] for k, v in a.items() if k in b)
+
+
+def _update_sparse_centroid(centroid: dict[int, float], vec: dict[int, float], count: int) -> dict[int, float]:
+    if count < 20:
+        w_old = count / (count + 1.0)
+        w_new = 1.0 / (count + 1.0)
+    else:
+        w_old, w_new = 0.95, 0.05
+    merged: dict[int, float] = {}
+    for k, v in centroid.items():
+        merged[k] = v * w_old
+    for k, v in vec.items():
+        merged[k] = merged.get(k, 0.0) + v * w_new
+    norm = math.sqrt(sum(v * v for v in merged.values()))
+    if norm <= 1e-8:
+        return {}
+    inv = 1.0 / norm
+    return {k: v * inv for k, v in merged.items() if abs(v * inv) >= 1e-6}
 
 
 def _cluster_events(
@@ -92,29 +164,34 @@ def _cluster_events(
     depends_on: dict[str, Any],
     sim_threshold: float,
     decay_per_min: float,
-    vectors: np.ndarray | None = None,
+    vectors: np.ndarray | list[dict[int, float]] | None = None,
 ) -> list[int]:
-    """Online single-pass clustering returning one integer cluster ID per event."""
+    """Online single-pass clustering returning one integer cluster ID per event (aligned to input order)."""
     n = len(events)
     if n == 0:
         return []
     edges = _norm_edges(depends_on)
-    times = [_parse_ts(e.get("time")) for e in events]
+    raw_times = [_parse_ts(e.get("time")) for e in events]
 
-    # Pre-normalize vectors for fast cosine dot products
-    norm_vecs: np.ndarray | None = None
+    # Sort stably by timestamp so out-of-order timelines still cluster chronologically.
+    order = sorted(range(n), key=lambda idx: (raw_times[idx] is None, raw_times[idx] or 0.0, idx))
+
+    sparse_vecs: list[dict[int, float]] | None = None
     if vectors is not None and len(vectors) == n:
-        norms = np.linalg.norm(vectors, axis=-1, keepdims=True)
-        norm_vecs = vectors / np.clip(norms, 1e-8, None)
+        if isinstance(vectors, list):
+            sparse_vecs = vectors
+        else:
+            sparse_vecs = _dense_to_sparse_rows(vectors)
 
     clusters: list[dict[str, Any]] = []
-    pred: list[int] = []
+    pred: list[int] = [-1] * n
 
-    for i, ev in enumerate(events):
-        t_i = times[i]
+    for i in order:
+        ev = events[i]
+        t_i = raw_times[i]
         h_i = str(ev.get("host") or "").strip().lower()
         s_i = str(ev.get("service") or "").strip().lower()
-        v_i = norm_vecs[i] if norm_vecs is not None else None
+        v_i = sparse_vecs[i] if sparse_vecs is not None else None
 
         best_cid = -1
         best_score = -1e9
@@ -145,11 +222,11 @@ def _cluster_events(
                 if v_i is None or cl["centroid"] is None:
                     ok, score = False, -1.0
                 else:
-                    sim = float(np.dot(v_i, cl["centroid"]))
+                    sim = _sparse_dot(v_i, cl["centroid"])
                     score = sim - decay_per_min * dt_min
                     ok = score >= sim_threshold
-            elif method == "hybrid_meta_tfidf":
-                sim = float(np.dot(v_i, cl["centroid"])) if (v_i is not None and cl["centroid"] is not None) else 0.0
+            elif method in ("hybrid_meta_tfidf", "hybrid_meta_emb"):
+                sim = _sparse_dot(v_i, cl["centroid"]) if (v_i is not None and cl["centroid"] is not None) else 0.0
                 svc_hit = 1.0 if (s_i and any(_service_match(s_i, cs, edges) for cs in cl["services"])) else 0.0
                 host_hit = 1.0 if (h_i and h_i in cl["hosts"]) else 0.0
                 score = 0.55 * sim + 0.30 * svc_hit + 0.15 * host_hit - decay_per_min * dt_min
@@ -168,7 +245,7 @@ def _cluster_events(
                 "hosts": {h_i} if h_i else set(),
                 "services": {s_i} if s_i else set(),
                 "count": 1,
-                "centroid": v_i.copy() if v_i is not None else None,
+                "centroid": dict(v_i) if v_i is not None else None,
             })
         else:
             cl = clusters[best_cid]
@@ -179,55 +256,67 @@ def _cluster_events(
             if s_i:
                 cl["services"].add(s_i)
             if v_i is not None and cl["centroid"] is not None:
-                c = cl["count"]
-                if c < 20:
-                    updated = (cl["centroid"] * c + v_i) / (c + 1)
-                else:
-                    updated = 0.95 * cl["centroid"] + 0.05 * v_i
-                cl["centroid"] = updated / max(float(np.linalg.norm(updated)), 1e-8)
+                cl["centroid"] = _update_sparse_centroid(cl["centroid"], v_i, cl["count"])
             cl["count"] += 1
-        pred.append(best_cid)
+        pred[i] = best_cid
 
     return pred
 
 
+def _comb2(k: int) -> int:
+    return k * (k - 1) // 2 if k >= 2 else 0
+
+
 def score_timeline_predictions(truth_issues: list[Any], pred_cids: list[int]) -> dict[str, Any]:
-    """Compute pairwise same-issue P/R/F1, noise false-attach rate, and ARI on assigned events."""
+    """Compute exact O(n) pairwise same-issue P/R/F1, noise false-attach rate, and multi-issue ARI."""
     n = len(truth_issues)
-    tp = fp = fn = 0
+    issue_counts: Counter[Any] = Counter()
+    pair_counts: Counter[tuple[Any, int]] = Counter()
+    cluster_assigned: Counter[int] = Counter()
+    cluster_noise: Counter[int] = Counter()
+    assigned_t: list[str] = []
+    assigned_p: list[int] = []
+
     for i in range(n):
         ti = truth_issues[i]
         pi = pred_cids[i]
-        for j in range(i + 1, n):
-            tj = truth_issues[j]
-            same_true = (ti is not None) and (tj is not None) and (ti == tj)
-            same_pred = (pi == pred_cids[j])
-            if same_true and same_pred:
-                tp += 1
-            elif (not same_true) and same_pred:
-                # Only count false merge if at least one event is a real issue event
-                if ti is not None or tj is not None:
-                    fp += 1
-            elif same_true and (not same_pred):
-                fn += 1
+        if ti is None:
+            cluster_noise[pi] += 1
+        else:
+            issue_counts[ti] += 1
+            pair_counts[(ti, pi)] += 1
+            cluster_assigned[pi] += 1
+            assigned_t.append(str(ti))
+            assigned_p.append(pi)
 
-    # Noise events attached to a cluster that also holds at least one real issue event
-    issue_clusters = {pred_cids[i] for i in range(n) if truth_issues[i] is not None}
-    noise_idxs = [i for i in range(n) if truth_issues[i] is None]
-    noise_attached = sum(1 for i in noise_idxs if pred_cids[i] in issue_clusters)
+    total_same_true = sum(_comb2(k) for k in issue_counts.values())
+    tp = sum(_comb2(k) for k in pair_counts.values())
+    fn = total_same_true - tp
 
-    # ARI strictly on ground-truth assigned events (when >= 1 assigned)
-    assigned_t = [str(truth_issues[i]) for i in range(n) if truth_issues[i] is not None]
-    assigned_p = [pred_cids[i] for i in range(n) if truth_issues[i] is not None]
-    ari = float(adjusted_rand_score(assigned_t, assigned_p)) if len(assigned_t) >= 2 else None
+    # False merges: (assigned, assigned) with different truth issue OR (assigned, noise) in the same cluster.
+    fp = 0
+    for cid, ca in cluster_assigned.items():
+        cn = cluster_noise.get(cid, 0)
+        # All pairs among assigned events in cid minus true positives in cid
+        tp_in_c = sum(_comb2(k) for (ti, c), k in pair_counts.items() if c == cid)
+        fp += (_comb2(ca) - tp_in_c) + (ca * cn)
+
+    noise_total = sum(cluster_noise.values())
+    noise_attached = sum(cn for cid, cn in cluster_noise.items() if cid in cluster_assigned)
+
+    # ARI is only meaningful when >= 2 distinct ground-truth issues exist; a single-issue timeline
+    # gives ARI=1.0 for putting everything (including noise) in one giant cluster.
+    unique_issues = len(issue_counts)
+    ari = float(adjusted_rand_score(assigned_t, assigned_p)) if unique_issues >= 2 else None
 
     return {
         "tp": tp,
         "fp": fp,
         "fn": fn,
-        "noise_total": len(noise_idxs),
+        "noise_total": noise_total,
         "noise_attached": noise_attached,
         "assigned_total": len(assigned_t),
+        "unique_issues": unique_issues,
         "ari": ari,
     }
 
@@ -244,13 +333,15 @@ def _aggregate_scores(parts: list[dict[str, Any]]) -> dict[str, Any]:
     aris = [p["ari"] for p in parts if p["ari"] is not None]
     return {
         "timelines": len(parts),
+        "multi_issue_timelines": len(aris),
+        "unique_issues": sum(p.get("unique_issues", 0) for p in parts),
         "assigned_events": sum(p["assigned_total"] for p in parts),
         "noise_events": noise_tot,
         "pair_precision": round(prec, 4),
         "pair_recall": round(rec, 4),
         "pair_f1": round(f1, 4),
         "noise_attach_rate": round(noise_att / max(noise_tot, 1), 4),
-        "mean_ari_assigned": round(float(np.mean(aris)), 4) if aris else 0.0,
+        "mean_ari_multi_issue": round(float(np.mean(aris)), 4) if aris else None,
         "tp": tp,
         "fp": fp,
         "fn": fn,
@@ -302,7 +393,8 @@ def evaluate_timelines(
     embedder_dir: Path | None = None,
     sources: set[str] | None = None,
 ) -> dict[str, Any]:
-    raw_tls = [json.loads(l) for l in timelines_path.open(encoding="utf-8") if l.strip()]
+    with timelines_path.open(encoding="utf-8") as f:
+        raw_tls = [json.loads(l) for l in f if l.strip()]
     kept_tls: list[dict[str, Any]] = []
     skipped_unassigned = 0
     for tl in raw_tls:
@@ -314,19 +406,41 @@ def evaluate_timelines(
             continue
         kept_tls.append({**tl, "events": evs})
 
-    # Fit shared TF-IDF across all kept event texts once (fast & deterministic)
+    needs_emb = any(m in ("emb_time", "hybrid_meta_emb") for m in methods)
+    if needs_emb and embedder_dir is None:
+        raise ValueError("--embedder is required when evaluating emb_time or hybrid_meta_emb")
+
+    # Track per-source metadata coverage so 0.000 host_time or unused depends_on is immediately visible.
+    meta_coverage: dict[str, dict[str, Any]] = {}
+    by_src_tls: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for tl in kept_tls:
+        by_src_tls[str(tl.get("source") or "unknown")].append(tl)
+    for src, tls in sorted(by_src_tls.items()):
+        assigned = [e for tl in tls for e in tl["events"] if e.get("issue") is not None]
+        n_a = max(len(assigned), 1)
+        meta_coverage[src] = {
+            "timelines": len(tls),
+            "multi_issue_timelines": sum(
+                1 for tl in tls if len({e.get("issue") for e in tl["events"] if e.get("issue") is not None}) >= 2
+            ),
+            "depends_on_timelines": sum(1 for tl in tls if tl.get("depends_on")),
+            "assigned_host_pct": round(sum(1 for e in assigned if e.get("host")) / n_a, 4),
+            "assigned_service_pct": round(sum(1 for e in assigned if e.get("service")) / n_a, 4),
+        }
+
+    # Fit shared sparse TF-IDF across kept event texts once (zero dense OOM risk).
     all_texts = [str(e.get("text") or "") for tl in kept_tls for e in tl["events"]]
-    tfidf_vecs: list[np.ndarray] = []
+    tfidf_vecs: list[list[dict[int, float]]] = []
     emb_vecs: list[np.ndarray] = []
     if any("tfidf" in m for m in methods) and all_texts:
         vec = TfidfVectorizer(max_features=8000, ngram_range=(1, 2), sublinear_tf=True)
-        mat = vec.fit_transform(all_texts).toarray().astype(np.float32)
+        sparse_rows = _csr_to_sparse_rows(vec.fit_transform(all_texts))
         off = 0
         for tl in kept_tls:
             k = len(tl["events"])
-            tfidf_vecs.append(mat[off : off + k])
+            tfidf_vecs.append(sparse_rows[off : off + k])
             off += k
-    if embedder_dir is not None and "emb_time" in methods and all_texts:
+    if embedder_dir is not None and needs_emb and all_texts:
         mat_e = _embed_onnx(embedder_dir, all_texts)
         off = 0
         for tl in kept_tls:
@@ -341,7 +455,12 @@ def evaluate_timelines(
         by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for ti, tl in enumerate(kept_tls):
             evs = tl["events"]
-            vecs = tfidf_vecs[ti] if "tfidf" in method and tfidf_vecs else (emb_vecs[ti] if method == "emb_time" and emb_vecs else None)
+            if "tfidf" in method and tfidf_vecs:
+                vecs: np.ndarray | list[dict[int, float]] | None = tfidf_vecs[ti]
+            elif method in ("emb_time", "hybrid_meta_emb") and emb_vecs:
+                vecs = emb_vecs[ti]
+            else:
+                vecs = None
             pred = _cluster_events(
                 evs,
                 method=method,
@@ -363,6 +482,7 @@ def evaluate_timelines(
         "timelines_path": str(timelines_path),
         "timelines_evaluated": len(kept_tls),
         "timelines_skipped_no_issue_labels": skipped_unassigned,
+        "meta_coverage": meta_coverage,
         "settings": {
             "window_min": window_min,
             "sim_threshold": sim_threshold,
@@ -373,6 +493,10 @@ def evaluate_timelines(
     }
 
 
+def _fmt_ari(val: float | None) -> str:
+    return f"{val:.3f}" if val is not None else "n/a"
+
+
 def render_markdown(report: dict[str, Any]) -> str:
     st = report["settings"]
     lines = [
@@ -380,21 +504,34 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         f"- Timelines evaluated: **{report['timelines_evaluated']}** (skipped {report['timelines_skipped_no_issue_labels']} without `issue` labels)",
         f"- Window: `{st['window_min']} min` | `sim_threshold={st['sim_threshold']}` | `decay_per_min={st['decay_per_min']}` | `event_types={st['event_types'] or 'all'}`",
+        "- `ARI (multi-issue)` is computed only on timelines with `>= 2` distinct ground-truth issues (`n/a` when all scenarios have 1 issue + noise).",
         "",
         "## Overall (micro pairwise over same-issue events vs. noise)",
         "",
-        "| Method | Pair P | Pair R | **Pair F1** | Noise Attach ↓ | ARI (assigned) |",
+        "| Method | Pair P | Pair R | **Pair F1** | Noise Attach ↓ | ARI (multi-issue) |",
         "|---|---:|---:|---:|---:|---:|",
     ]
     for method, data in report["results"].items():
         ov = data["overall"]
         lines.append(
             f"| `{method}` | {ov['pair_precision']:.3f} | {ov['pair_recall']:.3f} | **{ov['pair_f1']:.3f}** | "
-            f"{ov['noise_attach_rate']*100:.1f}% | {ov['mean_ari_assigned']:.3f} |"
+            f"{ov['noise_attach_rate']*100:.1f}% | {_fmt_ari(ov['mean_ari_multi_issue'])} |"
         )
     sources = sorted({s for d in report["results"].values() for s in d["by_source"]})
     for src in sources:
-        lines += ["", f"## Source: `{src}`", "", "| Method | n | Assigned | Noise | Pair P | Pair R | **Pair F1** | Noise Attach ↓ | ARI |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        mc = (report.get("meta_coverage") or {}).get(src)
+        cov_line = ""
+        if mc:
+            cov_line = (
+                f"- Metadata coverage: `host={mc['assigned_host_pct']*100:.1f}%`, "
+                f"`service={mc['assigned_service_pct']*100:.1f}%`, "
+                f"`multi_issue={mc['multi_issue_timelines']}/{mc['timelines']}`, "
+                f"`depends_on={mc['depends_on_timelines']}/{mc['timelines']}`"
+            )
+        lines += ["", f"## Source: `{src}`", ""]
+        if cov_line:
+            lines += [cov_line, ""]
+        lines += ["| Method | n | Assigned | Noise | Pair P | Pair R | **Pair F1** | Noise Attach ↓ | ARI (multi) |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for method, data in report["results"].items():
             ov = data["by_source"].get(src)
             if not ov:
@@ -402,7 +539,7 @@ def render_markdown(report: dict[str, Any]) -> str:
             lines.append(
                 f"| `{method}` | {ov['timelines']} | {ov['assigned_events']} | {ov['noise_events']} | "
                 f"{ov['pair_precision']:.3f} | {ov['pair_recall']:.3f} | **{ov['pair_f1']:.3f}** | "
-                f"{ov['noise_attach_rate']*100:.1f}% | {ov['mean_ari_assigned']:.3f} |"
+                f"{ov['noise_attach_rate']*100:.1f}% | {_fmt_ari(ov['mean_ari_multi_issue'])} |"
             )
     return "\n".join(lines) + "\n"
 
