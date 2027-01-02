@@ -2166,6 +2166,90 @@ license-file = "LICENSE.md"
 commit = "0b79d3000d4e5f8425f499970b0190e2c421fceb"
 files = ["/src/NzbDrone.Core/Localization/Core/en.json"]
 
+[[repository]]
+name = "samber/awesome-prometheus-alerts"
+group = "Prometheus rules"
+use = "alerts"
+what = "Community collection of Prometheus alerting rules across 104 products"
+license = "CC-BY-4.0"
+commit = "afd1cf427676c86165ca7d3da28e21f54b6657fe"
+files = ["/dist/rules/"]
+
+[[repository]]
+name = "ceph/ceph"
+group = "Prometheus rules"
+use = "alerts"
+what = "Ceph cluster redundancy, OSD, PG, and storage hardware alerts"
+license = "LGPL-3.0"
+license-file = "COPYING-LGPL3"
+commit = "764a27d2e60b1fa4bf4da618e5123eaac2ec3b5e"
+files = ["/monitoring/ceph-mixin/prometheus_alerts.yml"]
+
+[[repository]]
+name = "grafana/loki"
+group = "Prometheus rules"
+use = "alerts"
+what = "Loki log ingestion, no-data, and error alerts"
+license = "AGPL-3.0"
+commit = "49cc52b0b7befa0cfe660dafc47edb05f843e831"
+files = ["/production/loki-mixin-compiled/alerts.yaml"]
+
+[[repository]]
+name = "travisbgreen/hunting-rules"
+group = "Security detections"
+use = "alerts"
+what = "Suricata rules for network anomaly and threat hunting"
+license = "GPL-3.0"
+commit = "bdca992b95b4c357d1cd3ae1192712320236fa44"
+files = ["/*.rules"]
+
+[[repository]]
+name = "github/advisory-database"
+group = "Vulnerabilities"
+use = "alerts"
+what = "GitHub Security Advisory database entries (OSV JSON, 2025-2026 slice)"
+license = "CC-BY-4.0"
+license-file = "LICENSE.md"
+commit = "fcaf08115004d1782908dbe4168278a7b4fbbbc2"
+files = ["/advisories/github-reviewed/2025/01/", "/advisories/github-reviewed/2025/02/", "/advisories/github-reviewed/2026/01/"]
+
+[[repository]]
+name = "pypa/advisory-database"
+group = "Vulnerabilities"
+use = "alerts"
+what = "Python Packaging Advisory Database (OSV YAML)"
+license = "CC-BY-4.0"
+commit = "d68385119357f7e95f2dc81e601ab049a2abdb8a"
+files = ["/vulns/"]
+
+[[repository]]
+name = "rustsec/advisory-db"
+group = "Vulnerabilities"
+use = "alerts"
+what = "RustSec security advisory database (CC0-1.0, GHSA portions CC-BY-4.0)"
+license = "CC0-1.0"
+license-file = "LICENSES/CC0-1.0.txt"
+commit = "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2"
+files = ["/crates/"]
+
+[[repository]]
+name = "golang/vulndb"
+group = "Vulnerabilities"
+use = "alerts"
+what = "Go Vulnerability Database (OSV JSON)"
+license = "BSD-3-Clause"
+commit = "f764e30d5e27e614a783fcc8692f29c18c7a55e5"
+files = ["/data/osv/"]
+
+[[repository]]
+name = "patroni/patroni"
+group = "Clusters and copies of data"
+use = "alerts"
+what = "Patroni PostgreSQL HA, failover, and replication log messages"
+license = "MIT"
+commit = "223a82a38e88c58d812d298394dda8dfa4286285"
+files = ["/patroni/*.py"]
+
 [[dataset]]
 name = "status-pages"
 group = "Incidents"
