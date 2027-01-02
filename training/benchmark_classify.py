@@ -110,9 +110,9 @@ def _row_truth(row: dict[str, Any]) -> tuple[list[str], list[str], str]:
     return natures, kinds, src
 
 
-def load_eval_rows(path: Path) -> list[dict[str, Any]]:
+def load_eval_rows(path: str | Path) -> list[dict[str, Any]]:
     rows = []
-    with path.open(encoding="utf-8") as f:
+    with Path(path).open(encoding="utf-8") as f:
         for line in f:
             if line.strip():
                 rows.append(json.loads(line))
@@ -122,7 +122,9 @@ def load_eval_rows(path: Path) -> list[dict[str, Any]]:
 class ClassifyModel:
     """Uniform inference wrapper for ONNX bundles (22-kind or legacy) and PyTorch `.pt` checkpoints."""
 
-    def __init__(self, path: Path, tokenizer_dir: Path | None = None, threads: int = 1) -> None:
+    def __init__(self, path: str | Path, tokenizer_dir: str | Path | None = None, threads: int = 1) -> None:
+        path = Path(path)
+        tokenizer_dir = Path(tokenizer_dir) if tokenizer_dir is not None else None
         self.path = path
         self.threads = threads
         self.kind_labels: list[str] = list(KIND_LABELS)

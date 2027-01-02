@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import itertools
 import json
 import math
 import random
+import re
+from collections import Counter
 from pathlib import Path
 from typing import Any, Literal
 
@@ -16,7 +19,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.metrics import f1_score, roc_auc_score
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 from transformers import AutoModel, AutoTokenizer, get_cosine_schedule_with_warmup
 
 from log_preprocessor import LogPreprocessor
@@ -143,6 +146,7 @@ class AlertFoldMultiTaskEncoder(nn.Module):
         proj_dim: int = 128,
         revision: str | None = None,
         dropout: float = 0.1,
+        msd_samples: int = 1,
         attn_implementation: str = "eager",
         backbone: nn.Module | None = None,
     ) -> None:
@@ -150,6 +154,7 @@ class AlertFoldMultiTaskEncoder(nn.Module):
         self.model_name = model_name
         self.pooling = pooling
         self.proj_dim = proj_dim
+        self.msd_samples = max(int(msd_samples), 1)
         self.backbone = backbone or AutoModel.from_pretrained(
             model_name,
             revision=revision,
@@ -179,21 +184,171 @@ class AlertFoldMultiTaskEncoder(nn.Module):
         h = self.pool(out, attention_mask)
         dedup_emb = F.normalize(self.dedup_proj(h).float(), p=2, dim=-1)
         issue_emb = F.normalize(self.issue_proj(h).float(), p=2, dim=-1)
-        cls_h = self.drop(self.cls_norm(h))
-        return dedup_emb, issue_emb, self.kind_head(cls_h)
+        normed = self.cls_norm(h)
+        if self.training and self.msd_samples > 1:
+            logits = sum(self.kind_head(self.drop(normed)) for _ in range(self.msd_samples)) / self.msd_samples
+        else:
+            logits = self.kind_head(self.drop(normed))
+        return dedup_emb, issue_emb, logits
+
+
+_LAYER_IDX_RE = re.compile(r"(?:^|\.)(?:encoder\.layer|layers)\.(\d+)\.")
+_NO_DECAY_SUBSTRS = ("bias", "layernorm", "layer_norm", "norm.weight", "ln_", "embeddings.norm")
+
+
+def _is_no_decay(name: str, param: torch.Tensor) -> bool:
+    nl = name.lower()
+    return param.ndim <= 1 or nl.endswith(".bias") or any(s in nl for s in _NO_DECAY_SUBSTRS)
+
+
+def build_optimizer_param_groups(
+    model: AlertFoldMultiTaskEncoder,
+    *,
+    backbone_lr: float,
+    head_lr: float,
+    weight_decay: float = 0.01,
+    llrd: float = 1.0,
+) -> list[dict[str, Any]]:
+    """Build AdamW param groups with bias/norm no-decay split and optional LLRD.
+
+    Supports BERT/RoBERTa (`encoder.layer.<i>`) and ModernBERT/Granite/Ettin (`layers.<i>`).
+    """
+    layer_ids: list[int] = []
+    for name, _p in model.backbone.named_parameters():
+        m = _LAYER_IDX_RE.search(name)
+        if m:
+            layer_ids.append(int(m.group(1)))
+    num_layers = (max(layer_ids) + 1) if layer_ids else 0
+
+    buckets: dict[tuple[float, float], list[torch.Tensor]] = {}
+    seen: set[int] = set()
+
+    def _add(param: torch.Tensor, lr: float, wd: float) -> None:
+        if not param.requires_grad or id(param) in seen:
+            return
+        seen.add(id(param))
+        buckets.setdefault((round(lr, 12), wd), []).append(param)
+
+    for name, param in model.backbone.named_parameters():
+        wd = 0.0 if _is_no_decay(name, param) else weight_decay
+        if llrd < 1.0 and num_layers > 0:
+            m = _LAYER_IDX_RE.search(name)
+            if m:
+                depth = num_layers - 1 - int(m.group(1))
+                lr = backbone_lr * (llrd ** (depth + 1))
+            elif "embedding" in name.lower():
+                lr = backbone_lr * (llrd ** (num_layers + 1))
+            else:
+                lr = backbone_lr
+        else:
+            lr = backbone_lr
+        _add(param, lr, wd)
+
+    for mod_name in ("dedup_proj", "issue_proj", "cls_norm", "kind_head"):
+        mod = getattr(model, mod_name)
+        for name, param in mod.named_parameters():
+            wd = 0.0 if _is_no_decay(f"{mod_name}.{name}", param) else weight_decay
+            _add(param, head_lr, wd)
+
+    expected = sum(1 for p in model.parameters() if p.requires_grad)
+    assert len(seen) == expected, f"Param group mismatch: grouped={len(seen)} != trainable={expected}"
+    return [{"params": ps, "lr": lr, "weight_decay": wd} for (lr, wd), ps in buckets.items()]
+
+
+class ModelEMA:
+    """Float32 exponential moving average of model parameters with safe swap-in for eval/save."""
+
+    def __init__(self, model: nn.Module, decay: float = 0.998) -> None:
+        self.decay = float(decay)
+        self.shadow: dict[str, torch.Tensor] = {
+            k: v.detach().float().clone() for k, v in model.state_dict().items()
+        }
+
+    @torch.no_grad()
+    def update(self, model: nn.Module) -> None:
+        d = self.decay
+        for k, v in model.state_dict().items():
+            if not v.is_floating_point():
+                self.shadow[k] = v.detach().clone()
+            else:
+                self.shadow[k].mul_(d).add_(v.detach().float(), alpha=1.0 - d)
+
+    def state_dict(self) -> dict[str, torch.Tensor]:
+        return {k: v.clone() for k, v in self.shadow.items()}
+
+    def load_state_dict(self, state: dict[str, torch.Tensor]) -> None:
+        self.shadow = {k: v.detach().float().clone() for k, v in state.items()}
+
+    @torch.no_grad()
+    def apply_to(self, model: nn.Module) -> dict[str, torch.Tensor]:
+        backup = {k: v.detach().clone() for k, v in model.state_dict().items()}
+        target = {k: v.to(device=backup[k].device, dtype=backup[k].dtype) for k, v in self.shadow.items()}
+        model.load_state_dict(target, strict=True)
+        return backup
+
+    @torch.no_grad()
+    def restore(self, model: nn.Module, backup: dict[str, torch.Tensor]) -> None:
+        model.load_state_dict(backup, strict=True)
+
+
+def _augment_alert_text(text: str, prob: float, rng: random.Random) -> str:
+    """Lightweight label-preserving alert augmentation (training only)."""
+    if prob <= 0.0 or rng.random() >= prob:
+        return text
+    mode = rng.randrange(3)
+    if mode == 0 and "\n" in text:
+        title = text.split("\n", 1)[0].strip()
+        if len(title) >= 12:
+            return title
+    elif mode == 1:
+        return text.lower()
+    elif mode == 2 and text.startswith("[") and "]" in text[:24]:
+        rest = text.split("]", 1)[1].strip()
+        if len(rest) >= 12:
+            return rest
+    return text
+
+
+def load_teacher_map(path: Path | None) -> dict[str, dict[str, Any]]:
+    """Load optional teacher logits/probs keyed by template_hash or id."""
+    out: dict[str, dict[str, Any]] = {}
+    if path is None or not path.exists():
+        return out
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            key = str(r.get("template_hash") or r.get("id") or "").strip()
+            if key:
+                out[key] = r
+    return out
 
 
 class ClassificationDataset(Dataset):
-    def __init__(self, jsonl_path: str | Path, preprocessor: LogPreprocessor) -> None:
-        self.rows = [json.loads(line) for line in Path(jsonl_path).open(encoding="utf-8") if line.strip()]
+    def __init__(
+        self,
+        jsonl_path: str | Path,
+        preprocessor: LogPreprocessor,
+        *,
+        teacher_map: dict[str, dict[str, Any]] | None = None,
+        aug_drop_prob: float = 0.0,
+    ) -> None:
+        with Path(jsonl_path).open(encoding="utf-8") as f:
+            self.rows = [json.loads(line) for line in f if line.strip()]
         self.preprocessor = preprocessor
+        self.teacher_map = teacher_map or {}
+        self.aug_drop_prob = float(aug_drop_prob)
 
     def __len__(self) -> int:
         return len(self.rows)
 
     def __getitem__(self, idx: int) -> dict[str, Any]:
         r = self.rows[idx]
-        text = self.preprocessor.mask_message(r["raw_message"])
+        raw_text = str(r["raw_message"])
+        if self.aug_drop_prob > 0.0:
+            raw_text = _augment_alert_text(raw_text, self.aug_drop_prob, random)
+        text = self.preprocessor.mask_message(raw_text)
         kind_str = r.get("kind")
         kind_id = KIND_TO_ID[kind_str] if (kind_str and kind_str in KIND_TO_ID) else -1
         nature_str = r.get("nature") or (KIND_TO_NATURE[kind_str] if kind_id >= 0 else "none")
@@ -205,8 +360,17 @@ class ClassificationDataset(Dataset):
             nature_probs[NATURE_TO_ID[also]] = 0.3
         else:
             nature_probs[primary_id] = 1.0
-        # Parse optional 22-kind soft_probs dict for KL-divergence distillation.
-        raw_soft = r.get("soft_probs") or r.get("soft_kind_probs")
+
+        # Parse optional 22-kind soft_probs dict (or teacher logits override) for KD.
+        th = str(r.get("template_hash") or r.get("id") or "")
+        t_rec = self.teacher_map.get(th)
+        teacher_logits = [0.0] * len(KIND_LABELS)
+        has_teacher_logits = 0.0
+        if t_rec and isinstance(t_rec.get("kind_logits"), list) and len(t_rec["kind_logits"]) == len(KIND_LABELS):
+            teacher_logits = [float(x) for x in t_rec["kind_logits"]]
+            has_teacher_logits = 1.0
+
+        raw_soft = (t_rec.get("probs") if t_rec else None) or r.get("soft_probs") or r.get("soft_kind_probs")
         soft_kind_probs = [0.0] * len(KIND_LABELS)
         has_soft_kind = 0.0
         if isinstance(raw_soft, dict) and raw_soft:
@@ -223,12 +387,15 @@ class ClassificationDataset(Dataset):
             "kind_id": kind_id,
             "soft_kind_probs": soft_kind_probs,
             "has_soft_kind": has_soft_kind,
+            "teacher_logits": teacher_logits,
+            "has_teacher_logits": has_teacher_logits,
         }
 
 
 class TextPairDataset(Dataset):
     def __init__(self, jsonl_path: str | Path, preprocessor: LogPreprocessor) -> None:
-        self.rows = [json.loads(line) for line in Path(jsonl_path).open(encoding="utf-8") if line.strip()]
+        with Path(jsonl_path).open(encoding="utf-8") as f:
+            self.rows = [json.loads(line) for line in f if line.strip()]
         self.preprocessor = preprocessor
 
     def __len__(self) -> int:
@@ -271,6 +438,8 @@ class ClsCollate:
             "kind_id": torch.tensor([b["kind_id"] for b in batch], dtype=torch.long),
             "soft_kind_probs": torch.tensor([b["soft_kind_probs"] for b in batch], dtype=torch.float32),
             "has_soft_kind": torch.tensor([b["has_soft_kind"] for b in batch], dtype=torch.float32),
+            "teacher_logits": torch.tensor([b["teacher_logits"] for b in batch], dtype=torch.float32),
+            "has_teacher_logits": torch.tensor([b["has_teacher_logits"] for b in batch], dtype=torch.float32),
         }
 
 
@@ -458,7 +627,7 @@ def _atomic_torch_save(obj: dict[str, Any], path: Path) -> None:
 _NOT_IN_FINGERPRINT = {"output_dir", "resume", "num_workers", "smoke_overfit"}
 _DATA_ARGS = (
     "train_templates", "train_dedup_pairs", "train_issue_pairs",
-    "val_templates", "val_dedup_pairs", "val_issue_pairs",
+    "val_templates", "val_dedup_pairs", "val_issue_pairs", "teacher_probs",
 )
 
 
@@ -466,7 +635,7 @@ def training_fingerprint(args: argparse.Namespace) -> dict[str, Any]:
     """The options of a run, with the hash of each data file in place of its path."""
     found = {k: v for k, v in vars(args).items() if k not in _NOT_IN_FINGERPRINT and k not in _DATA_ARGS}
     for name in _DATA_ARGS:
-        path = getattr(args, name)
+        path = getattr(args, name, None)
         found[name] = sha256_file(path) if path and Path(path).is_file() else None
     return found
 
@@ -518,11 +687,51 @@ def train(args: argparse.Namespace) -> None:
     classify_only = bool(getattr(args, "classify_only", False))
     use_dedup = (not classify_only) and args.dedup_weight > 0.0
     use_issue = (not classify_only) and args.issue_weight > 0.0
+    dropout = float(getattr(args, "dropout", 0.1))
+    msd_samples = int(getattr(args, "msd_samples", 1))
+    llrd = float(getattr(args, "llrd", 1.0))
+    weight_decay = float(getattr(args, "weight_decay", 0.01))
+    label_smoothing = float(getattr(args, "label_smoothing", 0.05))
+    freeze_backbone_epochs = float(getattr(args, "freeze_backbone_epochs", 0.0))
+    ema_decay = float(getattr(args, "ema_decay", 0.0))
+    eval_every = float(getattr(args, "eval_every", 1.0))
+    patience = int(getattr(args, "patience", 0))
+    source_balance_alpha = float(getattr(args, "source_balance_alpha", 0.0))
+    soft_nature_alpha = float(getattr(args, "soft_nature_alpha", 0.0))
+    soft_kind_alpha = float(getattr(args, "soft_kind_alpha", 0.5))
+    kd_temp = float(getattr(args, "kd_temp", 1.0))
+    aug_drop_prob = float(getattr(args, "aug_drop_prob", 0.0))
+    teacher_map = load_teacher_map(Path(args.teacher_probs) if getattr(args, "teacher_probs", None) else None)
 
-    cls_train = ClassificationDataset(args.train_templates, preprocessor)
+    cls_train = ClassificationDataset(
+        args.train_templates,
+        preprocessor,
+        teacher_map=teacher_map,
+        aug_drop_prob=aug_drop_prob,
+    )
     if len(cls_train) == 0:
         raise ValueError(f"{args.train_templates} has no rows to train on")
-    cls_loader = DataLoader(cls_train, batch_size=args.batch_size, shuffle=True, drop_last=False, collate_fn=cls_collate, num_workers=args.num_workers, worker_init_fn=seed_worker, generator=g)
+    cls_sampler = None
+    if source_balance_alpha > 0.0:
+        src_counts = Counter(str(r.get("source_system") or r.get("source") or "unknown").strip().lower() for r in cls_train.rows)
+        sample_w = [
+            1.0 / (max(src_counts[str(r.get("source_system") or r.get("source") or "unknown").strip().lower()], 1) ** source_balance_alpha)
+            for r in cls_train.rows
+        ]
+        mean_w = sum(sample_w) / max(len(sample_w), 1)
+        sample_w = [w / max(mean_w, 1e-8) for w in sample_w]
+        cls_sampler = WeightedRandomSampler(sample_w, num_samples=len(cls_train), replacement=True, generator=g)
+    cls_loader = DataLoader(
+        cls_train,
+        batch_size=args.batch_size,
+        shuffle=(cls_sampler is None),
+        sampler=cls_sampler,
+        drop_last=False,
+        collate_fn=cls_collate,
+        num_workers=args.num_workers,
+        worker_init_fn=seed_worker,
+        generator=g,
+    )
 
     dedup_loader = None
     if use_dedup:
@@ -553,16 +762,20 @@ def train(args: argparse.Namespace) -> None:
             pooling=pooling,
             num_kinds=len(KIND_LABELS),
             proj_dim=args.proj_dim,
+            dropout=dropout,
+            msd_samples=msd_samples,
             backbone=backbone,
         ).to(device)
         tokenizer = None
     else:
-        tokenizer = AutoTokenizer.from_pretrained(args.model_name, revision=args.revision)
+        # Reuse the tokenizer already loaded above (avoids double HF Hub/disk load).
         model = AlertFoldMultiTaskEncoder(
             model_name=args.model_name,
             pooling=pooling,
             num_kinds=len(KIND_LABELS),
             proj_dim=args.proj_dim,
+            dropout=dropout,
+            msd_samples=msd_samples,
             revision=args.revision,
             attn_implementation=args.attn_impl,
         ).to(device)
@@ -583,20 +796,18 @@ def train(args: argparse.Namespace) -> None:
         device,
         max_weight=args.max_class_weight,
     )
-    kind_ce = nn.CrossEntropyLoss(weight=kind_w, label_smoothing=0.05)
+    kind_ce = nn.CrossEntropyLoss(weight=kind_w, label_smoothing=label_smoothing)
 
-    head_params = (
-        list(model.dedup_proj.parameters())
-        + list(model.issue_proj.parameters())
-        + list(model.cls_norm.parameters())
-        + list(model.kind_head.parameters())
+    # Build optimizer groups with all parameters active so unfreezing LP-FT keeps exact LR/WD groups.
+    param_groups = build_optimizer_param_groups(
+        model,
+        backbone_lr=args.backbone_lr,
+        head_lr=args.head_lr,
+        weight_decay=weight_decay,
+        llrd=llrd,
     )
-    optimizer = torch.optim.AdamW(
-        [
-            {"params": model.backbone.parameters(), "lr": args.backbone_lr, "weight_decay": 0.01},
-            {"params": head_params, "lr": args.head_lr, "weight_decay": 0.01},
-        ]
-    )
+    optimizer = torch.optim.AdamW(param_groups)
+    ema = ModelEMA(model, decay=ema_decay) if ema_decay > 0.0 else None
 
     steps_per_epoch = max(
         len(cls_loader),
@@ -604,6 +815,8 @@ def train(args: argparse.Namespace) -> None:
         len(issue_loader) if issue_loader is not None else 0,
     )
     total_steps = steps_per_epoch * args.epochs
+    freeze_steps = int(round(steps_per_epoch * freeze_backbone_epochs))
+    eval_interval = max(1, int(round(steps_per_epoch * eval_every))) if 0.0 < eval_every < 1.0 else steps_per_epoch
     scheduler = get_cosine_schedule_with_warmup(
         optimizer, num_warmup_steps=int(0.1 * total_steps), num_training_steps=total_steps
     )
@@ -613,6 +826,9 @@ def train(args: argparse.Namespace) -> None:
     out.mkdir(parents=True, exist_ok=True)
     last_ckpt_path = out / "last_checkpoint.pt"
     best_score = -1.0
+    no_improve_evals = 0
+    stop_early = False
+    global_step = 0
     start_epoch = 1
     fingerprint = training_fingerprint(args)
 
@@ -622,23 +838,80 @@ def train(args: argparse.Namespace) -> None:
         model.load_state_dict(resumed["state_dict"])
         optimizer.load_state_dict(resumed["optimizer_state_dict"])
         scheduler.load_state_dict(resumed["scheduler_state_dict"])
+        if ema is not None and "ema_state_dict" in resumed:
+            ema.load_state_dict(resumed["ema_state_dict"])
         best_score = float(resumed.get("best_score", -1.0))
+        global_step = int(resumed.get("global_step", int(resumed.get("epoch", 0)) * steps_per_epoch))
         start_epoch = int(resumed.get("epoch", 0)) + 1
         print(f"Resumed from {last_ckpt_path} at epoch {start_epoch}/{args.epochs} (best={best_score:.4f})", flush=True)
     elif args.resume:
         print(f"WARN: --resume set but {last_ckpt_path} not found; starting from epoch 1", flush=True)
 
+    def _run_eval_and_maybe_save(tag: str, epoch_num: int) -> dict[str, float]:
+        nonlocal best_score, no_improve_evals
+        backup = ema.apply_to(model) if ema is not None else None
+        try:
+            metrics = evaluate(model, val_cls_loader, val_dedup_loader, val_issue_loader, m_22_to_7, device)
+            save_sd = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        finally:
+            if ema is not None and backup is not None:
+                ema.restore(model, backup)
+        model.train()
+        if metrics["composite"] > best_score:
+            best_score = metrics["composite"]
+            no_improve_evals = 0
+            best_payload = {
+                "model_name": "tiny-dummy" if args.dummy_backbone else args.model_name,
+                "revision": args.revision,
+                "pooling": pooling,
+                "proj_dim": args.proj_dim,
+                "dummy_backbone": bool(args.dummy_backbone),
+                "seed": args.seed,
+                "max_length": args.max_length,
+                "head_tokens": args.head_tokens,
+                "tail_tokens": args.tail_tokens,
+                "nature_labels": NATURE_LABELS,
+                "kind_labels": KIND_LABELS,
+                "kind_to_nature": KIND_TO_NATURE,
+                "train_templates_sha256": fingerprint["train_templates"],
+                "train_dedup_pairs_sha256": fingerprint["train_dedup_pairs"],
+                "train_issue_pairs_sha256": fingerprint["train_issue_pairs"],
+                "val_metrics": metrics,
+                "ema_used": ema is not None,
+                "best_tag": tag,
+                "state_dict": save_sd,
+            }
+            _atomic_torch_save(best_payload, out / "best_model.pt")
+            if tokenizer is not None and hasattr(tokenizer, "save_pretrained"):
+                tokenizer.save_pretrained(out)
+            print(f"  -> saved best_model.pt ({tag}, composite={best_score:.4f}, ema={ema is not None})", flush=True)
+        else:
+            no_improve_evals += 1
+        return metrics
+
     for epoch in range(start_epoch, args.epochs + 1):
+        if stop_early:
+            break
         model.train()
         cls_iter = itertools.cycle(cls_loader) if len(cls_loader) < steps_per_epoch else iter(cls_loader)
         dedup_iter = (itertools.cycle(dedup_loader) if len(dedup_loader) < steps_per_epoch else iter(dedup_loader)) if dedup_loader is not None else None
         issue_iter = (itertools.cycle(issue_loader) if len(issue_loader) < steps_per_epoch else iter(issue_loader)) if issue_loader is not None else None
         totals = {"issue": 0.0, "dedup": 0.0, "nature": 0.0, "kind": 0.0, "kind_soft": 0.0}
         soft_steps = 0
+        ran_steps = 0
+        did_end_eval = False
+        prev_frozen: bool | None = None
 
         for step_idx in range(steps_per_epoch):
             if args.max_steps and step_idx >= args.max_steps:
                 break
+            # LP-FT: toggle requires_grad only when freeze state transitions.
+            backbone_frozen = global_step < freeze_steps
+            if backbone_frozen != prev_frozen:
+                for p in model.backbone.parameters():
+                    p.requires_grad = not backbone_frozen
+                prev_frozen = backbone_frozen
+
             cb = {k: v.to(device) for k, v in next(cls_iter).items()}
             db = {k: v.to(device) for k, v in next(dedup_iter).items()} if dedup_iter is not None else None
             ib = {k: v.to(device) for k, v in next(issue_iter).items()} if issue_iter is not None else None
@@ -649,19 +922,43 @@ def train(args: argparse.Namespace) -> None:
                 d_a, d_b = (model(db["input_ids_a"], db["attention_mask_a"])[0], model(db["input_ids_b"], db["attention_mask_b"])[0]) if db is not None else (None, None)
                 i_a, i_b = (model(ib["input_ids_a"], ib["attention_mask_a"])[1], model(ib["input_ids_b"], ib["attention_mask_b"])[1]) if ib is not None else (None, None)
 
-            # Hierarchical 22->7 rollup & CoSENT strictly in float32 outside bf16 autocast.
-            l_nature = rolled_up_nature_loss(kind_l, cb["nature_probs"], m_22_to_7)
+            # Hierarchical 22->7 rollup strictly in float32; optionally blend soft_kind_probs rollup.
+            has_sk = cb["has_soft_kind"] > 0.5
+            has_tl = cb["has_teacher_logits"] > 0.5
+            target_nat = cb["nature_probs"]
+            if soft_nature_alpha > 0.0 and (has_sk.any() or has_tl.any()):
+                target_nat = target_nat.clone()
+                if has_sk.any():
+                    soft_n = cb["soft_kind_probs"][has_sk] @ m_22_to_7
+                    target_nat[has_sk] = (1.0 - soft_nature_alpha) * target_nat[has_sk] + soft_nature_alpha * soft_n
+                if has_tl.any():
+                    t_probs = F.softmax(cb["teacher_logits"][has_tl].float(), dim=-1)
+                    soft_n_t = t_probs @ m_22_to_7
+                    target_nat[has_tl] = (1.0 - soft_nature_alpha) * cb["nature_probs"][has_tl] + soft_nature_alpha * soft_n_t
+            l_nature = rolled_up_nature_loss(kind_l, target_nat, m_22_to_7)
+
             valid_k = cb["kind_id"] >= 0
             l_kind_ce = kind_ce(kind_l[valid_k].float(), cb["kind_id"][valid_k]) if valid_k.any() else kind_l.sum().float() * 0.0
-            has_sk = cb["has_soft_kind"] > 0.5
-            if has_sk.any():
-                log_p = F.log_softmax(kind_l[has_sk].float(), dim=-1)
-                l_kind_soft = -(cb["soft_kind_probs"][has_sk] * log_p).sum(dim=-1).mean()
-                l_kind = 0.5 * l_kind_ce + 0.5 * l_kind_soft
+            kd_loss_parts: list[torch.Tensor] = []
+            if has_tl.any():
+                T = max(kd_temp, 1e-3)
+                log_p_t = F.log_softmax(kind_l[has_tl].float() / T, dim=-1)
+                t_soft = F.softmax(cb["teacher_logits"][has_tl].float() / T, dim=-1)
+                kd_loss_parts.append(F.kl_div(log_p_t, t_soft, reduction="batchmean") * (T * T))
+            only_sk = has_sk & (~has_tl)
+            if only_sk.any():
+                log_p = F.log_softmax(kind_l[only_sk].float(), dim=-1)
+                kd_loss_parts.append(-(cb["soft_kind_probs"][only_sk] * log_p).sum(dim=-1).mean())
+            if kd_loss_parts:
+                l_kind_soft = sum(kd_loss_parts) / len(kd_loss_parts)
+                # Soft-only rows (kind_id == -1) always get pure soft loss; labeled rows blend by soft_kind_alpha.
+                eff_alpha = soft_kind_alpha if valid_k.any() else 1.0
+                l_kind = (1.0 - eff_alpha) * l_kind_ce + eff_alpha * l_kind_soft
                 totals["kind_soft"] += l_kind_soft.item()
                 soft_steps += 1
             else:
                 l_kind = l_kind_ce
+
             l_dedup = dedup_cosent_fn(d_a, d_b, db["score"]) if db is not None and d_a is not None and d_b is not None else kind_l.sum().float() * 0.0
             l_issue = issue_cosent_fn(i_a, i_b, ib["score"]) if ib is not None and i_a is not None and i_b is not None else kind_l.sum().float() * 0.0
             loss = (
@@ -675,19 +972,37 @@ def train(args: argparse.Namespace) -> None:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
             scheduler.step()
+            if ema is not None:
+                ema.update(model)
+            global_step += 1
+            ran_steps += 1
             totals["issue"] += l_issue.item()
             totals["dedup"] += l_dedup.item()
             totals["nature"] += l_nature.item()
             totals["kind"] += l_kind.item()
 
-        metrics = evaluate(model, val_cls_loader, val_dedup_loader, val_issue_loader, m_22_to_7, device)
-        ran_steps = min(steps_per_epoch, args.max_steps) if args.max_steps else steps_per_epoch
+            # Optional mid-epoch evaluation (never twice on the final step of an epoch).
+            is_last_step = (step_idx + 1 == steps_per_epoch) or (args.max_steps and step_idx + 1 >= args.max_steps)
+            if eval_interval < steps_per_epoch and (step_idx + 1) % eval_interval == 0 and not is_last_step:
+                tag = f"ep{epoch}_s{step_idx + 1}"
+                m_mid = _run_eval_and_maybe_save(tag, epoch)
+                print(f"  Eval {tag} | val={json.dumps({k: round(v, 4) for k, v in m_mid.items()})}", flush=True)
+                if patience > 0 and no_improve_evals >= patience:
+                    print(f"  Early stop triggered at {tag} (patience={patience})", flush=True)
+                    stop_early = True
+                    did_end_eval = True
+                    break
+
+        if not did_end_eval:
+            metrics = _run_eval_and_maybe_save(f"ep{epoch}", epoch)
+        else:
+            metrics = m_mid  # type: ignore[assignment]
         avg = {k: round(v / max(ran_steps, 1), 4) for k, v in totals.items() if k != "kind_soft"}
         avg["kind_soft"] = round(totals["kind_soft"] / max(soft_steps, 1), 4) if soft_steps else 0.0
         avg["soft_batches"] = soft_steps
         print(f"Epoch {epoch}/{args.epochs} | loss={avg} | val={json.dumps({k: round(v, 4) for k, v in metrics.items()})}", flush=True)
 
-        payload = {
+        last_payload: dict[str, Any] = {
             "model_name": "tiny-dummy" if args.dummy_backbone else args.model_name,
             "revision": args.revision,
             "pooling": pooling,
@@ -705,25 +1020,19 @@ def train(args: argparse.Namespace) -> None:
             "train_issue_pairs_sha256": fingerprint["train_issue_pairs"],
             "val_metrics": metrics,
             "state_dict": model.state_dict(),
+            "epoch": epoch,
+            "global_step": global_step,
+            "best_score": best_score,
+            "fingerprint": fingerprint,
+            "optimizer_state_dict": optimizer.state_dict(),
+            "scheduler_state_dict": scheduler.state_dict(),
         }
-        if metrics["composite"] > best_score:
-            best_score = metrics["composite"]
-            _atomic_torch_save(payload, out / "best_model.pt")
-            if tokenizer is not None and hasattr(tokenizer, "save_pretrained"):
-                tokenizer.save_pretrained(out)
-            print(f"  -> saved best_model.pt (composite={best_score:.4f})", flush=True)
-
-        _atomic_torch_save(
-            {
-                **payload,
-                "epoch": epoch,
-                "best_score": best_score,
-                "fingerprint": fingerprint,
-                "optimizer_state_dict": optimizer.state_dict(),
-                "scheduler_state_dict": scheduler.state_dict(),
-            },
-            last_ckpt_path,
-        )
+        if ema is not None:
+            last_payload["ema_state_dict"] = ema.state_dict()
+        _atomic_torch_save(last_payload, last_ckpt_path)
+        if not stop_early and patience > 0 and no_improve_evals >= patience:
+            print(f"  Early stop triggered at ep{epoch} (patience={patience})", flush=True)
+            stop_early = True
 
 
 def _encoder_defaults() -> dict[str, Any]:
@@ -759,6 +1068,21 @@ def main() -> None:
     p.add_argument("--num-workers", type=int, default=2)
     p.add_argument("--backbone-lr", type=float, default=float(cfg.get("backbone_lr", 3e-5)))
     p.add_argument("--head-lr", type=float, default=float(cfg.get("head_lr", 1e-4)))
+    p.add_argument("--weight-decay", type=float, default=0.01)
+    p.add_argument("--llrd", type=float, default=1.0, help="Layer-wise LR decay (<1.0 enables decay from top layer down).")
+    p.add_argument("--dropout", type=float, default=0.1)
+    p.add_argument("--msd-samples", type=int, default=1, help="Multi-sample dropout count in kind_head during training.")
+    p.add_argument("--label-smoothing", type=float, default=0.05)
+    p.add_argument("--freeze-backbone-epochs", type=float, default=0.0, help="LP-FT: freeze backbone for this many initial epochs.")
+    p.add_argument("--ema-decay", type=float, default=0.0, help="Optional EMA decay (e.g. 0.998); 0 disables.")
+    p.add_argument("--eval-every", type=float, default=1.0, help="Evaluate every fraction of an epoch (e.g. 0.5).")
+    p.add_argument("--patience", type=int, default=0, help="Optional early stopping patience in evals (0 disables).")
+    p.add_argument("--source-balance-alpha", type=float, default=0.0, help="Weighted sampling exponent 1/source_count^alpha (0 disables).")
+    p.add_argument("--soft-nature-alpha", type=float, default=0.0, help="Blend rolled-up soft_kind_probs into l_nature target.")
+    p.add_argument("--soft-kind-alpha", type=float, default=0.5, help="Blend weight on soft/teacher KD loss vs hard kind CE.")
+    p.add_argument("--kd-temp", type=float, default=1.0, help="Distillation temperature for --teacher-probs logits.")
+    p.add_argument("--teacher-probs", default=None, help="Optional JSONL with teacher kind_logits/probs keyed by template_hash.")
+    p.add_argument("--aug-drop-prob", type=float, default=0.0, help="Label-preserving alert augmentation probability (0 disables).")
     p.add_argument("--issue-weight", type=float, default=1.0)
     p.add_argument("--dedup-weight", type=float, default=0.8)
     p.add_argument("--issue-anchor-weight", type=float, default=0.1)
@@ -783,6 +1107,7 @@ def main() -> None:
         args.val_templates = safe_path(args.val_templates)
         args.val_dedup_pairs = safe_path(args.val_dedup_pairs) if (not args.classify_only and args.dedup_weight > 0 and args.val_dedup_pairs) else None
         args.val_issue_pairs = safe_path(args.val_issue_pairs) if (not args.classify_only and args.issue_weight > 0 and args.val_issue_pairs) else None
+        args.teacher_probs = safe_path(args.teacher_probs) if getattr(args, "teacher_probs", None) else None
         args.output_dir = safe_path(args.output_dir)
     except ValueError as error:
         p.error(str(error))
